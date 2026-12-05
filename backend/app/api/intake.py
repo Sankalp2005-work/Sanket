@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
 from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate
+from app.services.canonicaliser import run_canonicalisation_background
 from app.services.pii_redactor import redact
 from app.services.ticket_id import detect_script_language, generate_ticket_id
 
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/grievances", tags=["intake"])
 )
 def submit_text_grievance(
     payload: TextGrievanceCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> GrievanceCreateResponse:
     """Persist a text grievance with status='pending' and an immutable 'created' audit log."""
@@ -62,6 +64,7 @@ def submit_text_grievance(
             db.add(pii_audit)
             db.commit()
             db.refresh(grievance)
+            background_tasks.add_task(run_canonicalisation_background, grievance.id)
             return GrievanceCreateResponse(
                 ticket_id=grievance.ticket_id,
                 grievance_id=grievance.id,

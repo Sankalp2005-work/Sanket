@@ -46,5 +46,9 @@ class GrievanceDetailResponse(BaseModel):
     urgency_score: Optional[int] = None
     sla_days: Optional[int] = None
     status: str
+    processing_stage: Literal[
+        "processing", "canonicalised", "needs_manual_classification"
+    ] = "processing"
+    field_confidences: dict[str, float] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime

@@ -49,6 +49,8 @@ export interface GrievanceDetail {
   urgency_score: number | null;
   sla_days: number | null;
   status: "pending" | "auto_routed" | "abstained" | "overridden" | "closed";
+  processing_stage?: "processing" | "canonicalised" | "needs_manual_classification";
+  field_confidences?: Record<string, number>;
   created_at: string;
   updated_at: string;
 }

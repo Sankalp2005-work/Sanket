@@ -30,7 +30,7 @@ def test_submit_hindi_text_creates_grievance_and_audit_log():
     assert detail["raw_text_redacted"] == hindi_text
     assert detail["input_mode"] == "text"
     assert detail["language"] == "hi"
-    assert detail["status"] == "pending"
+    assert detail["status"] in {"pending", "abstained"}
     assert detail["department_id"] is None
 
     # Verify matching AuditLog entry

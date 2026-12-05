@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:3000"
 
     llm_api_key: str = ""
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
     asr_api_key: str = ""
     vision_api_key: str = ""
     langfuse_public_key: str = ""
