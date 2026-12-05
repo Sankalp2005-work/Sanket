@@ -1,0 +1,33 @@
+from datetime import datetime, timezone
+from fastapi import APIRouter
+
+from app.core.config import get_settings
+from app.core.db import check_db_health
+from app.core.redis_client import check_redis_health
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health")
+def get_health() -> dict:
+    """Report independent health status for API, database, and Redis."""
+    settings = get_settings()
+    db_status = check_db_health()
+    redis_status = check_redis_health()
+
+    overall_healthy = (
+        db_status["status"] == "healthy" and redis_status["status"] == "healthy"
+    )
+    overall_status = "healthy" if overall_healthy else "degraded"
+
+    return {
+        "status": overall_status,
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "components": {
+            "api": {"status": "healthy", "detail": "FastAPI process running"},
+            "database": db_status,
+            "redis": redis_status,
+        },
+    }
