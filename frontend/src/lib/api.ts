@@ -21,7 +21,7 @@ export interface HealthResponse {
   };
 }
 
-export type IntakeLanguage = "auto" | "hi" | "en" | "ur";
+export type IntakeLanguage = "auto" | "hi" | "en" | "ur" | "awadhi" | "bhojpuri";
 
 export interface TextGrievancePayload {
   text: string;
@@ -30,6 +30,7 @@ export interface TextGrievancePayload {
 
 export interface GrievanceCreateResponse {
   ticket_id: string;
+  domain?: string;
   grievance_id: number;
   status: "pending" | "auto_routed" | "abstained" | "overridden" | "closed";
   detected_language: string;
@@ -43,6 +44,7 @@ export interface GrievanceCreateResponse {
 export interface GrievanceDetail {
   id: number;
   ticket_id: string;
+  domain?: string;
   raw_text_redacted: string;
   input_mode: string;
   language: string;
@@ -74,6 +76,7 @@ export interface GrievanceDetail {
 export interface GrievanceListItem {
   id: number;
   ticket_id: string;
+  domain?: string;
   snippet: string;
   input_mode: string;
   language: string;
@@ -529,4 +532,43 @@ export function fetchSystemHealthMetrics(
   return apiRequest<SystemHealthMetricsResponse>(
     `/analytics/system-health?window_hours=${windowHours}`
   );
+}
+
+
+export interface ClusterSummary {
+  id: number;
+  master_grievance_id: number;
+  master_ticket_id: string;
+  department_id: number | null;
+  department_name: string | null;
+  district_id: number | null;
+  district_name: string | null;
+  category: string | null;
+  member_count: number;
+  cluster_quality_score: number;
+  created_at: string;
+}
+
+export interface ClusterMemberDetail {
+  grievance_id: number;
+  ticket_id: string;
+  snippet: string;
+  similarity_score: number;
+  is_master: boolean;
+  status: string;
+  created_at: string;
+}
+
+export interface ClusterDetailResponse extends ClusterSummary {
+  members: ClusterMemberDetail[];
+}
+
+export function fetchClusters(): Promise<ClusterSummary[]> {
+  return apiRequest<ClusterSummary[]>("/clusters");
+}
+
+export function fetchClusterDetail(
+  clusterId: number
+): Promise<ClusterDetailResponse> {
+  return apiRequest<ClusterDetailResponse>(`/clusters/${clusterId}`);
 }

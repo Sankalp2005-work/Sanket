@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { DepartmentOption, DistrictOption } from "@/lib/api";
 import { Button } from "./Button";
 import { ErrorBanner } from "./ErrorBanner";
@@ -45,6 +45,18 @@ export function OverrideModal({
   const [customReason, setCustomReason] = useState<string>("");
   const [officerId, setOfficerId] = useState<string>("officer_1076_mvp");
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedDeptId(
+      currentDepartmentId !== null ? String(currentDepartmentId) : ""
+    );
+    setSelectedDistId(
+      currentDistrictId !== null ? String(currentDistrictId) : ""
+    );
+    setReasonCategory("");
+    setCustomReason("");
+    setValidationError(null);
+  }, [currentDepartmentId, currentDistrictId]);
 
   const combinedReason = (() => {
     const trimmedCustom = customReason.trim();

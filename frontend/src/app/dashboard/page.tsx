@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AuditTimeline,
   Button,
+  ClusterDetailModal,
   ConfidenceBar,
   DataTable,
   EmptyState,
@@ -56,6 +57,7 @@ export default function DashboardPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
+  const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
 
   useEffect(() => {
     void fetchFilterMeta()
@@ -609,7 +611,12 @@ export default function DashboardPage() {
                     {detail.ticket_id}
                   </span>
                   {detail.duplicate_count && detail.duplicate_count > 1 && (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (detail.cluster_id) setActiveClusterId(detail.cluster_id);
+                      }}
+                      title="Open Duplicate Cluster Explorer"
                       style={{
                         fontFamily: "var(--font-mono)",
                         fontSize: "0.75rem",
@@ -619,10 +626,11 @@ export default function DashboardPage() {
                         backgroundColor: "var(--urgency-3-bg)",
                         color: "var(--urgency-3)",
                         border: "1px solid var(--urgency-3)",
+                        cursor: detail.cluster_id ? "pointer" : "default",
                       }}
                     >
-                      {detail.duplicate_count} similar merged
-                    </span>
+                      {detail.duplicate_count} similar merged ? Inspect
+                    </button>
                   )}
                   <StatusChip status={detail.status} />
                   {detail.urgency_score && (
@@ -782,6 +790,7 @@ export default function DashboardPage() {
 
               {meta && (
                 <OverrideModal
+                  key={detail.id}
                   departments={meta.departments}
                   districts={meta.districts}
                   currentDepartmentId={detail.department_id}
@@ -808,6 +817,11 @@ export default function DashboardPage() {
           )}
         </section>
       )}
+
+      <ClusterDetailModal
+        clusterId={activeClusterId}
+        onClose={() => setActiveClusterId(null)}
+      />
     </div>
   );
 }

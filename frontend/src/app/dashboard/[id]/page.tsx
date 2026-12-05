@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import {
   AuditTimeline,
+  ClusterDetailModal,
   ConfidenceBar,
   EmptyState,
   ErrorBanner,
@@ -28,6 +29,7 @@ export default function GrievanceDetailPage() {
   const grievanceId = Number(params.id);
 
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
+  const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [meta, setMeta] = useState<FilterMetaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -171,7 +173,12 @@ export default function GrievanceDetailPage() {
 
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 {detail.duplicate_count && detail.duplicate_count > 1 && (
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (detail.cluster_id) setActiveClusterId(detail.cluster_id);
+                    }}
+                    title="Open Duplicate Cluster Explorer"
                     style={{
                       fontFamily: "var(--font-mono)",
                       fontSize: "0.75rem",
@@ -181,11 +188,13 @@ export default function GrievanceDetailPage() {
                       backgroundColor: "var(--urgency-3-bg)",
                       color: "var(--urgency-3)",
                       border: "1px solid var(--urgency-3)",
+                      cursor: detail.cluster_id ? "pointer" : "default",
                     }}
                   >
-                    {detail.duplicate_count} similar complaints merged (Cluster #{detail.cluster_id})
-                  </span>
+                    {detail.duplicate_count} similar complaints merged (Cluster #{detail.cluster_id}) • Inspect
+                  </button>
                 )}
+
                 {detail.urgency_score && (
                   <UrgencyBadge
                     level={
@@ -358,6 +367,11 @@ export default function GrievanceDetailPage() {
           </section>
         </>
       )}
+
+      <ClusterDetailModal
+        clusterId={activeClusterId}
+        onClose={() => setActiveClusterId(null)}
+      />
     </div>
   );
 }

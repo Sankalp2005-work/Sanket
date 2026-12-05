@@ -201,6 +201,8 @@ export default function HomePage() {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
   const [costMeter, setCostMeter] = useState<CostMeterResponse | null>(null);
   const [evalRun, setEvalRun] = useState<EvalRunResponse | null>(null);
+  const [loadingLive, setLoadingLive] = useState(true);
+  const [apiOffline, setApiOffline] = useState(false);
 
   const [intakeTab, setIntakeTab] = useState<IntakeTab>("voice");
   const [hoveredDistrict, setHoveredDistrict] = useState<{
@@ -210,10 +212,30 @@ export default function HomePage() {
   const [expandedPanel, setExpandedPanel] = useState<number>(0);
 
   useEffect(() => {
-    void fetchGrievances({ limit: 4 }).then((r) => setQueue(r.items)).catch(() => {});
-    void fetchDistrictHeatmap().then(setHeatmap).catch(() => {});
-    void fetchCostMeter(24).then(setCostMeter).catch(() => {});
-    void fetchEvalScorecard().then(setEvalRun).catch(() => {});
+    let cancelled = false;
+    void Promise.allSettled([
+      fetchGrievances({ limit: 4 }),
+      fetchDistrictHeatmap(),
+      fetchCostMeter(24),
+      fetchEvalScorecard(),
+    ]).then(([qRes, hRes, cRes, eRes]) => {
+      if (cancelled) return;
+      if (qRes.status === "fulfilled") setQueue(qRes.value.items);
+      if (hRes.status === "fulfilled") setHeatmap(hRes.value);
+      if (cRes.status === "fulfilled") setCostMeter(cRes.value);
+      if (eRes.status === "fulfilled") setEvalRun(eRes.value);
+
+      const allFailed =
+        qRes.status === "rejected" &&
+        hRes.status === "rejected" &&
+        cRes.status === "rejected" &&
+        eRes.status === "rejected";
+      setApiOffline(allFailed);
+      setLoadingLive(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const upPaths = useMemo(() => buildUpSvgPaths(heatmap), [heatmap]);
@@ -228,6 +250,9 @@ export default function HomePage() {
   }, [queue]);
 
   const kpiLine = useMemo(() => {
+    if (apiOffline && !costMeter && !evalRun) {
+      return "Live API offline • Preview mode";
+    }
     const cost = costMeter ? `₹${costMeter.cost_per_1000_inr.toFixed(1)} / 1k` : "—";
     const acc = evalRun
       ? `${(evalRun.top1_accuracy * 100).toFixed(1)}% Top-1 Accuracy`
@@ -728,7 +753,11 @@ export default function HomePage() {
                   color: "var(--text-muted)",
                 }}
               >
-                Connecting to live grievance queue...
+                {apiOffline
+                  ? "Backend offline — start FastAPI on :8001 for live queue"
+                  : loadingLive
+                    ? "Connecting to live grievance queue..."
+                    : "No grievances in queue yet"}
               </div>
             ) : (
               queueRows.map((row, idx) => {
@@ -890,7 +919,11 @@ export default function HomePage() {
               </svg>
             ) : (
               <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                Loading 75-district Uttar Pradesh map...
+                {apiOffline
+                  ? "Backend offline — start FastAPI on :8001 to load 75-district map"
+                  : loadingLive
+                    ? "Loading 75-district Uttar Pradesh map..."
+                    : "No district data available yet"}
               </div>
             )}
 

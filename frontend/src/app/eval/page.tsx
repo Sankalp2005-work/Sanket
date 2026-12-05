@@ -9,6 +9,7 @@ import {
   LoadingSkeleton,
 } from "@/components";
 import {
+  ApiError,
   fetchCostMeter,
   fetchEvalScorecard,
   fetchSystemHealthMetrics,
@@ -120,8 +121,12 @@ export default function EvalPage() {
       try {
         const latest = await fetchEvalScorecard();
         setScorecard(latest);
-      } catch {
-        setScorecard(null);
+      } catch (evalErr) {
+        if (evalErr instanceof ApiError && evalErr.statusCode === 404) {
+          setScorecard(null);
+        } else {
+          throw evalErr;
+        }
       }
     } catch (err) {
       setError(
