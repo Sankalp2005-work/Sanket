@@ -46,6 +46,7 @@ class GrievanceDetailResponse(BaseModel):
     urgency_score: Optional[int] = None
     sla_days: Optional[int] = None
     status: str
+    routing_reason: Optional[str] = None
     processing_stage: Literal[
         "processing", "canonicalised", "needs_manual_classification"
     ] = "processing"

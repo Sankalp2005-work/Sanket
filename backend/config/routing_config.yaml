@@ -1,0 +1,15 @@
+# SANKET Phase 7 Routing & Triage Configuration
+# Precursor to Phase 14's full YAML domain adapter.
+
+domain: jansunwai_1076
+confidence_aggregation: min_dept_category_district
+abstention_threshold: 0.78
+urgency_model_mode: rule_based
+
+department_sla_days:
+  UPPCL_POWER: 1
+  HEALTH_CMO: 1
+  JAL_NIGAM: 3
+  EDUCATION_BSA: 4
+  PWD_ROADS: 5
+  REVENUE_DM: 7

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.models import Grievance, GrievanceStatusEnum
+from app.models import AuditLog, Grievance, GrievanceStatusEnum
 from app.models.schemas import GrievanceDetailResponse
 
 router = APIRouter(prefix="/grievances", tags=["grievances"])
@@ -31,6 +32,16 @@ def get_grievance(
     else:
         stage = "processing"
 
+    latest_decision_audit = db.execute(
+        select(AuditLog)
+        .where(
+            AuditLog.grievance_id == grievance.id,
+            AuditLog.action.in_(["routed", "abstained", "canonicalisation_failed"]),
+        )
+        .order_by(desc(AuditLog.id))
+        .limit(1)
+    ).scalar_one_or_none()
+
     return GrievanceDetailResponse(
         id=grievance.id,
         ticket_id=grievance.ticket_id,
@@ -45,6 +56,7 @@ def get_grievance(
         urgency_score=grievance.urgency_score,
         sla_days=grievance.sla_days,
         status=grievance.status.value,
+        routing_reason=latest_decision_audit.reason if latest_decision_audit else None,
         processing_stage=stage,
         field_confidences=conf_map,
         created_at=grievance.created_at,

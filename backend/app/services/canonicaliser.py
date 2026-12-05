@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.models.grievance_object import GrievanceObject
 from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
+from app.services.router import route_grievance
 
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
@@ -225,6 +226,7 @@ def canonicalise_grievance(
                 )
             )
             db.commit()
+            route_grievance(grievance_id=grievance.id, db=db)
             return True
         except ValueError as exc:
             last_error = str(exc)
