@@ -10,9 +10,28 @@ body {
   padding: 0;
   min-height: 100%;
   background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.36) 0%, transparent 45%),
+    radial-gradient(circle at 82% 84%, rgba(23, 20, 21, 0.04) 0%, transparent 50%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(23, 20, 21, 0.012) 0px,
+      rgba(23, 20, 21, 0.012) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(23, 20, 21, 0.01) 0px,
+      rgba(23, 20, 21, 0.01) 1px,
+      transparent 1px,
+      transparent 4px
+    );
   color: var(--text-primary);
   font-family: var(--font-sans);
-  line-height: 1.5;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 a {
@@ -25,6 +44,54 @@ a {
   outline-offset: 2px;
 }
 
+.sanket-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
+}
+
+.sanket-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+/* Tactile Cotton Paper Grain SVG Overlay */
+.sanket-paper-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.065;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Editorial Cards */
+.sanket-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.sanket-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-showcase);
+}
+
+/* Keyframe Animations */
 @keyframes sanket-pulse {
   0%,
   100% {
@@ -35,12 +102,157 @@ a {
   }
 }
 
+@keyframes sanket-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sanket-marquee-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes sanket-splash-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sanket-wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes sanket-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sanket-reveal {
+  animation: sanket-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .sanket-skeleton {
   background-color: var(--bg-elevated);
   border-radius: var(--radius-sm);
   animation: sanket-pulse 1.5s ease-in-out infinite;
 }
 
+/* Infinite Logo / Capability Marquee (Sarvam style) */
+.sanket-marquee-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 10%,
+    black 90%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 10%,
+    black 90%,
+    transparent 100%
+  );
+}
+
+.sanket-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  animation: sanket-marquee-scroll 34s linear infinite;
+}
+
+.sanket-marquee-wrap:hover .sanket-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Horizontal 5-Panel Expanding Accordion (Sarvam style) */
+.sanket-accordion {
+  display: flex;
+  gap: 12px;
+  min-height: 360px;
+}
+
+.sanket-accordion-panel {
+  position: relative;
+  flex: 0 0 68px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  cursor: pointer;
+  transition: flex 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 18px;
+  text-align: left;
+}
+
+.sanket-accordion-panel[data-active="true"] {
+  flex: 1 1 0%;
+  border-color: var(--accent-primary-border);
+  background-image: radial-gradient(
+    circle at 90% 15%,
+    var(--accent-primary-soft) 0%,
+    transparent 58%
+  );
+  box-shadow: var(--shadow-soft);
+}
+
+.sanket-accordion-collapsed-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .sanket-accordion {
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  .sanket-accordion-panel {
+    flex: 0 0 auto;
+    min-height: 64px;
+  }
+
+  .sanket-accordion-collapsed-title {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+}
+
+/* Tables */
 .sanket-table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -48,6 +260,7 @@ a {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
 }
 
 .sanket-table {
@@ -83,66 +296,95 @@ a {
   background-color: var(--bg-hover);
 }
 
-/* AppShell Responsive Layout (keeps >= 768px clean) */
+/* Sticky Clean Stone Navigation Shell */
 .sanket-shell {
-  display: flex;
+  position: relative;
   min-height: 100vh;
-}
-
-.sanket-sidebar {
-  width: var(--sidebar-width);
-  flex-shrink: 0;
-  background-color: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  padding: 20px 14px;
+}
+
+.sanket-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.sanket-header[data-scrolled="true"] {
+  background-color: rgba(244, 242, 236, 0.94);
+  box-shadow: 0 6px 24px -14px rgba(23, 20, 21, 0.16);
+}
+
+.sanket-header-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  height: var(--topbar-height);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.sanket-desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 100%;
 }
 
 .sanket-main-wrap {
+  position: relative;
+  z-index: 2;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.sanket-topbar {
-  height: var(--topbar-height);
-  border-bottom: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  gap: 16px;
-}
-
 .sanket-content {
-  padding: 24px;
-  max-width: 1280px;
+  padding: 28px 24px 56px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
+  flex: 1;
 }
 
 .sanket-nav-toggle {
   display: none;
 }
 
-@media (max-width: 767px) {
-  .sanket-sidebar {
-    position: fixed;
-    inset-block: 0;
-    inset-inline-start: 0;
-    z-index: 40;
-    transform: translateX(-100%);
-    transition: transform 0.2s ease;
-  }
+.sanket-mobile-drawer {
+  display: none;
+}
 
-  .sanket-sidebar[data-open="true"] {
-    transform: translateX(0);
+@media (max-width: 1023px) {
+  .sanket-desktop-nav {
+    display: none;
   }
 
   .sanket-nav-toggle {
     display: inline-flex;
+  }
+
+  .sanket-mobile-drawer[data-open="true"] {
+    display: grid;
+    gap: 6px;
+    padding: 12px 24px 18px;
+    background-color: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanket-marquee-track,
+  .sanket-reveal,
+  .sanket-skeleton {
+    animation: none !important;
   }
 }

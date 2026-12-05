@@ -61,3 +61,43 @@ Centered empty state with optional icon and CTA button.
 ### `DataTable<T>` (`src/components/DataTable.tsx`)
 Generic accessible table (`role="region"`, `tabindex="0"`, sticky header) with built-in loading, error, empty, and pagination states.
 - **Props:** `{ caption: string; columns: DataTableColumn<T>[]; rows: T[]; rowKey: (row: T) => string; loading?: boolean; error?: string | null; onRetry?: () => void; emptyTitle?: string; emptyDescription?: string; page?: number; pageSize?: number; totalItems?: number; onPageChange?: (nextPage: number) => void }`
+
+### `GrievanceQueueRow` (`src/components/GrievanceQueueRow.tsx`)
+Compact queue item cell displaying input mode badge, ticket ID, language tag, and redacted snippet.
+- **Props:** `{ item: GrievanceListItem }`
+
+### `OverrideModal` (`src/components/OverrideModal.tsx`)
+Officer department/district override form enforcing mandatory structured reason selection and minimum length validation (no auto-close button).
+- **Props:** `{ departments: DepartmentOption[]; districts: DistrictOption[]; currentDepartmentId: number | null; currentDistrictId: number | null; submitting?: boolean; onSubmit: (payload) => Promise<void> }`
+
+### `AuditTimeline` (`src/components/AuditTimeline.tsx`)
+Chronological timeline rendering immutable `audit_log` entries with actor, model version, confidence snapshot, reason, and timestamp.
+- **Props:** `{ entries: AuditLogEntry[]; loading?: boolean }`
+
+### `DistrictMap` (`src/components/DistrictMap.tsx`)
+Offline Leaflet GeoJSON choropleth and centroid markers for the 5 UP demo districts shaded via CSS design tokens.
+- **Props:** `{ data: HeatmapResponse; selectedDistrictName?: string | null; onSelectDistrict?: (district: DistrictHeatmapItem) => void }`
+
+### `BacklogChart` (`src/components/BacklogChart.tsx`)
+Recharts stacked bar chart showing non-closed department backlog by routing status.
+- **Props:** `{ items: DepartmentBacklogItem[] }`
+
+### `SpikeAlert` (`src/components/SpikeAlert.tsx`)
+Alert banner surface for computed district/category complaint spikes.
+- **Props:** `{ spikes: SpikeAlertItem[] }`
+
+### `HindiBriefingPanel` (`src/components/HindiBriefingPanel.tsx`)
+Devanagari daily briefing display with timestamp, generation mode indicator, refresh trigger, and expandable source facts verification.
+- **Props:** `{ briefing: BriefingResponse | null; loading?: boolean; error?: string | null; onRefresh?: () => void }`
+
+### `VoiceRecorder` (`src/components/VoiceRecorder.tsx`)
+Browser microphone recorder with audio file-upload fallback (`.wav`, `.mp3`, `.ogg`, `.webm`, `.m4a`).
+- **Props:** `{ disabled?: boolean; onSelectAudio: (file: Blob | File, filename: string) => void; selectedFilename?: string | null }`
+
+### `PhotoUpload` (`src/components/PhotoUpload.tsx`)
+Civic-issue photo uploader with local image preview and optional caption input (EXIF stripped server-side).
+- **Props:** `{ disabled?: boolean; selectedFile: File | null; caption: string; onSelectFile: (file: File | null) => void; onCaptionChange: (caption: string) => void }`
+
+### `CostMeterWidget` (`src/components/CostMeterWidget.tsx`)
+Compact telemetry card showing live `₹/1,000` cost, rolling 24h spend, processed/auto-routed/abstained counts, and per-call-type p95 latencies.
+- **Props:** `{ costMeter: CostMeterResponse | null; systemHealth?: SystemHealthMetricsResponse | null; loading?: boolean }`

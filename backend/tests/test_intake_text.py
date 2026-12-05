@@ -38,7 +38,8 @@ def test_submit_hindi_text_creates_grievance_and_audit_log():
     with session_factory() as session:
         audit = (
             session.query(AuditLog)
-            .filter(AuditLog.grievance_id == grievance_id)
+            .filter(AuditLog.grievance_id == grievance_id, AuditLog.action == "created")
+            .order_by(AuditLog.id.asc())
             .first()
         )
         assert audit is not None

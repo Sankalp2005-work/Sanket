@@ -1,0 +1,66 @@
+domain_name: jansunwai_1076
+display_name: "CM Helpline 1076 — Jansunwai UP"
+taxonomy_version: "1.0"
+abstention_threshold: 0.78
+confidence_aggregation: min_dept_category_district
+jurisdiction_notes: "Uttar Pradesh 5 MVP districts (Lucknow, Varanasi, Sultanpur, Gorakhpur, Chitrakoot)"
+spike_detection:
+  window_hours: 48
+  min_count: 10
+departments:
+  - code: JAL_NIGAM
+    name: "UP Jal Nigam / Water Supply"
+    default_sla_days: 3
+    default_urgency_prior: 2
+    categories:
+      - "Water Supply"
+      - "Handpump Repair"
+      - "Contaminated Water"
+      - "Pipeline Leakage"
+      - "Drainage"
+  - code: PWD_ROADS
+    name: "Public Works Department (PWD)"
+    default_sla_days: 5
+    default_urgency_prior: 2
+    categories:
+      - "Road Repair"
+      - "Road Damage"
+      - "Potholes"
+      - "Bridge / Culvert"
+      - "Waterlogging"
+  - code: UPPCL_POWER
+    name: "Electricity (UPPCL)"
+    default_sla_days: 1
+    default_urgency_prior: 3
+    categories:
+      - "Power Outage"
+      - "Transformer Burnout"
+      - "Live Wire Hazard"
+      - "Billing Issue"
+  - code: HEALTH_CMO
+    name: "Medical & Health Services"
+    default_sla_days: 1
+    default_urgency_prior: 3
+    categories:
+      - "Hospital / PHC Services"
+      - "Medicine Availability"
+      - "Disease Outbreak / Dengue"
+      - "Ambulance Delay"
+  - code: EDUCATION_BSA
+    name: "Basic & Secondary Education"
+    default_sla_days: 4
+    default_urgency_prior: 2
+    categories:
+      - "School Infrastructure"
+      - "Teacher Attendance"
+      - "Mid-Day Meal"
+      - "Anganwadi Building"
+  - code: REVENUE_DM
+    name: "Revenue & Land Records"
+    default_sla_days: 7
+    default_urgency_prior: 1
+    categories:
+      - "Land Mutation"
+      - "Land Encroachment"
+      - "Certificate Issuance"
+      - "Ration / Relief"

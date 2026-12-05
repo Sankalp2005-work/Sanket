@@ -1,15 +1,124 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from pathlib import Path
+from typing import Optional
+
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+    status,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
 from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate
+from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
 from app.services.canonicaliser import run_canonicalisation_background
-from app.services.pii_redactor import redact
+from app.services.pii_redactor import RedactionResult, redact
 from app.services.ticket_id import detect_script_language, generate_ticket_id
+from app.services.vision_tagger import (
+    VisionCallError,
+    VisionTaggerClient,
+    get_vision_tagger_client,
+    tag_civic_image,
+)
 
 router = APIRouter(prefix="/grievances", tags=["intake"])
+
+MAX_MEDIA_BYTES = 10 * 1024 * 1024  # 10 MB hackathon limit
+ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".ogg", ".webm", ".m4a"}
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def get_asr_dependency() -> ASRClient:
+    return get_asr_client()
+
+
+def get_vision_dependency() -> VisionTaggerClient:
+    return get_vision_tagger_client()
+
+
+def _persist_grievance_with_audit(
+    db: Session,
+    *,
+    raw_text_redacted: str,
+    input_mode: InputModeEnum,
+    language: str,
+    initial_status: GrievanceStatusEnum,
+    created_reason: str,
+    redaction: Optional[RedactionResult] = None,
+    transcription_confidence: Optional[float] = None,
+    evidence_tags: Optional[list[str]] = None,
+    tag_confidence: Optional[float] = None,
+    failure_audit_action: Optional[str] = None,
+    failure_audit_reason: Optional[str] = None,
+) -> Grievance:
+    for _ in range(3):
+        ticket_id = generate_ticket_id()
+        grievance = Grievance(
+            ticket_id=ticket_id,
+            raw_text_redacted=raw_text_redacted,
+            input_mode=input_mode,
+            language=language,
+            transcription_confidence=transcription_confidence,
+            evidence_tags=evidence_tags,
+            tag_confidence=tag_confidence,
+            status=initial_status,
+        )
+        try:
+            db.add(grievance)
+            db.flush()
+
+            db.add(
+                AuditLog(
+                    grievance_id=grievance.id,
+                    action="created",
+                    actor="citizen",
+                    reason=created_reason,
+                )
+            )
+
+            if redaction is not None:
+                counts_summary = (
+                    ", ".join(f"{k}={v}" for k, v in redaction.counts_by_type.items())
+                    if redaction.counts_by_type
+                    else "none"
+                )
+                db.add(
+                    AuditLog(
+                        grievance_id=grievance.id,
+                        action="pii_redacted",
+                        actor="pii_redactor",
+                        reason=f"Pre-storage PII redaction executed ({counts_summary})",
+                    )
+                )
+
+            if failure_audit_action and failure_audit_reason:
+                db.add(
+                    AuditLog(
+                        grievance_id=grievance.id,
+                        action=failure_audit_action,
+                        actor="ai",
+                        confidence_at_action=0.0,
+                        reason=failure_audit_reason,
+                    )
+                )
+
+            db.commit()
+            db.refresh(grievance)
+            return grievance
+        except IntegrityError:
+            db.rollback()
+
+    raise HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail="Failed to allocate a unique ticket ID; please retry.",
+    )
 
 
 @router.post(
@@ -22,7 +131,7 @@ def submit_text_grievance(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> GrievanceCreateResponse:
-    """Persist a text grievance with status='pending' and an immutable 'created' audit log."""
+    """Persist a redacted text grievance and trigger async canonicalisation."""
     redaction = redact(payload.text)
     resolved_language = (
         detect_script_language(redaction.redacted_text)
@@ -30,51 +139,215 @@ def submit_text_grievance(
         else payload.language
     )
 
-    for _ in range(3):
-        ticket_id = generate_ticket_id()
-        grievance = Grievance(
-            ticket_id=ticket_id,
-            raw_text_redacted=redaction.redacted_text,
-            input_mode=InputModeEnum.text,
-            language=resolved_language,
-            status=GrievanceStatusEnum.pending,
+    grievance = _persist_grievance_with_audit(
+        db,
+        raw_text_redacted=redaction.redacted_text,
+        input_mode=InputModeEnum.text,
+        language=resolved_language,
+        initial_status=GrievanceStatusEnum.pending,
+        created_reason="Text grievance submitted via intake portal",
+        redaction=redaction,
+    )
+    background_tasks.add_task(run_canonicalisation_background, grievance.id)
+    return GrievanceCreateResponse(
+        ticket_id=grievance.ticket_id,
+        grievance_id=grievance.id,
+        status=grievance.status.value,
+        detected_language=grievance.language,
+        redacted_text=grievance.raw_text_redacted,
+    )
+
+
+@router.post(
+    "/voice",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_voice_grievance(
+    background_tasks: BackgroundTasks,
+    audio: UploadFile = File(...),
+    language_hint: str = Form("auto"),
+    db: Session = Depends(get_db),
+    asr_client: ASRClient = Depends(get_asr_dependency),
+) -> GrievanceCreateResponse:
+    """Transcribe voice audio, redact PII from transcript, and feed shared pipeline."""
+    ext = Path(audio.filename or "").suffix.lower()
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unsupported audio format '{ext}'. Allowed: {sorted(ALLOWED_AUDIO_EXTENSIONS)}",
         )
-        try:
-            db.add(grievance)
-            db.flush()
 
-            created_audit = AuditLog(
-                grievance_id=grievance.id,
-                action="created",
-                actor="citizen",
-                reason="Text grievance submitted via intake portal",
-            )
-            counts_summary = (
-                ", ".join(f"{k}={v}" for k, v in redaction.counts_by_type.items())
-                if redaction.counts_by_type
-                else "none"
-            )
-            pii_audit = AuditLog(
-                grievance_id=grievance.id,
-                action="pii_redacted",
-                actor="pii_redactor",
-                reason=f"Pre-storage PII redaction executed ({counts_summary})",
-            )
-            db.add(created_audit)
-            db.add(pii_audit)
-            db.commit()
-            db.refresh(grievance)
-            background_tasks.add_task(run_canonicalisation_background, grievance.id)
-            return GrievanceCreateResponse(
-                ticket_id=grievance.ticket_id,
-                grievance_id=grievance.id,
-                status=grievance.status.value,
-                detected_language=grievance.language,
-            )
-        except IntegrityError:
-            db.rollback()
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded audio file is empty.",
+        )
+    if len(audio_bytes) > MAX_MEDIA_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Audio file exceeds 10 MB limit.",
+        )
 
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="Failed to allocate a unique ticket ID; please retry.",
+    normalized_hint = language_hint if language_hint in {"auto", "hi", "awadhi", "bhojpuri"} else "auto"
+
+    try:
+        asr_res = transcribe_and_normalise_audio(
+            audio_bytes=audio_bytes,
+            filename=audio.filename or "voice.wav",
+            language_hint=normalized_hint,
+            asr_client=asr_client,
+        )
+    except ASRCallError as exc:
+        reason = f"Voice transcription failed ({exc}); routed to human review queue."
+        grievance = _persist_grievance_with_audit(
+            db,
+            raw_text_redacted="[VOICE_TRANSCRIPTION_FAILED — HUMAN AUDIO REVIEW REQUIRED]",
+            input_mode=InputModeEnum.voice,
+            language="hi" if normalized_hint == "auto" else normalized_hint,
+            initial_status=GrievanceStatusEnum.abstained,
+            created_reason="Voice grievance uploaded (transcription failed fallback)",
+            transcription_confidence=0.0,
+            failure_audit_action="abstained",
+            failure_audit_reason=reason,
+        )
+        return GrievanceCreateResponse(
+            ticket_id=grievance.ticket_id,
+            grievance_id=grievance.id,
+            status=grievance.status.value,
+            detected_language=grievance.language,
+            redacted_text=grievance.raw_text_redacted,
+            transcription_confidence=0.0,
+            abstention_reason=reason,
+        )
+
+    # Non-negotiable Phase 5 PII redaction on voice transcript
+    redaction = redact(asr_res.normalized_transcript)
+    resolved_lang = (
+        detect_script_language(redaction.redacted_text)
+        if normalized_hint == "auto"
+        else normalized_hint
+    )
+
+    grievance = _persist_grievance_with_audit(
+        db,
+        raw_text_redacted=redaction.redacted_text,
+        input_mode=InputModeEnum.voice,
+        language=resolved_lang,
+        initial_status=GrievanceStatusEnum.pending,
+        created_reason=f"Voice grievance transcribed via {asr_res.provider} (conf={asr_res.confidence:.2f})",
+        redaction=redaction,
+        transcription_confidence=asr_res.confidence,
+    )
+    background_tasks.add_task(run_canonicalisation_background, grievance.id)
+    return GrievanceCreateResponse(
+        ticket_id=grievance.ticket_id,
+        grievance_id=grievance.id,
+        status=grievance.status.value,
+        detected_language=grievance.language,
+        redacted_text=grievance.raw_text_redacted,
+        transcription_confidence=asr_res.confidence,
+    )
+
+
+@router.post(
+    "/photo",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_photo_grievance(
+    background_tasks: BackgroundTasks,
+    photo: UploadFile = File(...),
+    caption: str = Form(""),
+    db: Session = Depends(get_db),
+    vision_client: VisionTaggerClient = Depends(get_vision_dependency),
+) -> GrievanceCreateResponse:
+    """Strip EXIF, extract civic evidence tags, redact caption, and feed shared pipeline."""
+    ext = Path(photo.filename or "").suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unsupported image format '{ext}'. Allowed: {sorted(ALLOWED_IMAGE_EXTENSIONS)}",
+        )
+
+    image_bytes = await photo.read()
+    if not image_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded image file is empty.",
+        )
+    if len(image_bytes) > MAX_MEDIA_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Image file exceeds 10 MB limit.",
+        )
+
+    trimmed_caption = caption.strip()
+    if len(trimmed_caption) > 1000:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Optional caption must not exceed 1000 characters.",
+        )
+
+    redaction = redact(trimmed_caption) if trimmed_caption else None
+    redacted_caption = redaction.redacted_text if redaction else ""
+
+    try:
+        vision_res = tag_civic_image(image_bytes=image_bytes, vision_client=vision_client)
+    except VisionCallError as exc:
+        reason = f"Image vision tagging failed ({exc}); routed to human review queue."
+        fallback_text = redacted_caption or "[IMAGE_TAGGING_FAILED — HUMAN VISUAL REVIEW REQUIRED]"
+        grievance = _persist_grievance_with_audit(
+            db,
+            raw_text_redacted=fallback_text,
+            input_mode=InputModeEnum.photo,
+            language=detect_script_language(fallback_text) if redacted_caption else "hi",
+            initial_status=GrievanceStatusEnum.abstained,
+            created_reason="Civic photo uploaded (vision tagging failed fallback)",
+            redaction=redaction,
+            evidence_tags=[],
+            tag_confidence=0.0,
+            failure_audit_action="abstained",
+            failure_audit_reason=reason,
+        )
+        return GrievanceCreateResponse(
+            ticket_id=grievance.ticket_id,
+            grievance_id=grievance.id,
+            status=grievance.status.value,
+            detected_language=grievance.language,
+            redacted_text=grievance.raw_text_redacted,
+            evidence_tags=[],
+            tag_confidence=0.0,
+            abstention_reason=reason,
+        )
+
+    combined_tags = [*vision_res.evidence_tags, *vision_res.visible_signage]
+    stored_text = redacted_caption or (
+        f"Civic photo evidence tags: {', '.join(combined_tags)}"
+        if combined_tags
+        else "Civic photo uploaded without caption."
+    )
+    resolved_lang = detect_script_language(stored_text)
+
+    grievance = _persist_grievance_with_audit(
+        db,
+        raw_text_redacted=stored_text,
+        input_mode=InputModeEnum.photo,
+        language=resolved_lang,
+        initial_status=GrievanceStatusEnum.pending,
+        created_reason=f"Photo grievance tagged via {vision_res.model_version} (conf={vision_res.confidence:.2f})",
+        redaction=redaction,
+        evidence_tags=combined_tags,
+        tag_confidence=vision_res.confidence,
+    )
+    background_tasks.add_task(run_canonicalisation_background, grievance.id)
+    return GrievanceCreateResponse(
+        ticket_id=grievance.ticket_id,
+        grievance_id=grievance.id,
+        status=grievance.status.value,
+        detected_language=grievance.language,
+        redacted_text=grievance.raw_text_redacted,
+        evidence_tags=combined_tags,
+        tag_confidence=vision_res.confidence,
     )

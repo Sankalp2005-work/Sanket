@@ -31,6 +31,7 @@ class OpenAICompatibleLLMClient:
         self.model = model
         self.model_version = model
         self.timeout_seconds = timeout_seconds
+        self.last_usage: dict[str, int] = {}
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         if not self.api_key or self.api_key.startswith("your_"):
@@ -52,8 +53,14 @@ class OpenAICompatibleLLMClient:
                 resp = client.post(url, headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
+            usage = data.get("usage") or {}
+            self.last_usage = {
+                "input_tokens": int(usage.get("prompt_tokens", 0)),
+                "output_tokens": int(usage.get("completion_tokens", 0)),
+            }
             return str(data["choices"][0]["message"]["content"])
         except Exception as exc:
+            self.last_usage = {}
             raise LLMCallError(f"LLM API request failed: {exc}") from exc
 
 

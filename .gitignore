@@ -21,3 +21,4 @@ frontend/out/
 frontend/build/
 .DS_Store
 *.log
+.sanket/

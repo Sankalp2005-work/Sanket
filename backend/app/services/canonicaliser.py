@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session_factory
+from app.core.tracing import estimate_tokens, record_ai_call_trace
 from app.models import (
     AuditLog,
     Block,
@@ -18,6 +20,8 @@ from app.models import (
     GrievanceStatusEnum,
 )
 from app.models.grievance_object import GrievanceObject
+from app.services.deduplicator import embed_and_deduplicate
+from app.services.domain_loader import get_active_domain_runtime
 from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
 from app.services.router import route_grievance
 
@@ -26,24 +30,41 @@ _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 @dataclass
 class TaxonomyContext:
+    domain_name: str
     departments_by_code: dict[str, Department]
+    categories_by_code: dict[str, list[str]]
     districts_by_name_lower: dict[str, District]
     districts_by_lgd: dict[str, District]
     blocks_by_name_lower: dict[str, list[Block]]
 
 
-def load_taxonomy_context(db: Session, domain: str = "jansunwai_1076") -> TaxonomyContext:
-    """Load seeded departments, districts, and blocks for strict taxonomy grounding."""
-    depts = db.execute(select(Department).where(Department.domain == domain)).scalars().all()
+def load_taxonomy_context(db: Session, domain: Optional[str] = None) -> TaxonomyContext:
+    """Load active domain departments, categories, districts, and blocks per-request."""
+    active_runtime = get_active_domain_runtime(db)
+    resolved_domain = domain or (
+        active_runtime.domain_name if active_runtime is not None else "jansunwai_1076"
+    )
+    depts = (
+        db.execute(select(Department).where(Department.domain == resolved_domain))
+        .scalars()
+        .all()
+    )
     districts = db.execute(select(District)).scalars().all()
     blocks = db.execute(select(Block)).scalars().all()
+
+    categories_by_code: dict[str, list[str]] = {}
+    if active_runtime is not None and active_runtime.domain_name == resolved_domain:
+        for d_cfg in active_runtime.departments:
+            categories_by_code[d_cfg.code] = list(d_cfg.categories)
 
     blocks_by_name: dict[str, list[Block]] = {}
     for blk in blocks:
         blocks_by_name.setdefault(blk.name.strip().lower(), []).append(blk)
 
     return TaxonomyContext(
+        domain_name=resolved_domain,
         departments_by_code={d.code.strip().upper(): d for d in depts},
+        categories_by_code=categories_by_code,
         districts_by_name_lower={d.name.strip().lower(): d for d in districts},
         districts_by_lgd={d.lgd_code.strip().upper(): d for d in districts},
         blocks_by_name_lower=blocks_by_name,
@@ -53,12 +74,14 @@ def load_taxonomy_context(db: Session, domain: str = "jansunwai_1076") -> Taxono
 def build_canonicalisation_messages(
     redacted_text: str,
     taxonomy: TaxonomyContext,
+    evidence_tags: Optional[list[str]] = None,
 ) -> list[dict[str, str]]:
     """Construct taxonomy-grounded prompt using ONLY post-redaction text."""
-    dept_lines = [
-        f"- {code}: {dept.name}"
-        for code, dept in sorted(taxonomy.departments_by_code.items())
-    ]
+    dept_lines = []
+    for code, dept in sorted(taxonomy.departments_by_code.items()):
+        cats = taxonomy.categories_by_code.get(code, [])
+        cats_hint = f" [categories: {', '.join(cats)}]" if cats else ""
+        dept_lines.append(f"- {code}: {dept.name}{cats_hint}")
     district_names = sorted(d.name for d in taxonomy.districts_by_name_lower.values())
     block_names = sorted(
         {blk.name for blks in taxonomy.blocks_by_name_lower.values() for blk in blks}
@@ -83,9 +106,13 @@ def build_canonicalisation_messages(
         "If district or block is not mentioned in the text, set it to null with low confidence."
     )
 
+    user_content = f"Redacted grievance text:\n{redacted_text}"
+    if evidence_tags:
+        user_content += f"\n\nCivic photo evidence tags:\n{', '.join(evidence_tags)}"
+
     return [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": f"Redacted grievance text:\n{redacted_text}"},
+        {"role": "user", "content": user_content},
     ]
 
 
@@ -146,7 +173,7 @@ def canonicalise_grievance(
     grievance_id: int,
     db: Session,
     llm_client: Optional[LLMClient] = None,
-    domain: str = "jansunwai_1076",
+    domain: Optional[str] = None,
 ) -> bool:
     """Canonicalise a redacted grievance via LLM with 1 retry and honest abstention.
 
@@ -158,6 +185,7 @@ def canonicalise_grievance(
 
     client = llm_client or get_llm_client()
     taxonomy = load_taxonomy_context(db, domain=domain)
+    grievance.domain = taxonomy.domain_name
     if not taxonomy.departments_by_code:
         grievance.status = GrievanceStatusEnum.abstained
         db.add(
@@ -172,14 +200,45 @@ def canonicalise_grievance(
         db.commit()
         return False
 
-    # Hard safety invariant: only post-redaction text is ever sent to LLM
-    messages = build_canonicalisation_messages(grievance.raw_text_redacted, taxonomy)
+    # Hard safety invariant: only post-redaction text (+ civic evidence tags) is ever sent to LLM
+    messages = build_canonicalisation_messages(
+        grievance.raw_text_redacted,
+        taxonomy,
+        evidence_tags=grievance.evidence_tags,
+    )
     last_error = "Unknown error"
 
     for attempt in range(2):
+        call_type = "canonicalise" if attempt == 0 else "canonicalise_retry"
+        prompt_text = json.dumps(messages, ensure_ascii=False)
+        t0 = time.perf_counter()
         try:
             raw_response = client.complete(messages)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            usage = getattr(client, "last_usage", {}) or {}
+            in_tok = int(usage.get("input_tokens") or estimate_tokens(prompt_text))
+            out_tok = int(usage.get("output_tokens") or estimate_tokens(raw_response))
+            record_ai_call_trace(
+                call_type=call_type,
+                model_version=getattr(client, "model_version", "unknown"),
+                grievance_id=grievance.id,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                latency_ms=elapsed_ms,
+                success=True,
+            )
         except LLMCallError as exc:
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            record_ai_call_trace(
+                call_type=call_type,
+                model_version=getattr(client, "model_version", "unknown"),
+                grievance_id=grievance.id,
+                input_tokens=estimate_tokens(prompt_text),
+                output_tokens=0,
+                latency_ms=elapsed_ms,
+                success=False,
+                error_summary=str(exc),
+            )
             grievance.status = GrievanceStatusEnum.abstained
             db.add(
                 AuditLog(
@@ -227,6 +286,11 @@ def canonicalise_grievance(
             )
             db.commit()
             route_grievance(grievance_id=grievance.id, db=db)
+            embed_and_deduplicate(
+                grievance_id=grievance.id,
+                db=db,
+                summary_text=obj.summary,
+            )
             return True
         except ValueError as exc:
             last_error = str(exc)

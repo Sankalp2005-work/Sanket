@@ -1,9 +1,27 @@
+export { AmbientBackdrop } from "./AmbientBackdrop";
+export { AppShell, type AppShellProps } from "./AppShell";
+export { AuditTimeline, type AuditTimelineProps } from "./AuditTimeline";
+export { BacklogChart, type BacklogChartProps } from "./BacklogChart";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { ConfidenceBar, type ConfidenceBarProps } from "./ConfidenceBar";
+export { CostMeterWidget, type CostMeterWidgetProps } from "./CostMeterWidget";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./DataTable";
+export {
+  DistrictMap,
+  getGreyToCherryColor,
+  type DistrictFeatureSelection,
+  type DistrictMapProps,
+} from "./DistrictMap";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBanner, type ErrorBannerProps } from "./ErrorBanner";
+export { GrievanceQueueRow, type GrievanceQueueRowProps } from "./GrievanceQueueRow";
+export { HindiBriefingPanel, type HindiBriefingPanelProps } from "./HindiBriefingPanel";
 export { LoadingSkeleton, type LoadingSkeletonProps, type SkeletonVariant } from "./LoadingSkeleton";
+export { OverrideModal, type OverrideModalProps } from "./OverrideModal";
+export { PhotoUpload, type PhotoUploadProps } from "./PhotoUpload";
+export { SanketLogo, type SanketLogoProps } from "./SanketLogo";
+export { SpikeAlert, type SpikeAlertProps } from "./SpikeAlert";
+export { SplashScreen } from "./SplashScreen";
 export { StatusChip, type GrievanceStatus, type StatusChipProps } from "./StatusChip";
 export { UrgencyBadge, type UrgencyBadgeProps, type UrgencyLevel } from "./UrgencyBadge";
-export { AppShell, type AppShellProps } from "./AppShell";
+export { VoiceRecorder, type VoiceRecorderProps } from "./VoiceRecorder";

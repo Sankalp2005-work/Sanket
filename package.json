@@ -1,0 +1,12 @@
+{
+  "name": "sanket",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SANKET — Structured AI for Natural-language Knowledge Extraction & Triage",
+  "scripts": {
+    "start": "node scripts/run.mjs",
+    "dev": "node scripts/run.mjs",
+    "seed": "node scripts/run.mjs --seed-only",
+    "test": "node scripts/run.mjs --test"
+  }
+}

@@ -1,24 +1,24 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { fetchDomainConfigs } from "@/lib/api";
+import { AmbientBackdrop } from "./AmbientBackdrop";
 import { Button } from "./Button";
+import { SanketLogo } from "./SanketLogo";
+import { SplashScreen } from "./SplashScreen";
 
 interface NavItem {
   href: string;
   label: string;
-  phaseHint: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/intake", label: "Intake", phaseHint: "Phase 4/12/13" },
-  { href: "/dashboard", label: "Officer Dashboard", phaseHint: "Phase 8" },
-  { href: "/heatmap", label: "District Heatmap", phaseHint: "Phase 10" },
-  { href: "/briefing", label: "Hindi Briefing", phaseHint: "Phase 11" },
-  { href: "/eval", label: "Evaluation Scorecard", phaseHint: "Phase 15" },
-  { href: "/admin/domain", label: "Domain Adapter", phaseHint: "Phase 14" },
-  { href: "/", label: "System Status", phaseHint: "Phase 1/2" },
+  { href: "/intake", label: "Intake" },
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/heatmap", label: "Heatmap" },
+  { href: "/briefing", label: "Briefing" },
+  { href: "/eval", label: "Eval" },
+  { href: "/admin/domain", label: "Domain" },
 ];
 
 export interface AppShellProps {
@@ -26,40 +26,144 @@ export interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { pathname } = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeDomainLabel, setActiveDomainLabel] =
+    useState<string>("jansunwai_1076");
+
+  useEffect(() => {
+    const syncActiveDomain = () => {
+      void fetchDomainConfigs()
+        .then((list) => {
+          const active = list.find((c) => c.is_active);
+          if (active) setActiveDomainLabel(active.domain_name);
+        })
+        .catch(() => {
+          // Keep current label when backend is unreachable.
+        });
+    };
+    syncActiveDomain();
+    window.addEventListener("sanket:domain-switched", syncActiveDomain);
+    return () => {
+      window.removeEventListener("sanket:domain-switched", syncActiveDomain);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <div className="sanket-shell">
-      <aside
-        className="sanket-sidebar"
-        data-open={sidebarOpen}
-        aria-label="Primary navigation"
-      >
-        <div style={{ padding: "4px 8px 20px" }}>
-          <div
-            style={{
-              fontSize: "1.25rem",
-              fontWeight: 800,
-              letterSpacing: "0.04em",
-              color: "var(--accent-primary)",
-            }}
-          >
-            SANKET
-          </div>
-          <div
-            style={{
-              fontSize: "0.75rem",
-              color: "var(--text-muted)",
-              marginTop: 2,
-            }}
-          >
-            UP Grievance Triage Engine
+      <SplashScreen />
+      <AmbientBackdrop />
+
+      {/* Clean Stone Editorial Navbar (matching mockup) */}
+      <header className="sanket-header" data-scrolled={scrolled}>
+        <div className="sanket-header-inner">
+          <Link to="/" aria-label="SANKET Home">
+            <SanketLogo size="sm" />
+          </Link>
+
+          <nav className="sanket-desktop-nav" aria-label="Primary navigation">
+            {NAV_ITEMS.map((item) => {
+              const isActive = pathname.startsWith(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  style={{
+                    position: "relative",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    height: "100%",
+                    padding: "0 4px",
+                    fontSize: "0.9375rem",
+                    fontWeight: isActive ? 700 : 500,
+                    color: isActive
+                      ? "var(--text-primary)"
+                      : "var(--text-secondary)",
+                    transition: "color 0.18s ease",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="sanket-nav-underline"
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 34,
+                      }}
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 10,
+                        height: 2.5,
+                        borderRadius: "var(--radius-pill)",
+                        backgroundColor: "var(--accent-primary)",
+                      }}
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Link
+              to="/admin/domain"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "7px 14px",
+                borderRadius: "var(--radius-pill)",
+                border: "1px solid var(--border-subtle)",
+                backgroundColor: "var(--bg-elevated)",
+                fontSize: "0.8125rem",
+                fontWeight: 500,
+                color: "var(--text-secondary)",
+                fontFamily: "var(--font-mono)",
+              }}
+              title="Active routing domain configuration"
+            >
+              {activeDomainLabel}
+            </Link>
+
+            <Link to="/intake" style={{ display: "inline-flex" }}>
+              <Button size="sm">Submit Grievance</Button>
+            </Link>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              className="sanket-nav-toggle"
+              aria-label="Toggle navigation menu"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((prev) => !prev)}
+            >
+              {drawerOpen ? "Close" : "Menu"}
+            </Button>
           </div>
         </div>
 
-        <nav style={{ display: "grid", gap: 4 }}>
-          {NAV_ITEMS.map((item) => {
+        <nav
+          className="sanket-mobile-drawer"
+          data-open={drawerOpen}
+          aria-label="Mobile navigation"
+        >
+          {[{ href: "/", label: "Overview" }, ...NAV_ITEMS].map((item) => {
             const isActive =
               item.href === "/"
                 ? pathname === "/"
@@ -68,97 +172,105 @@ export function AppShell({ children }: AppShellProps) {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                to={item.href}
                 aria-current={isActive ? "page" : undefined}
-                onClick={() => setSidebarOpen(false)}
+                onClick={() => setDrawerOpen(false)}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "9px 12px",
+                  padding: "10px 14px",
                   borderRadius: "var(--radius-sm)",
                   fontSize: "0.875rem",
-                  fontWeight: isActive ? 600 : 500,
+                  fontWeight: isActive ? 700 : 500,
                   backgroundColor: isActive
-                    ? "var(--bg-elevated)"
+                    ? "var(--accent-primary-soft)"
                     : "transparent",
                   color: isActive
                     ? "var(--accent-primary)"
-                    : "var(--text-secondary)",
-                  borderLeft: isActive
-                    ? "3px solid var(--accent-primary)"
-                    : "3px solid transparent",
+                    : "var(--text-primary)",
                 }}
               >
-                <span>{item.label}</span>
-                <span
-                  style={{
-                    fontSize: "0.6875rem",
-                    color: "var(--text-muted)",
-                    fontFamily: "var(--font-mono)",
-                  }}
-                >
-                  {item.phaseHint}
-                </span>
+                {item.label}
               </Link>
             );
           })}
         </nav>
-
-        <div
-          style={{
-            marginTop: "auto",
-            padding: "12px 10px 0",
-            borderTop: "1px solid var(--border-subtle)",
-            fontSize: "0.75rem",
-            color: "var(--text-muted)",
-          }}
-        >
-          AI Kaushal Hackathon 2026
-        </div>
-      </aside>
+      </header>
 
       <div className="sanket-main-wrap">
-        <header className="sanket-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="sanket-nav-toggle"
-              aria-expanded={sidebarOpen}
-              aria-label="Toggle navigation menu"
-              onClick={() => setSidebarOpen((prev) => !prev)}
-            >
-              Menu
-            </Button>
-            <span
-              style={{
-                fontSize: "0.875rem",
-                color: "var(--text-secondary)",
-                fontWeight: 500,
-              }}
-            >
-              Har complaint ek signal hai — SANKET usse samajhta hai.
-            </span>
-          </div>
+        <main className="sanket-content">{children}</main>
 
+        <footer
+          style={{
+            borderTop: "1px solid var(--border-subtle)",
+            backgroundColor: "var(--bg-surface)",
+            marginTop: 48,
+          }}
+        >
           <div
             style={{
-              fontSize: "0.75rem",
-              fontFamily: "var(--font-mono)",
-              padding: "4px 10px",
-              borderRadius: "var(--radius-pill)",
-              backgroundColor: "var(--bg-elevated)",
-              color: "var(--text-secondary)",
-              border: "1px solid var(--border-strong)",
-              whiteSpace: "nowrap",
+              maxWidth: 1320,
+              margin: "0 auto",
+              padding: "32px 28px",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: 28,
+              alignItems: "start",
             }}
           >
-            Domain: Not Wired (Phase 14)
-          </div>
-        </header>
+            <div style={{ display: "grid", gap: 10 }}>
+              <SanketLogo size="sm" />
+              <div
+                style={{
+                  fontSize: "0.8125rem",
+                  color: "var(--text-secondary)",
+                  maxWidth: 320,
+                }}
+              >
+                Smart Automated Navigation of Knowledge, Escalation &amp;
+                Triage — built for Uttar Pradesh public grievance operations.
+              </div>
+            </div>
 
-        <main className="sanket-content">{children}</main>
+            <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "var(--text-muted)",
+                }}
+              >
+                Workspaces
+              </div>
+              <Link to="/intake">Multimodal Citizen Intake</Link>
+              <Link to="/dashboard">Officer Triage Queue</Link>
+              <Link to="/heatmap">75-District UP Heatmap</Link>
+              <Link to="/briefing">Hindi Daily Briefing</Link>
+            </div>
+
+            <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "var(--text-muted)",
+                }}
+              >
+                Governance
+              </div>
+              <Link to="/eval">Evaluation Scorecard</Link>
+              <Link to="/admin/domain">Zero-Code Domain Adapter</Link>
+              <span style={{ color: "var(--text-muted)" }}>
+                Pre-LLM PII Redaction • Append-Only Audit
+              </span>
+              <span style={{ color: "var(--text-muted)" }}>
+                No Auto-Closure • Officer Override Always Active
+              </span>
+            </div>
+          </div>
+        </footer>
       </div>
     </div>
   );

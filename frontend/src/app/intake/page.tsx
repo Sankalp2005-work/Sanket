@@ -3,25 +3,48 @@
 import { useState, type FormEvent } from "react";
 import {
   Button,
+  ConfidenceBar,
   ErrorBanner,
   LoadingSkeleton,
+  PhotoUpload,
   StatusChip,
+  UrgencyBadge,
+  VoiceRecorder,
+  type UrgencyLevel,
 } from "@/components";
 import {
   ApiError,
   fetchGrievanceById,
+  submitPhotoGrievance,
   submitTextGrievance,
+  submitVoiceGrievance,
   type GrievanceCreateResponse,
   type GrievanceDetail,
   type IntakeLanguage,
 } from "@/lib/api";
 
+type InputTab = "text" | "voice" | "photo";
 const MAX_CHARS = 5000;
 
 export default function IntakePage() {
+  const [activeTab, setActiveTab] = useState<InputTab>("text");
+
+  // Text state
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<IntakeLanguage>("auto");
+
+  // Voice state
+  const [voiceFile, setVoiceFile] = useState<Blob | File | null>(null);
+  const [voiceFilename, setVoiceFilename] = useState<string | null>(null);
+  const [voiceDialect, setVoiceDialect] = useState<string>("auto");
+
+  // Photo state
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoCaption, setPhotoCaption] = useState("");
+
+  // Submission & pipeline tracking
   const [submitting, setSubmitting] = useState(false);
+  const [stageLabel, setStageLabel] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<{
     title: string;
     message: string;
@@ -32,55 +55,109 @@ export default function IntakePage() {
 
   const trimmedLength = text.trim().length;
 
+  const handleApiError = (err: unknown) => {
+    if (err instanceof ApiError) {
+      if (err.statusCode >= 500) {
+        setErrorState({
+          title: `Server Error (${err.statusCode})`,
+          message:
+            "The SANKET backend encountered an internal error while saving your grievance. Please retry in a moment.",
+        });
+      } else {
+        setErrorState({
+          title: `Submission Rejected (${err.statusCode})`,
+          message: err.message,
+        });
+      }
+    } else {
+      setErrorState({
+        title: "Network Error",
+        message:
+          "Could not reach the SANKET backend server. Please verify the API is running and try again.",
+      });
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorState(null);
 
-    if (trimmedLength === 0) {
-      setErrorState({
-        title: "Validation Error",
-        message:
-          "Please enter your grievance description before submitting (cannot be empty).",
-      });
+    if (activeTab === "text") {
+      if (trimmedLength === 0) {
+        setErrorState({
+          title: "Validation Error",
+          message:
+            "Please enter your grievance description before submitting (cannot be empty).",
+        });
+        return;
+      }
+      if (trimmedLength > MAX_CHARS) {
+        setErrorState({
+          title: "Validation Error",
+          message: `Grievance text is ${trimmedLength} characters. Maximum allowed is ${MAX_CHARS} characters.`,
+        });
+        return;
+      }
+      setSubmitting(true);
+      setStageLabel("Redacting PII → Recording → Extracting → Routing...");
+      try {
+        const result = await submitTextGrievance({ text, language });
+        setReceipt(result);
+        setDetail(null);
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        setSubmitting(false);
+        setStageLabel(null);
+      }
       return;
     }
 
-    if (trimmedLength > MAX_CHARS) {
-      setErrorState({
-        title: "Validation Error",
-        message: `Grievance text is ${trimmedLength} characters. Maximum allowed is ${MAX_CHARS} characters.`,
-      });
+    if (activeTab === "voice") {
+      if (!voiceFile || !voiceFilename) {
+        setErrorState({
+          title: "Validation Error",
+          message: "Please record a voice note or upload an audio file first.",
+        });
+        return;
+      }
+      setSubmitting(true);
+      setStageLabel("Transcribing → Normalising Dialect → Redacting PII → Routing...");
+      try {
+        const result = await submitVoiceGrievance(
+          voiceFile,
+          voiceFilename,
+          voiceDialect
+        );
+        setReceipt(result);
+        setDetail(null);
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        setSubmitting(false);
+        setStageLabel(null);
+      }
       return;
     }
 
+    if (!photoFile) {
+      setErrorState({
+        title: "Validation Error",
+        message: "Please select a civic-issue photo before submitting.",
+      });
+      return;
+    }
     setSubmitting(true);
+    setStageLabel("Stripping EXIF → Tagging Civic Evidence → Redacting Caption → Routing...");
     try {
-      const result = await submitTextGrievance({ text, language });
+      const result = await submitPhotoGrievance(photoFile, photoCaption);
       setReceipt(result);
       setDetail(null);
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.statusCode >= 500) {
-          setErrorState({
-            title: `Server Error (${err.statusCode})`,
-            message:
-              "The SANKET backend encountered an internal error while saving your grievance. Please retry in a moment.",
-          });
-        } else {
-          setErrorState({
-            title: `Submission Rejected (${err.statusCode})`,
-            message: err.message,
-          });
-        }
-      } else {
-        setErrorState({
-          title: "Network Error",
-          message:
-            "Could not reach the SANKET backend server. Please verify the API is running and try again.",
-        });
-      }
+      handleApiError(err);
     } finally {
       setSubmitting(false);
+      setStageLabel(null);
     }
   };
 
@@ -105,16 +182,22 @@ export default function IntakePage() {
   const handleReset = () => {
     setText("");
     setLanguage("auto");
+    setVoiceFile(null);
+    setVoiceFilename(null);
+    setVoiceDialect("auto");
+    setPhotoFile(null);
+    setPhotoCaption("");
     setReceipt(null);
     setDetail(null);
     setErrorState(null);
+    setStageLabel(null);
   };
 
   return (
-    <div style={{ display: "grid", gap: 20, maxWidth: 820 }}>
+    <div style={{ display: "grid", gap: 20, maxWidth: 840 }}>
       <header>
         <h1 style={{ fontSize: "1.375rem", margin: 0 }}>
-          Citizen Grievance Intake (Text)
+          Citizen Multimodal Grievance Intake
         </h1>
         <p
           style={{
@@ -123,8 +206,9 @@ export default function IntakePage() {
             color: "var(--text-muted)",
           }}
         >
-          Submit a complaint in Hindi, English, or Urdu. SANKET records your
-          grievance and issues a tracked ticket ID immediately.
+          Submit via Text (Hindi / English / Urdu), Voice Note (Awadhi /
+          Bhojpuri / Hindi), or Civic Photo. PII is redacted locally before any
+          external AI call.
         </p>
       </header>
 
@@ -149,93 +233,207 @@ export default function IntakePage() {
             gap: 16,
           }}
         >
-          <div style={{ display: "grid", gap: 6 }}>
-            <label
-              htmlFor="grievance-language"
-              style={{
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                color: "var(--text-secondary)",
-              }}
-            >
-              Input Language
-            </label>
-            <select
-              id="grievance-language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as IntakeLanguage)}
-              disabled={submitting}
-              style={{
-                backgroundColor: "var(--bg-canvas)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-sm)",
-                padding: "9px 12px",
-                fontSize: "0.875rem",
-                maxWidth: 280,
-              }}
-            >
-              <option value="auto">Auto-detect (Devanagari / Latin)</option>
-              <option value="hi">Hindi (हिन्दी)</option>
-              <option value="en">English</option>
-              <option value="ur">Urdu (اردو)</option>
-            </select>
+          {/* Mode Tabs */}
+          <div
+            role="tablist"
+            aria-label="Intake mode"
+            style={{
+              display: "flex",
+              gap: 8,
+              borderBottom: "1px solid var(--border-subtle)",
+              paddingBottom: 12,
+              flexWrap: "wrap",
+            }}
+          >
+            {(
+              [
+                { id: "text", label: "Text Intake" },
+                { id: "voice", label: "Voice Note (ASR)" },
+                { id: "photo", label: "Civic Photo (Vision)" },
+              ] as const
+            ).map((tab) => (
+              <Button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                variant={activeTab === tab.id ? "primary" : "secondary"}
+                size="sm"
+                disabled={submitting}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setErrorState(null);
+                }}
+              >
+                {tab.label}
+              </Button>
+            ))}
           </div>
 
-          <div style={{ display: "grid", gap: 6 }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <label
-                htmlFor="grievance-text"
-                style={{
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  color: "var(--text-secondary)",
+          {activeTab === "text" && (
+            <>
+              <div style={{ display: "grid", gap: 6 }}>
+                <label
+                  htmlFor="grievance-language"
+                  style={{
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Input Language
+                </label>
+                <select
+                  id="grievance-language"
+                  value={language}
+                  onChange={(e) =>
+                    setLanguage(e.target.value as IntakeLanguage)
+                  }
+                  disabled={submitting}
+                  style={{
+                    backgroundColor: "var(--bg-canvas)",
+                    color: "var(--text-primary)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "9px 12px",
+                    fontSize: "0.875rem",
+                    maxWidth: 280,
+                  }}
+                >
+                  <option value="auto">Auto-detect (Devanagari / Latin)</option>
+                  <option value="hi">Hindi (हिन्दी)</option>
+                  <option value="en">English</option>
+                  <option value="ur">Urdu (اردو)</option>
+                </select>
+              </div>
+
+              <div style={{ display: "grid", gap: 6 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <label
+                    htmlFor="grievance-text"
+                    style={{
+                      fontSize: "0.875rem",
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    Grievance Description
+                  </label>
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      fontFamily: "var(--font-mono)",
+                      color:
+                        trimmedLength > MAX_CHARS
+                          ? "var(--error-text)"
+                          : "var(--text-muted)",
+                    }}
+                  >
+                    {trimmedLength} / {MAX_CHARS}
+                  </span>
+                </div>
+
+                <textarea
+                  id="grievance-text"
+                  rows={6}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  disabled={submitting}
+                  placeholder="अपनी शिकायत यहाँ लिखें (उदाहरण: वार्ड 12 का हैंडपंप 3 महीने से खराब है)..."
+                  style={{
+                    width: "100%",
+                    backgroundColor: "var(--bg-canvas)",
+                    color: "var(--text-primary)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: 12,
+                    fontSize: "0.9375rem",
+                    fontFamily: "var(--font-sans)",
+                    resize: "vertical",
+                  }}
+                />
+              </div>
+            </>
+          )}
+
+          {activeTab === "voice" && (
+            <div style={{ display: "grid", gap: 14 }}>
+              <div style={{ display: "grid", gap: 6 }}>
+                <label
+                  htmlFor="voice-dialect"
+                  style={{
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Spoken Language / Dialect Hint
+                </label>
+                <select
+                  id="voice-dialect"
+                  value={voiceDialect}
+                  onChange={(e) => setVoiceDialect(e.target.value)}
+                  disabled={submitting}
+                  style={{
+                    backgroundColor: "var(--bg-canvas)",
+                    color: "var(--text-primary)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "9px 12px",
+                    fontSize: "0.875rem",
+                    maxWidth: 280,
+                  }}
+                >
+                  <option value="auto">Auto-detect</option>
+                  <option value="hi">Hindi (हिन्दी)</option>
+                  <option value="awadhi">Awadhi (अवधी)</option>
+                  <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
+                </select>
+              </div>
+
+              <VoiceRecorder
+                disabled={submitting}
+                selectedFilename={voiceFilename}
+                onSelectAudio={(blob, name) => {
+                  setVoiceFile(blob);
+                  setVoiceFilename(name);
                 }}
-              >
-                Grievance Description
-              </label>
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  fontFamily: "var(--font-mono)",
-                  color:
-                    trimmedLength > MAX_CHARS
-                      ? "var(--error-text)"
-                      : "var(--text-muted)",
-                }}
-              >
-                {trimmedLength} / {MAX_CHARS}
-              </span>
+              />
             </div>
+          )}
 
-            <textarea
-              id="grievance-text"
-              rows={6}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+          {activeTab === "photo" && (
+            <PhotoUpload
               disabled={submitting}
-              placeholder="अपनी शिकायत यहाँ लिखें (उदाहरण: वार्ड 12 का हैंडपंप 3 महीने से खराब है)..."
-              style={{
-                width: "100%",
-                backgroundColor: "var(--bg-canvas)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-sm)",
-                padding: 12,
-                fontSize: "0.9375rem",
-                fontFamily: "var(--font-sans)",
-                resize: "vertical",
-              }}
+              selectedFile={photoFile}
+              caption={photoCaption}
+              onSelectFile={setPhotoFile}
+              onCaptionChange={setPhotoCaption}
             />
-          </div>
+          )}
 
-          {submitting && <LoadingSkeleton variant="block" lines={2} />}
+          {submitting && (
+            <div style={{ display: "grid", gap: 8 }}>
+              {stageLabel && (
+                <div
+                  style={{
+                    fontSize: "0.8125rem",
+                    fontFamily: "var(--font-mono)",
+                    color: "var(--accent-primary)",
+                  }}
+                >
+                  {stageLabel}
+                </div>
+              )}
+              <LoadingSkeleton variant="block" lines={2} />
+            </div>
+          )}
 
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
             <Button
@@ -247,7 +445,7 @@ export default function IntakePage() {
               Clear
             </Button>
             <Button type="submit" variant="primary" loading={submitting}>
-              {submitting ? "Submitting..." : "Submit Grievance"}
+              {submitting ? "Processing..." : "Submit Grievance"}
             </Button>
           </div>
         </form>
@@ -294,7 +492,7 @@ export default function IntakePage() {
                 {receipt.ticket_id}
               </div>
             </div>
-            <StatusChip status={receipt.status} />
+            <StatusChip status={detail?.status ?? receipt.status} />
           </div>
 
           <div
@@ -323,11 +521,75 @@ export default function IntakePage() {
                 {receipt.detected_language}
               </span>
             </div>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>Stage: </span>
-              <span>Status: pending processing</span>
-            </div>
+            {receipt.transcription_confidence !== undefined &&
+              receipt.transcription_confidence !== null && (
+                <ConfidenceBar
+                  label="ASR Confidence"
+                  value={receipt.transcription_confidence * 100}
+                />
+              )}
+            {receipt.tag_confidence !== undefined &&
+              receipt.tag_confidence !== null && (
+                <ConfidenceBar
+                  label="Vision Tag Confidence"
+                  value={receipt.tag_confidence * 100}
+                />
+              )}
           </div>
+
+          {receipt.redacted_text && (
+            <div
+              style={{
+                padding: 12,
+                backgroundColor: "var(--bg-canvas)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+                display: "grid",
+                gap: 4,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "0.75rem",
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                }}
+              >
+                Post-Redaction Input / Transcript
+              </span>
+              <span style={{ fontSize: "0.9375rem" }}>
+                {receipt.redacted_text}
+              </span>
+            </div>
+          )}
+
+          {receipt.evidence_tags && receipt.evidence_tags.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {receipt.evidence_tags.map((tag) => (
+                <span
+                  key={tag}
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.75rem",
+                    padding: "3px 10px",
+                    borderRadius: "var(--radius-pill)",
+                    backgroundColor: "var(--bg-elevated)",
+                    border: "1px solid var(--border-strong)",
+                    color: "var(--accent-primary)",
+                  }}
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {receipt.abstention_reason && (
+            <ErrorBanner
+              title="Routed to Human Review"
+              message={receipt.abstention_reason}
+            />
+          )}
 
           {loadingDetail && <LoadingSkeleton variant="card" />}
 
@@ -340,23 +602,45 @@ export default function IntakePage() {
                 border: "1px solid var(--border-subtle)",
                 fontSize: "0.875rem",
                 display: "grid",
-                gap: 6,
+                gap: 8,
               }}
             >
-              <div style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
-                Stored Record (GET /grievances/{detail.id})
-              </div>
-              <div>{detail.raw_text_redacted}</div>
               <div
                 style={{
-                  fontSize: "0.75rem",
-                  color: "var(--text-muted)",
-                  fontFamily: "var(--font-mono)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
                 }}
               >
-                mode={detail.input_mode} | lang={detail.language} | created=
-                {detail.created_at}
+                <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
+                  Live Pipeline State (GET /grievances/{detail.id})
+                </span>
+                {detail.urgency_score && (
+                  <UrgencyBadge
+                    level={
+                      Math.min(
+                        5,
+                        Math.max(1, detail.urgency_score)
+                      ) as UrgencyLevel
+                    }
+                  />
+                )}
               </div>
+              <div>
+                <strong>Department:</strong>{" "}
+                {detail.department_name ?? "Pending / Unassigned"} |{" "}
+                <strong>District:</strong>{" "}
+                {detail.district_name ?? "Unassigned"} |{" "}
+                <strong>SLA:</strong>{" "}
+                {detail.sla_days !== null ? `${detail.sla_days}d` : "—"}
+              </div>
+              {detail.routing_reason && (
+                <div style={{ color: "var(--text-secondary)" }}>
+                  <strong>Reason:</strong> {detail.routing_reason}
+                </div>
+              )}
             </div>
           )}
 
@@ -367,7 +651,7 @@ export default function IntakePage() {
               loading={loadingDetail}
               onClick={() => void handleLoadDetail()}
             >
-              Verify Stored Record (GET)
+              Refresh Triage Status (GET)
             </Button>
             <Button variant="primary" size="sm" onClick={handleReset}>
               Submit Another Grievance
