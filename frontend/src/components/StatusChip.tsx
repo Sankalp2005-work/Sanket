@@ -1,6 +1,7 @@
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
 export type GrievanceStatus =
+  | "pending"
   | "auto_routed"
   | "abstained"
   | "overridden"
@@ -15,6 +16,11 @@ const STATUS_META: Record<
   GrievanceStatus,
   { label: string; color: string; bg: string }
 > = {
+  pending: {
+    label: "Pending Processing",
+    color: "var(--urgency-2)",
+    bg: "var(--urgency-2-bg)",
+  },
   auto_routed: {
     label: "Auto-Routed",
     color: "var(--status-auto-routed)",
