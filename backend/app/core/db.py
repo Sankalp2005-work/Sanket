@@ -1,10 +1,12 @@
-from typing import Optional
+from typing import Generator, Optional
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 
 _engine: Optional[Engine] = None
+_session_factory: Optional[sessionmaker[Session]] = None
 
 
 def get_engine() -> Optional[Engine]:
@@ -20,6 +22,31 @@ def get_engine() -> Optional[Engine]:
             connect_args={"connect_timeout": 3},
         )
     return _engine
+
+
+def get_session_factory() -> sessionmaker[Session]:
+    """Return a cached SQLAlchemy sessionmaker bound to the configured engine."""
+    global _session_factory
+    engine = get_engine()
+    if engine is None:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if _session_factory is None:
+        _session_factory = sessionmaker(
+            bind=engine,
+            autocommit=False,
+            autoflush=False,
+            expire_on_commit=False,
+        )
+    return _session_factory
+
+
+def get_db() -> Generator[Session, None, None]:
+    """FastAPI dependency yielding a database session."""
+    session = get_session_factory()()
+    try:
+        yield session
+    finally:
+        session.close()
 
 
 def check_db_health() -> dict[str, str]:
