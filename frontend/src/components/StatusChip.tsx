@@ -1,0 +1,75 @@
+import { LoadingSkeleton } from "./LoadingSkeleton";
+
+export type GrievanceStatus =
+  | "auto_routed"
+  | "abstained"
+  | "overridden"
+  | "closed";
+
+export interface StatusChipProps {
+  status: GrievanceStatus;
+  loading?: boolean;
+}
+
+const STATUS_META: Record<
+  GrievanceStatus,
+  { label: string; color: string; bg: string }
+> = {
+  auto_routed: {
+    label: "Auto-Routed",
+    color: "var(--status-auto-routed)",
+    bg: "var(--status-auto-routed-bg)",
+  },
+  abstained: {
+    label: "Human Review",
+    color: "var(--status-abstained)",
+    bg: "var(--status-abstained-bg)",
+  },
+  overridden: {
+    label: "Overridden",
+    color: "var(--status-overridden)",
+    bg: "var(--status-overridden-bg)",
+  },
+  closed: {
+    label: "Closed",
+    color: "var(--status-closed)",
+    bg: "var(--status-closed-bg)",
+  },
+};
+
+export function StatusChip({ status, loading = false }: StatusChipProps) {
+  if (loading) {
+    return <LoadingSkeleton variant="block" lines={1} height={22} />;
+  }
+
+  const meta = STATUS_META[status];
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "3px 10px",
+        borderRadius: "var(--radius-pill)",
+        backgroundColor: meta.bg,
+        color: meta.color,
+        border: `1px solid ${meta.color}`,
+        fontSize: "0.75rem",
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: "var(--radius-pill)",
+          backgroundColor: meta.color,
+        }}
+      />
+      {meta.label}
+    </span>
+  );
+}

@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+
+  /* Surface & Canvas */
+  --bg-canvas: #0b1120;
+  --bg-surface: #111827;
+  --bg-elevated: #1e293b;
+  --bg-hover: #263244;
+
+  /* Borders */
+  --border-subtle: #1f2937;
+  --border-strong: #334155;
+  --focus-ring: #f59e0b;
+
+  /* Typography */
+  --text-primary: #f9fafb;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Brand & Primary Action */
+  --accent-primary: #f59e0b;
+  --accent-primary-hover: #d97706;
+  --accent-primary-contrast: #0b1120;
+  --accent-secondary-bg: #1e293b;
+  --accent-secondary-hover: #334155;
+
+  /* Semantic Urgency (1-5) */
+  --urgency-1: #10b981;
+  --urgency-1-bg: rgba(16, 185, 129, 0.14);
+  --urgency-2: #38bdf8;
+  --urgency-2-bg: rgba(56, 189, 248, 0.14);
+  --urgency-3: #f59e0b;
+  --urgency-3-bg: rgba(245, 158, 11, 0.14);
+  --urgency-4: #f97316;
+  --urgency-4-bg: rgba(249, 115, 22, 0.16);
+  --urgency-5: #ef4444;
+  --urgency-5-bg: rgba(239, 68, 68, 0.16);
+
+  /* Routing & Review Statuses */
+  --status-auto-routed: #10b981;
+  --status-auto-routed-bg: rgba(16, 185, 129, 0.14);
+  --status-abstained: #a78bfa;
+  --status-abstained-bg: rgba(167, 139, 250, 0.16);
+  --status-overridden: #38bdf8;
+  --status-overridden-bg: rgba(56, 189, 248, 0.14);
+  --status-closed: #94a3b8;
+  --status-closed-bg: rgba(148, 163, 184, 0.14);
+
+  /* Feedback */
+  --error-text: #fca5a5;
+  --error-border: #ef4444;
+  --error-bg: rgba(239, 68, 68, 0.12);
+  --destructive-bg: #dc2626;
+  --destructive-hover: #b91c1c;
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --topbar-height: 60px;
+
+  /* Typography Families */
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Noto Sans Devanagari", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+}

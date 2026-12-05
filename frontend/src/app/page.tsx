@@ -1,19 +1,81 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Button,
+  ConfidenceBar,
+  DataTable,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  StatusChip,
+  UrgencyBadge,
+  type DataTableColumn,
+} from "@/components";
 import { fetchHealth, type HealthResponse } from "@/lib/api";
 
-const STATUS_COLORS: Record<string, string> = {
-  healthy: "#10b981",
-  degraded: "#fbbf24",
-  unhealthy: "#ef4444",
-  not_configured: "#9ca3af",
-};
+interface SampleComponentRow {
+  id: string;
+  componentName: string;
+  confidence: number;
+  urgency: 1 | 2 | 3 | 4 | 5;
+  status: "auto_routed" | "abstained" | "overridden" | "closed";
+}
 
-export default function HomePage() {
+const PREVIEW_ROWS: SampleComponentRow[] = [
+  {
+    id: "PREVIEW-1",
+    componentName: "High-confidence state",
+    confidence: 94,
+    urgency: 4,
+    status: "auto_routed",
+  },
+  {
+    id: "PREVIEW-2",
+    componentName: "Below-threshold abstention",
+    confidence: 58,
+    urgency: 5,
+    status: "abstained",
+  },
+  {
+    id: "PREVIEW-3",
+    componentName: "Operator override state",
+    confidence: 72,
+    urgency: 2,
+    status: "overridden",
+  },
+];
+
+const PREVIEW_COLUMNS: DataTableColumn<SampleComponentRow>[] = [
+  {
+    key: "name",
+    header: "UI State",
+    render: (row) => row.componentName,
+  },
+  {
+    key: "confidence",
+    header: "ConfidenceBar",
+    render: (row) => <ConfidenceBar value={row.confidence} />,
+  },
+  {
+    key: "urgency",
+    header: "UrgencyBadge",
+    render: (row) => <UrgencyBadge level={row.urgency} />,
+  },
+  {
+    key: "status",
+    header: "StatusChip",
+    render: (row) => <StatusChip status={row.status} />,
+  },
+];
+
+export default function SystemStatusPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [previewMode, setPreviewMode] = useState<
+    "populated" | "loading" | "error" | "empty"
+  >("populated");
 
   const loadHealth = async () => {
     setLoading(true);
@@ -33,26 +95,12 @@ export default function HomePage() {
   }, []);
 
   return (
-    <main
-      style={{
-        maxWidth: 760,
-        margin: "48px auto",
-        padding: "0 20px",
-      }}
-    >
-      <header style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 28, margin: 0, color: "#f59e0b" }}>SANKET</h1>
-        <p style={{ margin: "6px 0 0", color: "#9ca3af" }}>
-          Structured AI for Natural-language Knowledge Extraction &amp; Triage —
-          Phase 1 Foundation Health Check
-        </p>
-      </header>
-
+    <div style={{ display: "grid", gap: 28 }}>
       <section
         style={{
-          backgroundColor: "#111827",
-          border: "1px solid #1f2937",
-          borderRadius: 10,
+          backgroundColor: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
+          borderRadius: "var(--radius-md)",
           padding: 20,
         }}
       >
@@ -62,35 +110,45 @@ export default function HomePage() {
             justifyContent: "space-between",
             alignItems: "center",
             marginBottom: 16,
+            gap: 12,
           }}
         >
-          <h2 style={{ fontSize: 18, margin: 0 }}>Backend Component Status</h2>
-          <button
-            type="button"
+          <div>
+            <h1 style={{ fontSize: "1.25rem", margin: 0 }}>
+              System Health Status
+            </h1>
+            <p
+              style={{
+                margin: "4px 0 0",
+                fontSize: "0.875rem",
+                color: "var(--text-muted)",
+              }}
+            >
+              Live FastAPI, PostgreSQL + pgvector, and Redis connectivity
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={loading}
             onClick={() => void loadHealth()}
-            style={{
-              backgroundColor: "#1f2937",
-              color: "#f9fafb",
-              border: "1px solid #374151",
-              borderRadius: 6,
-              padding: "6px 12px",
-              cursor: "pointer",
-            }}
           >
             Refresh
-          </button>
+          </Button>
         </div>
 
-        {loading && <p style={{ color: "#9ca3af" }}>Checking /health...</p>}
+        {loading && <LoadingSkeleton variant="card" />}
 
-        {error && (
-          <p style={{ color: "#ef4444" }}>
-            Backend unreachable: {error}
-          </p>
+        {!loading && error && (
+          <ErrorBanner
+            title="Backend unreachable"
+            message={error}
+            onRetry={() => void loadHealth()}
+          />
         )}
 
-        {!loading && health && (
-          <div style={{ display: "grid", gap: 12 }}>
+        {!loading && !error && health && (
+          <div style={{ display: "grid", gap: 10 }}>
             {(
               [
                 ["FastAPI Process", health.components.api],
@@ -105,35 +163,119 @@ export default function HomePage() {
                   justifyContent: "space-between",
                   alignItems: "center",
                   padding: "12px 14px",
-                  backgroundColor: "#0b1120",
-                  borderRadius: 8,
-                  border: "1px solid #1f2937",
+                  backgroundColor: "var(--bg-canvas)",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--border-subtle)",
                 }}
               >
                 <div>
                   <div style={{ fontWeight: 600 }}>{label}</div>
-                  <div style={{ fontSize: 13, color: "#9ca3af", marginTop: 2 }}>
+                  <div
+                    style={{
+                      fontSize: "0.8125rem",
+                      color: "var(--text-muted)",
+                      marginTop: 2,
+                    }}
+                  >
                     {comp.detail}
                   </div>
                 </div>
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    backgroundColor: "#1f2937",
-                    color: STATUS_COLORS[comp.status] ?? "#f9fafb",
-                  }}
-                >
-                  {comp.status}
-                </span>
+                <StatusChip
+                  status={
+                    comp.status === "healthy" ? "auto_routed" : "abstained"
+                  }
+                />
               </div>
             ))}
           </div>
         )}
       </section>
-    </main>
+
+      <section style={{ display: "grid", gap: 14 }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2 style={{ fontSize: "1.125rem", margin: 0 }}>
+              Phase 2 Design System Showcase
+            </h2>
+            <p
+              style={{
+                margin: "4px 0 0",
+                fontSize: "0.8125rem",
+                color: "var(--text-muted)",
+              }}
+            >
+              Reusable primitives verified across populated, loading, error, and
+              empty states (no real grievance data wired).
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Button
+              variant={previewMode === "populated" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setPreviewMode("populated")}
+            >
+              Populated
+            </Button>
+            <Button
+              variant={previewMode === "loading" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setPreviewMode("loading")}
+            >
+              Loading
+            </Button>
+            <Button
+              variant={previewMode === "error" ? "destructive" : "secondary"}
+              size="sm"
+              onClick={() => setPreviewMode("error")}
+            >
+              Error
+            </Button>
+            <Button
+              variant={previewMode === "empty" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setPreviewMode("empty")}
+            >
+              Empty
+            </Button>
+          </div>
+        </div>
+
+        <DataTable
+          caption="Shared Component States (Design System Preview)"
+          columns={PREVIEW_COLUMNS}
+          rows={previewMode === "empty" ? [] : PREVIEW_ROWS}
+          rowKey={(row) => row.id}
+          loading={previewMode === "loading"}
+          error={
+            previewMode === "error"
+              ? "Simulated component error state for verification."
+              : null
+          }
+          onRetry={() => setPreviewMode("populated")}
+          emptyTitle="No preview items"
+          emptyDescription="EmptyState renders cleanly when a queue or table has zero rows."
+          page={1}
+          pageSize={10}
+          totalItems={previewMode === "empty" ? 0 : PREVIEW_ROWS.length}
+          onPageChange={() => {}}
+        />
+
+        {previewMode === "populated" && (
+          <EmptyState
+            icon="◫"
+            title="Standalone EmptyState & Dismissible Banner Ready"
+            description="All 8 reusable components are centralized in /frontend/src/components and styled via tokens.css."
+          />
+        )}
+      </section>
+    </div>
   );
 }

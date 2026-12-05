@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { AppShell } from "@/components";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SANKET — System Health & Foundation",
+  title: "SANKET — Universal Grievance Triage & Routing",
   description:
     "Structured AI for Natural-language Knowledge Extraction & Triage",
 };
@@ -14,7 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }
