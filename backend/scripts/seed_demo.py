@@ -130,6 +130,45 @@ class _DemoSeedEvalLLM:
         )
 
 
+def ensure_all_75_up_districts(session: Session) -> None:
+    """Populate all 75 Uttar Pradesh districts from up_districts.geojson if missing."""
+    geojson_path = Path(__file__).resolve().parents[1] / "assets" / "up_districts.geojson"
+    if not geojson_path.exists():
+        return
+    geojson = json.loads(geojson_path.read_text(encoding="utf-8"))
+    existing_names = {
+        name.lower(): True
+        for (name,) in session.query(District.name).all()
+    }
+    existing_lgds = {
+        code
+        for (code,) in session.query(District.lgd_code).all()
+    }
+    added = False
+    for feat in geojson.get("features", []):
+        props = feat.get("properties") or {}
+        name = str(props.get("name", "")).strip()
+        raw_lgd = str(props.get("lgd_code", "")).strip()
+        if not name or name.lower() in existing_names:
+            continue
+        if not raw_lgd or raw_lgd.upper() in {"NA", "N/A", "NONE", "NULL"} or raw_lgd in existing_lgds:
+            lgd_code = f"UP_LGD_{name.upper().replace(' ', '_')}"
+        else:
+            lgd_code = raw_lgd
+        session.add(
+            District(
+                name=name,
+                lgd_code=lgd_code,
+                state="Uttar Pradesh",
+            )
+        )
+        existing_names[name.lower()] = True
+        existing_lgds.add(lgd_code)
+        added = True
+    if added:
+        session.commit()
+
+
 def reset_and_seed_demo(session: Session) -> dict[str, int]:
     """Reset application tables and populate a deterministic 1,500-complaint demo state."""
     rng = random.Random(20261205)
@@ -145,7 +184,9 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     )
     session.commit()
 
-    # 2. Reference data & domain configs (ensure jansunwai_1076 is active)
+    # 2. Reference data, all 75 UP districts & domain configs (ensure jansunwai_1076 is active)
+    seed_reference_data(session)
+    ensure_all_75_up_districts(session)
     seed_reference_data(session)
     seed_default_domain_configs(session)
     cfg_1076 = (
@@ -166,16 +207,23 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     dept_by_code = {d.code: d for d in depts}
     dist_by_name = {d.name: d for d in districts}
 
-    # Weight districts realistically (Lucknow & Varanasi higher volume, Chitrakoot lower)
-    weighted_districts = [
-        dist_by_name["Lucknow"],
-        dist_by_name["Lucknow"],
-        dist_by_name["Varanasi"],
-        dist_by_name["Varanasi"],
-        dist_by_name["Sultanpur"],
-        dist_by_name["Gorakhpur"],
-        dist_by_name["Chitrakoot"],
-    ]
+    # Weight major hubs higher while distributing across all 75 UP districts
+    hub_weights = {
+        "Lucknow": 10,
+        "Varanasi": 8,
+        "Prayagraj": 7,
+        "Kanpur Nagar": 7,
+        "Agra": 6,
+        "Gorakhpur": 6,
+        "Sultanpur": 5,
+        "Meerut": 5,
+        "Ghaziabad": 5,
+        "Chitrakoot": 4,
+    }
+    weighted_districts: list[District] = []
+    for d in districts:
+        weight = hub_weights.get(d.name, 1)
+        weighted_districts.extend([d] * weight)
 
     # 3. Seed 47 Ward 12 broken handpump duplicates in Lucknow (last 24h) -> cluster + spike
     jal = dept_by_code["JAL_NIGAM"]
