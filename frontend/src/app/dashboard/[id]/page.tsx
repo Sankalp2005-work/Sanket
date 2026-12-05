@@ -1,0 +1,363 @@
+"use client";
+
+import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import {
+  AuditTimeline,
+  ConfidenceBar,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  OverrideModal,
+  StatusChip,
+  UrgencyBadge,
+  type UrgencyLevel,
+} from "@/components";
+import {
+  fetchFilterMeta,
+  fetchGrievanceAudit,
+  fetchGrievanceById,
+  overrideGrievance,
+  type AuditLogEntry,
+  type FilterMetaResponse,
+  type GrievanceDetail,
+} from "@/lib/api";
+
+export default function GrievanceDetailPage() {
+  const params = useParams<{ id: string }>();
+  const grievanceId = Number(params.id);
+
+  const [detail, setDetail] = useState<GrievanceDetail | null>(null);
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  const [meta, setMeta] = useState<FilterMetaResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [overriding, setOverriding] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    if (!Number.isFinite(grievanceId) || grievanceId <= 0) {
+      setError("Invalid grievance ID.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [g, audit, filterMeta] = await Promise.all([
+        fetchGrievanceById(grievanceId),
+        fetchGrievanceAudit(grievanceId),
+        fetchFilterMeta(),
+      ]);
+      setDetail(g);
+      setAuditEntries(audit);
+      setMeta(filterMeta);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load grievance detail."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [grievanceId]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleOverride = async (payload: {
+    new_department_id: number;
+    new_district_id?: number | null;
+    reason: string;
+    officer_id: string;
+  }) => {
+    setOverriding(true);
+    setError(null);
+    try {
+      const updated = await overrideGrievance(grievanceId, payload);
+      setDetail(updated);
+      const freshAudit = await fetchGrievanceAudit(grievanceId);
+      setAuditEntries(freshAudit);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to apply officer override."
+      );
+    } finally {
+      setOverriding(false);
+    }
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 20, maxWidth: 960 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 10,
+        }}
+      >
+        <Link
+          to="/dashboard"
+          style={{
+            fontSize: "0.875rem",
+            color: "var(--accent-primary)",
+            fontWeight: 600,
+          }}
+        >
+          ← Back to Officer Queue
+        </Link>
+      </div>
+
+      {error && (
+        <ErrorBanner
+          title="Unable to Load Ticket"
+          message={error}
+          onRetry={() => void loadAll()}
+        />
+      )}
+
+      {loading && <LoadingSkeleton variant="card" lines={6} />}
+
+      {!loading && !detail && !error && (
+        <EmptyState
+          title="Grievance not found"
+          description="No grievance exists for this ID."
+        />
+      )}
+
+      {!loading && detail && (
+        <>
+          <section
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--radius-md)",
+              padding: 20,
+              display: "grid",
+              gap: 14,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 12,
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.75rem",
+                    color: "var(--text-muted)",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Grievance Ticket #{detail.id}
+                </div>
+                <h1
+                  style={{
+                    margin: "4px 0 0",
+                    fontSize: "1.375rem",
+                    fontFamily: "var(--font-mono)",
+                    color: "var(--accent-primary)",
+                  }}
+                >
+                  {detail.ticket_id}
+                </h1>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                {detail.duplicate_count && detail.duplicate_count > 1 && (
+                  <span
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      padding: "4px 10px",
+                      borderRadius: "var(--radius-pill)",
+                      backgroundColor: "var(--urgency-3-bg)",
+                      color: "var(--urgency-3)",
+                      border: "1px solid var(--urgency-3)",
+                    }}
+                  >
+                    {detail.duplicate_count} similar complaints merged (Cluster #{detail.cluster_id})
+                  </span>
+                )}
+                {detail.urgency_score && (
+                  <UrgencyBadge
+                    level={
+                      Math.min(
+                        5,
+                        Math.max(1, detail.urgency_score)
+                      ) as UrgencyLevel
+                    }
+                  />
+                )}
+                <StatusChip status={detail.status} />
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: 14,
+                backgroundColor: "var(--bg-canvas)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+                fontSize: "0.9375rem",
+                lineHeight: 1.55,
+              }}
+            >
+              {detail.raw_text_redacted}
+            </div>
+
+            <div
+              style={{
+                padding: 14,
+                backgroundColor: "var(--bg-elevated)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-strong)",
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  color: "var(--accent-primary)",
+                  textTransform: "uppercase",
+                }}
+              >
+                Routing / Abstention Explanation
+              </div>
+              <div style={{ fontSize: "0.875rem", lineHeight: 1.45 }}>
+                {detail.routing_reason ?? "Pending AI routing decision."}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: 12,
+                fontSize: "0.8125rem",
+              }}
+            >
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Department: </span>
+                <strong>{detail.department_name ?? "Unassigned"}</strong>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Category: </span>
+                <strong>{detail.category ?? "—"}</strong>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>District: </span>
+                <strong>{detail.district_name ?? "Unassigned"}</strong>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Block: </span>
+                <strong>{detail.block_name ?? "—"}</strong>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>SLA: </span>
+                <strong>
+                  {detail.sla_days !== null ? `${detail.sla_days} days` : "—"}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Mode / Lang: </span>
+                <strong style={{ fontFamily: "var(--font-mono)" }}>
+                  {detail.input_mode} / {detail.language}
+                </strong>
+              </div>
+            </div>
+
+            {detail.field_confidences &&
+              Object.keys(detail.field_confidences).length > 0 && (
+                <div style={{ display: "grid", gap: 8 }}>
+                  <div
+                    style={{
+                      fontSize: "0.8125rem",
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    Per-Field Confidence Scores
+                  </div>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: 12,
+                    }}
+                  >
+                    {detail.overall_confidence !== null &&
+                      detail.overall_confidence !== undefined && (
+                        <ConfidenceBar
+                          label="overall_routing"
+                          value={detail.overall_confidence * 100}
+                        />
+                      )}
+                    {detail.transcription_confidence !== null &&
+                      detail.transcription_confidence !== undefined && (
+                        <ConfidenceBar
+                          label="asr_transcription"
+                          value={detail.transcription_confidence * 100}
+                        />
+                      )}
+                    {detail.tag_confidence !== null &&
+                      detail.tag_confidence !== undefined && (
+                        <ConfidenceBar
+                          label="vision_tags"
+                          value={detail.tag_confidence * 100}
+                        />
+                      )}
+                    {Object.entries(detail.field_confidences).map(
+                      ([field, val]) => (
+                        <ConfidenceBar
+                          key={field}
+                          label={field}
+                          value={val * 100}
+                        />
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+          </section>
+
+          {meta && (
+            <OverrideModal
+              departments={meta.departments}
+              districts={meta.districts}
+              currentDepartmentId={detail.department_id}
+              currentDistrictId={detail.district_id}
+              submitting={overriding}
+              onSubmit={handleOverride}
+            />
+          )}
+
+          <section
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--radius-md)",
+              padding: 20,
+              display: "grid",
+              gap: 12,
+            }}
+          >
+            <h2 style={{ margin: 0, fontSize: "1rem" }}>
+              Immutable Audit History
+            </h2>
+            <AuditTimeline entries={auditEntries} />
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

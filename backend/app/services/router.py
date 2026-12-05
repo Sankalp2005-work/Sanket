@@ -12,6 +12,7 @@ from app.models import (
     Grievance,
     GrievanceStatusEnum,
 )
+from app.services.domain_loader import get_active_domain_runtime
 from app.services.urgency_model import score_urgency_and_sla
 
 DEFAULT_ROUTING_CONFIG_PATH = (
@@ -47,14 +48,20 @@ def load_routing_config(config_path: Optional[Path] = None) -> RoutingConfig:
 
 def compute_overall_confidence(
     field_confidences: dict[str, float],
+    transcription_confidence: Optional[float] = None,
+    tag_confidence: Optional[float] = None,
 ) -> tuple[float, str, float]:
-    """Compute overall confidence as min(department, category, district).
+    """Compute overall confidence as min(department, category, district, modality_confidence).
 
     Justification: Misrouting either department or district costs 15+ extra days,
-    so overall routing certainty is bounded by the weakest critical routing field.
+    and garbled audio / ambiguous photo tags must degrade overall certainty toward abstention.
     """
     critical_fields = ("department", "category", "district")
     present = {k: float(field_confidences[k]) for k in critical_fields if k in field_confidences}
+    if transcription_confidence is not None:
+        present["transcription"] = float(transcription_confidence)
+    if tag_confidence is not None:
+        present["vision_tags"] = float(tag_confidence)
     if not present:
         return 0.0, "department", 0.0
     weakest_field = min(present, key=lambda k: present[k])
@@ -73,7 +80,29 @@ def route_grievance(
     if grievance is None:
         raise ValueError(f"Grievance {grievance_id} not found")
 
-    config = load_routing_config(config_path)
+    if config_path is not None:
+        config = load_routing_config(config_path)
+        urgency_priors: dict[str, int] = {}
+        active_domain_label = config.domain
+    else:
+        runtime_domain = get_active_domain_runtime(db)
+        if runtime_domain is not None:
+            config = RoutingConfig(
+                domain=runtime_domain.domain_name,
+                confidence_aggregation=runtime_domain.confidence_aggregation,
+                abstention_threshold=runtime_domain.abstention_threshold,
+                department_sla_days={
+                    d.code: d.default_sla_days for d in runtime_domain.departments
+                },
+            )
+            urgency_priors = {
+                d.code: d.default_urgency_prior for d in runtime_domain.departments
+            }
+            active_domain_label = runtime_domain.domain_name
+        else:
+            config = load_routing_config(None)
+            urgency_priors = {}
+            active_domain_label = config.domain
 
     dept: Optional[Department] = (
         db.get(Department, grievance.department_id)
@@ -88,12 +117,14 @@ def route_grievance(
 
     dept_code = dept.code if dept else None
     default_sla = config.department_sla_days.get(dept_code or "", 5)
+    dept_prior = urgency_priors.get(dept_code or "")
 
     urgency_pred = score_urgency_and_sla(
         text_redacted=grievance.raw_text_redacted,
         department_code=dept_code,
         category=grievance.category,
         default_sla_days=default_sla,
+        urgency_prior=dept_prior,
     )
     grievance.urgency_score = urgency_pred.urgency_score
     grievance.sla_days = urgency_pred.sla_days
@@ -101,7 +132,11 @@ def route_grievance(
     conf_map = {
         fc.field_name: fc.confidence_value for fc in grievance.field_confidences
     }
-    overall_conf, weakest_field, weakest_val = compute_overall_confidence(conf_map)
+    overall_conf, weakest_field, weakest_val = compute_overall_confidence(
+        conf_map,
+        transcription_confidence=grievance.transcription_confidence,
+        tag_confidence=grievance.tag_confidence,
+    )
 
     if dept is None:
         grievance.status = GrievanceStatusEnum.abstained

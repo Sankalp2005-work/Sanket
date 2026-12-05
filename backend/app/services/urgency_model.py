@@ -83,6 +83,7 @@ def score_urgency_and_sla(
     department_code: Optional[str] = None,
     category: Optional[str] = None,
     default_sla_days: int = 5,
+    urgency_prior: Optional[int] = None,
 ) -> UrgencyPrediction:
     """Rule-based urgency (1-5) and SLA-day estimator with explicit signal tracking."""
     haystack = f"{text_redacted} {category or ''}".lower()
@@ -123,18 +124,21 @@ def score_urgency_and_sla(
             signals_matched=matched_routine[:5],
         )
 
-    # Department-level floor if no text keywords matched
-    if department_code in {"UPPCL_POWER", "HEALTH_CMO"}:
+    # Config-driven department urgency prior if no text keywords matched
+    effective_prior = urgency_prior if urgency_prior is not None else (
+        3 if department_code in {"UPPCL_POWER", "HEALTH_CMO"} else 1
+    )
+    if effective_prior >= 3:
         return UrgencyPrediction(
-            urgency_score=3,
+            urgency_score=min(5, effective_prior),
             sla_days=min(default_sla_days, 2),
             scoring_path="rule_based_v1",
-            signals_matched=[f"dept_prior:{department_code}"],
+            signals_matched=[f"dept_prior:{department_code or 'config'}"],
         )
 
     return UrgencyPrediction(
-        urgency_score=1,
-        sla_days=max(default_sla_days, 7),
+        urgency_score=max(1, min(5, effective_prior)),
+        sla_days=max(default_sla_days, 7) if effective_prior == 1 else default_sla_days,
         scoring_path="rule_based_v1",
         signals_matched=["default_low"],
     )

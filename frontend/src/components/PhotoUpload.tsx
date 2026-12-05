@@ -1,0 +1,119 @@
+"use client";
+
+import { useState } from "react";
+
+export interface PhotoUploadProps {
+  disabled?: boolean;
+  selectedFile: File | null;
+  caption: string;
+  onSelectFile: (file: File | null) => void;
+  onCaptionChange: (caption: string) => void;
+}
+
+export function PhotoUpload({
+  disabled = false,
+  selectedFile,
+  caption,
+  onSelectFile,
+  onCaptionChange,
+}: PhotoUploadProps) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const handleFileChange = (file: File | null) => {
+    onSelectFile(file);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(file ? URL.createObjectURL(file) : null);
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <label
+        style={{
+          display: "grid",
+          gap: 6,
+          padding: 18,
+          borderRadius: "var(--radius-sm)",
+          border: "1px dashed var(--border-strong)",
+          backgroundColor: "var(--bg-canvas)",
+          textAlign: "center",
+          cursor: disabled ? "not-allowed" : "pointer",
+        }}
+      >
+        <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
+          {selectedFile
+            ? `Selected: ${selectedFile.name}`
+            : "Click to Upload Civic Issue Photo (.jpg, .png, .webp)"}
+        </span>
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+          EXIF GPS/device metadata is stripped server-side before vision tagging
+          (max 10 MB).
+        </span>
+        <input
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,image/*"
+          disabled={disabled}
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            handleFileChange(f);
+          }}
+        />
+      </label>
+
+      {previewUrl && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            padding: 8,
+            backgroundColor: "var(--bg-canvas)",
+            borderRadius: "var(--radius-sm)",
+            border: "1px solid var(--border-subtle)",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previewUrl}
+            alt="Selected civic issue preview"
+            style={{
+              maxHeight: 220,
+              maxWidth: "100%",
+              borderRadius: "var(--radius-sm)",
+              objectFit: "contain",
+            }}
+          />
+        </div>
+      )}
+
+      <div style={{ display: "grid", gap: 6 }}>
+        <label
+          htmlFor="photo-caption"
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 600,
+            color: "var(--text-secondary)",
+          }}
+        >
+          Optional Short Caption (passes through PII redaction)
+        </label>
+        <input
+          id="photo-caption"
+          type="text"
+          maxLength={1000}
+          value={caption}
+          onChange={(e) => onCaptionChange(e.target.value)}
+          disabled={disabled}
+          placeholder="उदाहरण: वार्ड 12 का आंगनवाड़ी केंद्र 2 साल से अधूरा पड़ा है..."
+          style={{
+            backgroundColor: "var(--bg-canvas)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border-strong)",
+            borderRadius: "var(--radius-sm)",
+            padding: "9px 12px",
+            fontSize: "0.875rem",
+          }}
+        />
+      </div>
+    </div>
+  );
+}

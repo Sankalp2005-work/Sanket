@@ -1,0 +1,60 @@
+domain_name: up_tourism
+display_name: "UP Tourism — Pilgrim & Heritage Grievance Engine"
+taxonomy_version: "1.0"
+abstention_threshold: 0.75
+confidence_aggregation: min_dept_category_district
+jurisdiction_notes: "UP Tourism circuits (Lucknow Heritage, Kashi-Varanasi, Chitrakoot Dham, Gorakhpur Buddhist Circuit)"
+spike_detection:
+  window_hours: 48
+  min_count: 10
+departments:
+  - code: TOURIST_FACILITIES
+    name: "Tourist Facilities & Amenities"
+    default_sla_days: 2
+    default_urgency_prior: 2
+    categories:
+      - "Drinking Water Kiosk"
+      - "Public Restroom Hygiene"
+      - "Signage & Wayfinding"
+      - "Cloakroom & Locker"
+  - code: HERITAGE_MAINT
+    name: "Heritage Site Maintenance"
+    default_sla_days: 3
+    default_urgency_prior: 2
+    categories:
+      - "Monument Cleanliness"
+      - "Ghat Maintenance"
+      - "Illumination & Lighting"
+      - "Structural Preservation"
+  - code: GUIDE_OPERATORS
+    name: "Guide / Tour Operator Complaints"
+    default_sla_days: 2
+    default_urgency_prior: 2
+    categories:
+      - "Unlicensed Guide"
+      - "Overcharging / Misbehavior"
+      - "Booking Fraud"
+  - code: TOURIST_SAFETY
+    name: "Tourist Safety & Security"
+    default_sla_days: 1
+    default_urgency_prior: 3
+    categories:
+      - "Tout Harassment"
+      - "Theft / Lost Belongings"
+      - "Crowd / Emergency Assistance"
+  - code: HOSPITALITY_STD
+    name: "Hospitality & Accommodation Standards"
+    default_sla_days: 4
+    default_urgency_prior: 2
+    categories:
+      - "Dharamshala / Hotel Hygiene"
+      - "Tariff Dispute"
+      - "Homestay Registration"
+  - code: TRANSPORT_ACCESS
+    name: "Transport & Accessibility"
+    default_sla_days: 2
+    default_urgency_prior: 2
+    categories:
+      - "Shuttle / E-Bus Service"
+      - "Parking Overcharging"
+      - "Wheelchair Accessibility"

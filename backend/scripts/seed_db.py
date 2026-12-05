@@ -141,7 +141,11 @@ def seed_reference_data(session: Session) -> dict[str, int]:
 
     session.commit()
 
-    dept_count = session.query(Department).count()
+    dept_count = (
+        session.query(Department)
+        .filter(Department.domain == "jansunwai_1076")
+        .count()
+    )
     dist_count = session.query(District).count()
     blk_count = session.query(Block).count()
     return {

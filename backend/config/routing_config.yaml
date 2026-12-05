@@ -13,3 +13,7 @@ department_sla_days:
   EDUCATION_BSA: 4
   PWD_ROADS: 5
   REVENUE_DM: 7
+
+spike_detection:
+  window_hours: 48
+  min_count: 10

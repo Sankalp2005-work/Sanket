@@ -19,21 +19,21 @@ const VARIANT_STYLES: Record<ButtonVariant, React.CSSProperties> = {
     border: "1px solid var(--accent-primary)",
   },
   secondary: {
-    backgroundColor: "var(--accent-secondary-bg)",
+    backgroundColor: "var(--bg-surface)",
     color: "var(--text-primary)",
     border: "1px solid var(--border-strong)",
   },
   destructive: {
     backgroundColor: "var(--destructive-bg)",
-    color: "var(--text-primary)",
+    color: "var(--accent-primary-contrast)",
     border: "1px solid var(--error-border)",
   },
 };
 
 const SIZE_STYLES: Record<ButtonSize, React.CSSProperties> = {
-  sm: { padding: "6px 12px", fontSize: "0.8125rem" },
-  md: { padding: "8px 16px", fontSize: "0.875rem" },
-  lg: { padding: "11px 20px", fontSize: "0.9375rem" },
+  sm: { padding: "6px 14px", fontSize: "0.8125rem" },
+  md: { padding: "9px 18px", fontSize: "0.875rem" },
+  lg: { padding: "12px 24px", fontSize: "0.9375rem" },
 };
 
 export function Button({
@@ -58,11 +58,13 @@ export function Button({
         alignItems: "center",
         justifyContent: "center",
         gap: 8,
-        borderRadius: "var(--radius-sm)",
+        borderRadius: "var(--radius-pill)",
         fontWeight: 600,
+        letterSpacing: "-0.01em",
         cursor: isDisabled ? "not-allowed" : "pointer",
-        opacity: isDisabled ? 0.6 : 1,
-        transition: "opacity 0.15s ease, background-color 0.15s ease",
+        opacity: isDisabled ? 0.58 : 1,
+        transition:
+          "transform 0.18s ease, opacity 0.15s ease, background-color 0.18s ease, border-color 0.18s ease",
         ...VARIANT_STYLES[variant],
         ...SIZE_STYLES[size],
         ...style,
@@ -79,6 +81,7 @@ export function Button({
             border: "2px solid currentColor",
             borderTopColor: "transparent",
             display: "inline-block",
+            animation: "sanket-spin 0.7s linear infinite",
           }}
         />
       )}
