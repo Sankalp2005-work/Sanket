@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import Optional
 
@@ -193,7 +194,8 @@ async def submit_voice_grievance(
     normalized_hint = language_hint if language_hint in {"auto", "hi", "awadhi", "bhojpuri"} else "auto"
 
     try:
-        asr_res = transcribe_and_normalise_audio(
+        asr_res = await asyncio.to_thread(
+            transcribe_and_normalise_audio,
             audio_bytes=audio_bytes,
             filename=audio.filename or "voice.wav",
             language_hint=normalized_hint,
@@ -294,7 +296,9 @@ async def submit_photo_grievance(
     redacted_caption = redaction.redacted_text if redaction else ""
 
     try:
-        vision_res = tag_civic_image(image_bytes=image_bytes, vision_client=vision_client)
+        vision_res = await asyncio.to_thread(
+            tag_civic_image, image_bytes=image_bytes, vision_client=vision_client
+        )
     except VisionCallError as exc:
         reason = f"Image vision tagging failed ({exc}); routed to human review queue."
         fallback_text = redacted_caption or "[IMAGE_TAGGING_FAILED — HUMAN VISUAL REVIEW REQUIRED]"

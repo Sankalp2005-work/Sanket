@@ -76,11 +76,16 @@ export function DistrictMap({
 }: DistrictMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const geoLayerRef = useRef<L.GeoJSON | null>(null);
+  const selectedNameRef = useRef<string | null | undefined>(selectedDistrictName);
   const onSelectDistrictRef = useRef(onSelectDistrict);
   const onSelectFeatureRef = useRef(onSelectFeature);
+
+  selectedNameRef.current = selectedDistrictName;
   onSelectDistrictRef.current = onSelectDistrict;
   onSelectFeatureRef.current = onSelectFeature;
 
+  // Initialize Leaflet map instance once on mount
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -90,11 +95,6 @@ export function DistrictMap({
       delete leafletEl._leaflet_id;
     }
 
-    const maxCount = Math.max(1, ...data.districts.map((d) => d.total_count));
-    const borderColor = readToken("--border-strong", "#9c9488");
-    const activeBorder = readToken("--accent-primary", "#6e0d25");
-    const hoverBorder = readToken("--text-primary", "#171415");
-
     const mapInstance = L.map(container, {
       center: [26.85, 80.5],
       zoom: 6,
@@ -103,30 +103,56 @@ export function DistrictMap({
     });
     mapRef.current = mapInstance;
 
+    return () => {
+      geoLayerRef.current = null;
+      mapInstance.remove();
+      mapRef.current = null;
+      if (leafletEl._leaflet_id) {
+        delete leafletEl._leaflet_id;
+      }
+    };
+  }, []);
+
+  // Rebuild GeoJSON layer only when heatmap data changes
+  useEffect(() => {
+    const mapInstance = mapRef.current;
+    if (!mapInstance) return;
+
+    if (geoLayerRef.current) {
+      geoLayerRef.current.remove();
+      geoLayerRef.current = null;
+    }
+
+    const maxCount = Math.max(1, ...data.districts.map((d) => d.total_count));
+    const borderColor = readToken("--border-strong", "#9c9488");
+    const activeBorder = readToken("--accent-primary", "#6e0d25");
+    const hoverBorder = readToken("--text-primary", "#171415");
+
     const byName = new Map<string, DistrictHeatmapItem>(
       data.districts.map((d) => [d.district_name.toLowerCase(), d])
     );
 
-    // Pure polygon choropleth (no large circles obscuring neighbor districts)
+    const styleFeature = (feature?: GeoJSON.Feature): L.PathOptions => {
+      const rawName = String(feature?.properties?.name ?? "").toLowerCase();
+      const item = byName.get(rawName);
+      const count = item?.total_count ?? 0;
+      const fillColor = getGreyToCherryColor(count, maxCount);
+      const isSelected =
+        Boolean(selectedNameRef.current) &&
+        rawName === selectedNameRef.current?.toLowerCase();
+
+      return {
+        color: isSelected ? activeBorder : borderColor,
+        weight: isSelected ? 2.6 : 1,
+        fillColor,
+        fillOpacity: isSelected ? 0.96 : 0.88,
+      };
+    };
+
     const geoLayer = L.geoJSON(
       data.geojson as unknown as GeoJSON.GeoJsonObject,
       {
-        style: (feature) => {
-          const rawName = String(feature?.properties?.name ?? "").toLowerCase();
-          const item = byName.get(rawName);
-          const count = item?.total_count ?? 0;
-          const fillColor = getGreyToCherryColor(count, maxCount);
-          const isSelected =
-            Boolean(selectedDistrictName) &&
-            rawName === selectedDistrictName?.toLowerCase();
-
-          return {
-            color: isSelected ? activeBorder : borderColor,
-            weight: isSelected ? 2.6 : 1,
-            fillColor,
-            fillOpacity: isSelected ? 0.96 : 0.88,
-          };
-        },
+        style: styleFeature,
         onEachFeature: (feature, layer) => {
           const name = String(feature?.properties?.name ?? "District");
           const lgdCode = String(feature?.properties?.lgd_code ?? "");
@@ -158,6 +184,8 @@ export function DistrictMap({
       }
     ).addTo(mapInstance);
 
+    geoLayerRef.current = geoLayer;
+
     const fitFullState = () => {
       mapInstance.invalidateSize();
       const bounds = geoLayer.getBounds();
@@ -171,13 +199,15 @@ export function DistrictMap({
 
     return () => {
       window.clearTimeout(resizeTimer);
-      mapInstance.remove();
-      mapRef.current = null;
-      if (leafletEl._leaflet_id) {
-        delete leafletEl._leaflet_id;
-      }
     };
-  }, [data, selectedDistrictName]);
+  }, [data]);
+
+  // Update selection styling in-place without recreating map or resetting zoom
+  useEffect(() => {
+    const geoLayer = geoLayerRef.current;
+    if (!geoLayer) return;
+    geoLayer.resetStyle();
+  }, [selectedDistrictName]);
 
   return (
     <div style={{ display: "grid", gap: 10 }}>

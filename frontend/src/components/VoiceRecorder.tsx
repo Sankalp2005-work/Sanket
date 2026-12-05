@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { ErrorBanner } from "./ErrorBanner";
 
@@ -10,15 +10,71 @@ export interface VoiceRecorderProps {
   selectedFilename?: string | null;
 }
 
+function pickRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return undefined;
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ];
+  return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const secs = (seconds % 60).toString().padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
 export function VoiceRecorder({
   disabled = false,
   onSelectAudio,
   selectedFilename,
 }: VoiceRecorderProps) {
   const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    if (!recording) {
+      setRecordingSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setRecordingSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  useEffect(() => {
+    if (!selectedFilename) {
+      setAudioPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    }
+  }, [selectedFilename]);
+
+  useEffect(() => {
+    return () => {
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    };
+  }, [audioPreviewUrl]);
+
+  const setPreviewFromBlob = (blob: Blob) => {
+    setAudioPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(blob);
+    });
+  };
 
   const startRecording = async () => {
     setMicError(null);
@@ -34,14 +90,25 @@ export function VoiceRecorder({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = pickRecorderMimeType();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
       chunksRef.current = [];
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        onSelectAudio(blob, "recorded-voice.webm");
+        const actualMime = recorder.mimeType || preferredMime || "audio/webm";
+        const ext = actualMime.includes("mp4")
+          ? "m4a"
+          : actualMime.includes("ogg")
+            ? "ogg"
+            : "webm";
+        const blob = new Blob(chunksRef.current, { type: actualMime });
+        setPreviewFromBlob(blob);
+        onSelectAudio(blob, `recorded-voice.${ext}`);
         stream.getTracks().forEach((t) => t.stop());
       };
       recorder.start();
@@ -95,7 +162,7 @@ export function VoiceRecorder({
             variant="destructive"
             onClick={stopRecording}
           >
-            Stop Recording
+            Stop Recording ({formatDuration(recordingSeconds)})
           </Button>
         )}
 
@@ -121,7 +188,11 @@ export function VoiceRecorder({
             style={{ display: "none" }}
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onSelectAudio(f, f.name);
+              if (f) {
+                setPreviewFromBlob(f);
+                onSelectAudio(f, f.name);
+              }
+              e.target.value = "";
             }}
           />
         </label>
@@ -130,16 +201,30 @@ export function VoiceRecorder({
       {selectedFilename && (
         <div
           style={{
-            padding: "8px 12px",
+            display: "grid",
+            gap: 8,
+            padding: "10px 12px",
             borderRadius: "var(--radius-sm)",
             backgroundColor: "var(--bg-canvas)",
             border: "1px solid var(--border-subtle)",
-            fontSize: "0.8125rem",
-            fontFamily: "var(--font-mono)",
-            color: "var(--accent-primary)",
           }}
         >
-          Ready audio clip: {selectedFilename}
+          <span
+            style={{
+              fontSize: "0.8125rem",
+              fontFamily: "var(--font-mono)",
+              color: "var(--accent-primary)",
+            }}
+          >
+            Ready audio clip: {selectedFilename}
+          </span>
+          {audioPreviewUrl && (
+            <audio
+              controls
+              src={audioPreviewUrl}
+              style={{ width: "100%", height: 34 }}
+            />
+          )}
         </div>
       )}
     </div>

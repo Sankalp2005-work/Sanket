@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
   ConfidenceBar,
@@ -169,15 +169,47 @@ export default function IntakePage() {
       const fetched = await fetchGrievanceById(receipt.grievance_id);
       setDetail(fetched);
     } catch (err) {
-      setErrorState({
-        title: "Unable to Fetch Stored Grievance",
-        message:
-          err instanceof Error ? err.message : "Failed to load ticket record.",
-      });
+      handleApiError(err);
     } finally {
       setLoadingDetail(false);
     }
   };
+
+  useEffect(() => {
+    if (!receipt) return;
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 12;
+
+    const poll = async (): Promise<boolean> => {
+      try {
+        const fetched = await fetchGrievanceById(receipt.grievance_id);
+        if (cancelled) return true;
+        setDetail(fetched);
+        return fetched.processing_stage !== "processing";
+      } catch {
+        return false;
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      void poll().then((done) => {
+        if (done || attempts >= maxAttempts) {
+          window.clearInterval(timer);
+        }
+      });
+    }, 1500);
+
+    void poll().then((done) => {
+      if (done) window.clearInterval(timer);
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [receipt]);
 
   const handleReset = () => {
     setText("");
@@ -304,6 +336,8 @@ export default function IntakePage() {
                   <option value="hi">Hindi (हिन्दी)</option>
                   <option value="en">English</option>
                   <option value="ur">Urdu (اردو)</option>
+                  <option value="awadhi">Awadhi (अवधी)</option>
+                  <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
                 </select>
               </div>
 

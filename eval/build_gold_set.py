@@ -3,7 +3,7 @@
 Composition per 03_eval_plan.md:
 - 6 seeded departments x 5 seeded districts x 5 cases = 150 cases
 - Languages: hi, awadhi, bhojpuri, en
-- 30 explicit edge cases (dialect_extreme, multi_department, ambiguous_urgency, duplicate_stress, short_input)
+- 50 explicit edge cases (dialect_extreme, multi_department, ambiguous_urgency, duplicate_stress, short_input)
 - All records explicitly marked is_synthetic=True (zero real citizen PII).
 """
 
@@ -89,6 +89,7 @@ def build_gold_set(output_path: Path) -> int:
                     is_dup = True
                     dup_of = dup_anchor_by_dist[dist]
                     if case_i == 2:
+                        is_edge = True
                         edge_type = "duplicate_stress"
 
                 records.append(

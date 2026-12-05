@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface PhotoUploadProps {
   disabled?: boolean;
@@ -19,11 +19,17 @@ export function PhotoUpload({
 }: PhotoUploadProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  const handleFileChange = (file: File | null) => {
-    onSelectFile(file);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(file ? URL.createObjectURL(file) : null);
-  };
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
@@ -55,7 +61,8 @@ export function PhotoUpload({
           style={{ display: "none" }}
           onChange={(e) => {
             const f = e.target.files?.[0] ?? null;
-            handleFileChange(f);
+            onSelectFile(f);
+            e.target.value = "";
           }}
         />
       </label>
@@ -71,7 +78,6 @@ export function PhotoUpload({
             border: "1px solid var(--border-subtle)",
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={previewUrl}
             alt="Selected civic issue preview"
