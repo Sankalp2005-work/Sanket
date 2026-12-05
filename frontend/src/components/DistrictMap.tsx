@@ -24,13 +24,48 @@ function readToken(name: string, fallback: string): string {
   return val || fallback;
 }
 
-function pickDensityToken(count: number, maxCount: number): string {
-  if (count === 0) return "--bg-surface";
-  const ratio = maxCount > 0 ? count / maxCount : 0;
-  if (ratio >= 0.75) return "--accent-primary";
-  if (ratio >= 0.5) return "--accent-primary-bright";
-  if (ratio >= 0.25) return "--urgency-4";
-  return "--urgency-3";
+function lerpHex(hexA: string, hexB: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const parse = (h: string) => {
+    const clean = h.replace("#", "");
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  };
+  const [r1, g1, b1] = parse(hexA);
+  const [r2, g2, b2] = parse(hexB);
+  const r = Math.round(r1 + (r2 - r1) * clamped);
+  const g = Math.round(g1 + (g2 - g1) * clamped);
+  const b = Math.round(b1 + (b2 - b1) * clamped);
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Continuous choropleth ramp from warm neutral grey (0 / low complaints)
+ * to deep dark cherry red (high complaints).
+ */
+export function getGreyToCherryColor(count: number, maxCount: number): string {
+  if (count <= 0 || maxCount <= 0) {
+    return "#DFDBD2";
+  }
+  const ratio = Math.max(0, Math.min(1, count / maxCount));
+  const stops: Array<[number, string]> = [
+    [0.0, "#D6CBC8"],
+    [0.35, "#BC7D87"],
+    [0.68, "#932D44"],
+    [1.0, "#6E0D25"],
+  ];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0, c0] = stops[i];
+    const [t1, c1] = stops[i + 1];
+    if (ratio >= t0 && ratio <= t1) {
+      const localT = (ratio - t0) / Math.max(0.0001, t1 - t0);
+      return lerpHex(c0, c1, localT);
+    }
+  }
+  return "#6E0D25";
 }
 
 export function DistrictMap({
@@ -50,14 +85,13 @@ export function DistrictMap({
     const container = containerRef.current;
     if (!container) return;
 
-    // Clean any stale Leaflet id before initializing (handles React 19 StrictMode cleanly)
     const leafletEl = container as HTMLDivElement & { _leaflet_id?: number };
     if (leafletEl._leaflet_id) {
       delete leafletEl._leaflet_id;
     }
 
     const maxCount = Math.max(1, ...data.districts.map((d) => d.total_count));
-    const borderColor = readToken("--border-strong", "#888");
+    const borderColor = readToken("--border-strong", "#9c9488");
     const activeBorder = readToken("--accent-primary", "#6e0d25");
     const hoverBorder = readToken("--text-primary", "#171415");
 
@@ -73,7 +107,7 @@ export function DistrictMap({
       data.districts.map((d) => [d.district_name.toLowerCase(), d])
     );
 
-    // Full 75-district Uttar Pradesh offline GeoJSON choropleth layer
+    // Pure polygon choropleth (no large circles obscuring neighbor districts)
     const geoLayer = L.geoJSON(
       data.geojson as unknown as GeoJSON.GeoJsonObject,
       {
@@ -81,25 +115,16 @@ export function DistrictMap({
           const rawName = String(feature?.properties?.name ?? "").toLowerCase();
           const item = byName.get(rawName);
           const count = item?.total_count ?? 0;
-          const fillColor = readToken(
-            pickDensityToken(count, maxCount),
-            "#f4f2ec"
-          );
+          const fillColor = getGreyToCherryColor(count, maxCount);
           const isSelected =
             Boolean(selectedDistrictName) &&
             rawName === selectedDistrictName?.toLowerCase();
 
           return {
             color: isSelected ? activeBorder : borderColor,
-            weight: isSelected ? 2.8 : 1,
+            weight: isSelected ? 2.6 : 1,
             fillColor,
-            fillOpacity: isSelected
-              ? count > 0
-                ? 0.85
-                : 0.48
-              : count > 0
-                ? 0.72
-                : 0.55,
+            fillOpacity: isSelected ? 0.96 : 0.88,
           };
         },
         onEachFeature: (feature, layer) => {
@@ -115,7 +140,7 @@ export function DistrictMap({
 
           layer.on("mouseover", () => {
             if ("setStyle" in layer && typeof layer.setStyle === "function") {
-              layer.setStyle({ weight: 2.2, color: hoverBorder });
+              layer.setStyle({ weight: 2.2, color: hoverBorder, fillOpacity: 0.96 });
             }
           });
 
@@ -132,32 +157,6 @@ export function DistrictMap({
         },
       }
     ).addTo(mapInstance);
-
-    // Live hotspot markers for districts with active complaints
-    data.districts.forEach((d) => {
-      if (d.total_count <= 0) return;
-      const radius = Math.max(7, Math.min(22, 7 + Math.sqrt(d.total_count) * 0.9));
-      const marker = L.circleMarker([d.centroid[0], d.centroid[1]], {
-        radius,
-        color: readToken("--accent-primary-contrast", "#faf7f2"),
-        weight: 1.5,
-        fillColor: activeBorder,
-        fillOpacity: 0.88,
-      });
-      marker.bindTooltip(
-        `<strong>${d.district_name}</strong>: ${d.total_count} live issues`,
-        { direction: "top" }
-      );
-      marker.on("click", () => {
-        onSelectFeatureRef.current?.({
-          name: d.district_name,
-          lgdCode: d.lgd_code,
-          item: d,
-        });
-        onSelectDistrictRef.current?.(d);
-      });
-      marker.addTo(mapInstance);
-    });
 
     const fitFullState = () => {
       mapInstance.invalidateSize();
@@ -198,6 +197,7 @@ export function DistrictMap({
         style={{
           display: "flex",
           justifyContent: "space-between",
+          alignItems: "center",
           gap: 14,
           flexWrap: "wrap",
           fontSize: "0.75rem",
@@ -207,12 +207,27 @@ export function DistrictMap({
         <span>
           75-District Uttar Pradesh GeoJSON • Click any district to inspect live issues
         </span>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ color: "var(--text-secondary)" }}>○ 0 Issues</span>
-          <span style={{ color: "var(--urgency-3)" }}>● Low</span>
-          <span style={{ color: "var(--urgency-4)" }}>● Elevated</span>
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span>Low / 0</span>
+          <span
+            aria-hidden="true"
+            style={{
+              width: 112,
+              height: 10,
+              borderRadius: "var(--radius-pill)",
+              border: "1px solid var(--border-subtle)",
+              background:
+                "linear-gradient(90deg, #DFDBD2 0%, #BC7D87 40%, #932D44 72%, #6E0D25 100%)",
+            }}
+          />
           <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}>
-            ● Surge / Hotspot
+            High Complaints
           </span>
         </div>
       </div>

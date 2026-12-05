@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components";
+import { Button, getGreyToCherryColor } from "@/components";
 import {
   fetchBriefingAndEvalFallbackSafe,
   type MiniMapFeature,
@@ -189,12 +189,7 @@ function buildUpSvgPaths(heatmap: HeatmapResponse | null): MiniMapFeature[] {
 
     const item = countByName.get(name.toLowerCase()) ?? null;
     const total = item?.total_count ?? 0;
-    const ratio = total > 0 ? total / maxCount : 0;
-
-    let fill = "#DDD7CD";
-    if (ratio >= 0.75) fill = "#6E0D25";
-    else if (ratio >= 0.4) fill = "#8D223B";
-    else if (ratio > 0) fill = "#B67382";
+    const fill = getGreyToCherryColor(total, maxCount);
 
     results.push({ name, d, fill, count: total });
   }
