@@ -49,6 +49,10 @@ export function BacklogChart({ items }: BacklogChartProps) {
           />
           <XAxis
             dataKey="name"
+            interval={0}
+            tickFormatter={(val: string) =>
+              val.length > 12 ? `${val.slice(0, 11)}…` : val
+            }
             tick={{ fill: "var(--text-muted)", fontSize: 11 }}
           />
           <YAxis

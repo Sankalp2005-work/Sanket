@@ -86,3 +86,20 @@ def test_redaction_runs_before_db_storage_and_logs_audit():
         assert "aadhaar=1" in actions["pii_redacted"].reason
         assert "phone=1" in actions["pii_redacted"].reason
         assert "name=1" in actions["pii_redacted"].reason
+
+
+def test_redacts_pan_email_voter_id_and_bank_account() -> None:
+    text = (
+        "My PAN is ABCDE1234F, email citizen.up@example.in, "
+        "Voter ID UPR1234567, A/c no 123456789012, IFSC SBIN0001234."
+    )
+    res = redact(text)
+    assert "[PAN_REDACTED]" in res.redacted_text
+    assert "[EMAIL_REDACTED]" in res.redacted_text
+    assert "[VOTER_ID_REDACTED]" in res.redacted_text
+    assert res.redacted_text.count("[BANK_ACCOUNT_REDACTED]") == 2
+    assert "ABCDE1234F" not in res.redacted_text
+    assert "citizen.up@example.in" not in res.redacted_text
+    assert "UPR1234567" not in res.redacted_text
+    assert "123456789012" not in res.redacted_text
+    assert "SBIN0001234" not in res.redacted_text

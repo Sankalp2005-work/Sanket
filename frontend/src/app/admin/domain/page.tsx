@@ -407,7 +407,44 @@ export default function DomainAdminPage() {
             fontSize: "0.8125rem",
           }}
         />
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "7px 12px",
+              borderRadius: "var(--radius-sm)",
+              backgroundColor: "var(--bg-canvas)",
+              border: "1px solid var(--border-strong)",
+              fontSize: "0.8125rem",
+              color: "var(--text-secondary)",
+              cursor: uploading ? "not-allowed" : "pointer",
+            }}
+          >
+            <span>Upload .yaml / .yml File</span>
+            <input
+              type="file"
+              accept=".yaml,.yml,text/yaml,application/x-yaml"
+              disabled={uploading}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  void file.text().then((content) => setYamlDraft(content));
+                }
+                e.target.value = "";
+              }}
+            />
+          </label>
           <Button type="submit" variant="secondary" size="sm" loading={uploading}>
             Validate & Save YAML
           </Button>
