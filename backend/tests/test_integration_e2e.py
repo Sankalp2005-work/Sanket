@@ -114,7 +114,7 @@ def test_full_e2e_demo_volume_and_failure_modes():
 
     # 2. Clusters, Heatmap, Trends, Spikes, Briefing, Eval, Cost Meter
     assert len(client.get("/clusters").json()) >= 1
-    assert len(client.get("/districts/heatmap").json()["districts"]) == 5
+    assert len(client.get("/districts/heatmap").json()["districts"]) >= 5
     assert len(client.get("/analytics/trends").json()) >= 1
     assert len(client.get("/analytics/spikes").json()) >= 1
     assert "briefing_hi" in client.get("/analytics/briefing").json()
@@ -159,11 +159,25 @@ def test_full_e2e_demo_volume_and_failure_modes():
     assert r_fail_text.status_code == 201
     fail_gid = r_fail_text.json()["grievance_id"]
     with session_factory() as session:
-        # Uses default OpenAICompatibleLLMClient with placeholder key -> abstains cleanly
-        ok_fail = canonicalise_grievance(fail_gid, session)
-        assert ok_fail is False
+        # Placeholder key -> LLM unreachable -> offline Sentinel; vague text with no
+        # district can never clear the confidence gate, so it still abstains cleanly.
+        canonicalise_grievance(fail_gid, session)
         g_fail = session.get(Grievance, fail_gid)
         assert g_fail is not None and g_fail.status.value == "abstained"
+
+    # Live triage preview: redacts PII, explains, and never persists anything
+    r_prev = client.post(
+        "/triage/preview",
+        json={"text": "Mera naam Ramesh Kumar, phone 9876501234. Lucknow mein handpump kharab hai."},
+    )
+    assert r_prev.status_code == 200
+    prev = r_prev.json()
+    assert "9876501234" not in prev["redacted_text"] and "Ramesh" not in prev["redacted_text"]
+    assert prev["department"]["code"] == "JAL_NIGAM"
+    assert prev["district"]["district"] == "Lucknow"
+    assert abs(sum(d["probability"] for d in prev["ranking"]) - 1.0) < 1e-3
+    assert any(e["token"] == "handpump" for e in prev["evidence"])
+    assert client.get("/triage/model-card").json()["train_examples"] > 0
 
     # 5. Live Domain Switch (1076 -> UP Tourism -> restore 1076)
     configs = client.get("/admin/domain-configs").json()

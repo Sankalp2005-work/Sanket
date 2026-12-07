@@ -28,7 +28,8 @@ def test_cost_meter_aggregates_traces_and_endpoints_return_live_data():
     assert r_meter.status_code == 200
     meter = r_meter.json()
     assert meter["total_ai_calls"] >= before.total_ai_calls + 1
-    assert meter["total_spend_inr"] >= round(before.total_spend_inr + added_cost, 4) - 1e-6
+    # Both totals are rounded to 4 decimals, so they can differ by up to one rounding step.
+    assert meter["total_spend_inr"] >= round(before.total_spend_inr + added_cost, 4) - 1e-4
 
     r_health = client.get("/analytics/system-health")
     assert r_health.status_code == 200

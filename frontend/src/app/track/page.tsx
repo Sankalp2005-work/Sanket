@@ -1,0 +1,303 @@
+"use client";
+
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Button } from "@/components";
+import {
+  ApiError,
+  submitCitizenFeedback,
+  trackTicket,
+  type FeedbackReason,
+  type TrackResponse,
+} from "@/lib/api";
+
+const card: CSSProperties = {
+  backgroundColor: "var(--bg-surface)",
+  border: "1px solid var(--border-subtle)",
+  borderRadius: "var(--radius-md)",
+  padding: 20,
+  display: "grid",
+  gap: 14,
+};
+
+const label: CSSProperties = {
+  fontSize: "0.6875rem",
+  fontWeight: 600,
+  letterSpacing: "0.05em",
+  textTransform: "uppercase",
+  color: "var(--text-muted)",
+};
+
+const STAGE_COLOR: Record<string, string> = {
+  resolved: "var(--status-resolved)",
+  reopened: "var(--status-reopened)",
+  closed: "var(--status-closed)",
+  abstained: "var(--status-abstained)",
+};
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Public complaint tracking (no login, no personal data). The citizen sees where the
+ * complaint is, the department's reply, and confirms the fix or reopens the ticket:
+ * the online version of the 1076 feedback call.
+ */
+export default function TrackPage() {
+  const params = useParams<{ ticketId?: string }>();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState(params.ticketId ?? "");
+  const [data, setData] = useState<TrackResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (ticket: string) => {
+    if (!ticket.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await trackTicket(ticket));
+    } catch (err) {
+      setData(null);
+      setError(
+        err instanceof ApiError && err.statusCode === 404
+          ? "इस नंबर की कोई शिकायत नहीं मिली · No complaint with this ticket number."
+          : "सेवा उपलब्ध नहीं · Service unavailable, please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (params.ticketId) {
+      setQuery(params.ticketId);
+      void load(params.ticketId);
+    }
+  }, [params.ticketId, load]);
+
+  const onSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const t = query.trim().toUpperCase();
+    if (t) navigate(`/track/${t}`);
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 18, maxWidth: 760, margin: "0 auto", width: "100%" }}>
+      <header style={{ display: "grid", gap: 4 }}>
+        <h1 style={{ margin: 0, fontSize: "1.375rem" }}>शिकायत की स्थिति · Track your complaint</h1>
+        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
+          अपना टिकट नंबर डालें। इस पेज पर कोई व्यक्तिगत जानकारी नहीं दिखाई जाती। · Enter your ticket
+          number. No personal details are shown on this page.
+        </p>
+      </header>
+
+      <form onSubmit={onSearch} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input
+          aria-label="Ticket number"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="SANKET-2026-XXXXXX"
+          style={{
+            flex: "1 1 260px",
+            backgroundColor: "var(--bg-canvas)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border-strong)",
+            borderRadius: "var(--radius-sm)",
+            padding: "10px 12px",
+            fontFamily: "var(--font-mono)",
+            fontSize: "0.9375rem",
+          }}
+        />
+        <Button type="submit" loading={loading}>
+          देखें · Track
+        </Button>
+      </form>
+
+      {error && <p style={{ margin: 0, color: "var(--status-reopened)", fontSize: "0.875rem" }}>{error}</p>}
+
+      {data && <TrackDetails data={data} onUpdated={setData} />}
+    </div>
+  );
+}
+
+function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d: TrackResponse) => void }) {
+  const color = STAGE_COLOR[data.status] ?? "var(--status-auto-routed)";
+  return (
+    <>
+      <section style={card} aria-label="Complaint status">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "grid", gap: 2 }}>
+            <span style={label}>{data.ticket_id}</span>
+            <strong style={{ fontSize: "1.25rem", color }}>{data.stage_hi}</strong>
+            <span style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>{data.stage_en}</span>
+          </div>
+          {data.overdue && (
+            <span
+              style={{
+                alignSelf: "flex-start",
+                padding: "4px 10px",
+                borderRadius: "var(--radius-pill)",
+                backgroundColor: "var(--status-reopened-bg)",
+                color: "var(--status-reopened)",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+              }}
+            >
+              समय-सीमा पार · Past the deadline
+            </span>
+          )}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+          <Field k="विभाग · Department" v={data.department_name ?? "निर्धारण हो रहा है · Being assigned"} />
+          <Field k="ज़िला · District" v={data.district_name ?? "—"} />
+          <Field k="श्रेणी · Category" v={data.category ?? "—"} />
+          <Field k="दर्ज · Filed" v={`${fmtDate(data.filed_at)} (${data.days_open} दिन · days)`} />
+          <Field k="समय-सीमा · Due by" v={data.sla_due_at ? fmtDate(data.sla_due_at) : "—"} />
+        </div>
+      </section>
+
+      {data.timeline.length > 0 && (
+        <section style={card} aria-label="Timeline">
+          <span style={label}>क्या हुआ · What happened</span>
+          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+            {data.timeline.map((e, i) => (
+              <li key={`${e.event}-${i}`} style={{ display: "grid", gridTemplateColumns: "14px 1fr", gap: 10 }}>
+                <span
+                  aria-hidden
+                  style={{
+                    width: 10,
+                    height: 10,
+                    marginTop: 5,
+                    borderRadius: "50%",
+                    backgroundColor: STAGE_COLOR[e.event] ?? "var(--accent-primary)",
+                  }}
+                />
+                <div style={{ display: "grid" }}>
+                  <span style={{ fontSize: "0.9375rem" }}>{e.label_hi}</span>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {e.label_en} · {new Date(e.at).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {data.latest_reply && (
+        <section style={card} aria-label="Department reply">
+          <span style={label}>विभाग का जवाब · Department's reply</span>
+          <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>{data.latest_reply}</p>
+        </section>
+      )}
+
+      {data.feedback_allowed ? (
+        <FeedbackForm data={data} onUpdated={onUpdated} />
+      ) : data.feedback ? (
+        <section style={card}>
+          <span style={{ fontSize: "0.9375rem" }}>
+            {data.feedback.satisfied
+              ? "धन्यवाद। आपकी पुष्टि के बाद शिकायत बंद की गई। · Thank you. The complaint was closed after your confirmation."
+              : "आपकी शिकायत पुनः खोली गई और विभाग को वापस भेजी गई। · Your complaint was reopened and sent back to the department."}
+          </span>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function Field({ k, v }: { k: string; v: string }) {
+  return (
+    <div style={{ display: "grid", gap: 2 }}>
+      <span style={label}>{k}</span>
+      <span style={{ fontSize: "0.9375rem" }}>{v}</span>
+    </div>
+  );
+}
+
+function FeedbackForm({ data, onUpdated }: { data: TrackResponse; onUpdated: (d: TrackResponse) => void }) {
+  const [unsolved, setUnsolved] = useState(false);
+  const [reason, setReason] = useState<FeedbackReason | null>(null);
+  const [comment, setComment] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (satisfied: boolean) => {
+    setSending(true);
+    setError(null);
+    try {
+      onUpdated(
+        await submitCitizenFeedback(data.ticket_id, {
+          satisfied,
+          reason: satisfied ? undefined : (reason ?? undefined),
+          comment: comment.trim() || undefined,
+        })
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send feedback.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section style={card} aria-label="Confirm or reopen">
+      <strong style={{ fontSize: "1rem" }}>क्या आपकी समस्या हल हो गई? · Is your problem solved?</strong>
+      {!unsolved ? (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Button onClick={() => void send(true)} loading={sending}>
+            हाँ, हल हो गई · Yes, solved
+          </Button>
+          <Button variant="destructive" onClick={() => setUnsolved(true)} disabled={sending}>
+            नहीं · No, still a problem
+          </Button>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: 10 }}>
+          <span style={{ fontSize: "0.875rem" }}>कारण चुनें · Tell us why</span>
+          <div style={{ display: "grid", gap: 6 }}>
+            {Object.entries(data.feedback_reasons).map(([code, [en, hi]]) => (
+              <label key={code} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.875rem" }}>
+                <input
+                  type="radio"
+                  name="reason"
+                  checked={reason === code}
+                  onChange={() => setReason(code as FeedbackReason)}
+                />
+                {hi} · {en}
+              </label>
+            ))}
+          </div>
+          <textarea
+            rows={2}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            maxLength={500}
+            placeholder="और कुछ बताना चाहें (वैकल्पिक) · Anything else (optional)"
+            style={{
+              backgroundColor: "var(--bg-canvas)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-sm)",
+              padding: 10,
+              fontFamily: "inherit",
+              fontSize: "0.875rem",
+            }}
+          />
+          <div style={{ display: "flex", gap: 10 }}>
+            <Button variant="destructive" onClick={() => void send(false)} disabled={!reason} loading={sending}>
+              शिकायत फिर से खोलें · Reopen complaint
+            </Button>
+            <Button variant="secondary" onClick={() => setUnsolved(false)} disabled={sending}>
+              वापस · Back
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && <p style={{ margin: 0, color: "var(--status-reopened)", fontSize: "0.8125rem" }}>{error}</p>}
+    </section>
+  );
+}

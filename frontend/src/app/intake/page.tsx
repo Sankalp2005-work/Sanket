@@ -5,6 +5,7 @@ import {
   Button,
   ConfidenceBar,
   ErrorBanner,
+  LiveTriagePreview,
   LoadingSkeleton,
   PhotoUpload,
   StatusChip,
@@ -22,6 +23,7 @@ import {
   type GrievanceDetail,
   type IntakeLanguage,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 type InputTab = "text" | "voice" | "photo";
 const MAX_CHARS = 5000;
@@ -393,6 +395,8 @@ export default function IntakePage() {
                   }}
                 />
               </div>
+
+              <LiveTriagePreview text={text} />
             </>
           )}
 
@@ -666,7 +670,7 @@ export default function IntakePage() {
                 <strong>Department:</strong>{" "}
                 {detail.department_name ?? "Pending / Unassigned"} |{" "}
                 <strong>District:</strong>{" "}
-                {detail.district_name ?? "Unassigned"} |{" "}
+                {displayDistrict(detail.district_name) ?? "Unassigned"} |{" "}
                 <strong>SLA:</strong>{" "}
                 {detail.sla_days !== null ? `${detail.sla_days}d` : "—"}
               </div>

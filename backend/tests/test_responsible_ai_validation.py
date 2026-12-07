@@ -1,3 +1,4 @@
+import ast
 import json
 import re
 from pathlib import Path
@@ -85,21 +86,66 @@ def test_end_to_end_synthetic_pii_never_reaches_db_traces_or_llm():
                 assert synthetic_phone not in tr.error_summary
 
 
+_CLOSER = "_close_on_citizen_confirmation"
+_CLOSER_CALLER = "citizen_feedback"
+
+
+def _assigns_closed(node: ast.AST) -> bool:
+    """True for `x.status = GrievanceStatusEnum.closed` / `= "closed"` (any target)."""
+    if isinstance(node, (ast.Assign, ast.AnnAssign)):
+        value = node.value
+    elif isinstance(node, ast.keyword) and node.arg == "status":
+        value = node.value
+    else:
+        return False
+    if isinstance(value, ast.Attribute) and value.attr == "closed":
+        return isinstance(value.value, ast.Name) and value.value.id == "GrievanceStatusEnum"
+    return isinstance(value, ast.Constant) and value.value == "closed" and not isinstance(node, ast.AnnAssign)
+
+
 def test_no_auto_closure_code_path_exists():
-    """Confirm no backend service/API automatically sets status to closed."""
+    """SANKET never closes a complaint by itself: only the citizen's explicit confirmation can.
+
+    Checked on the syntax tree, not by text search:
+    1. Every assignment of the closed status in backend/app sits inside one function,
+       `_close_on_citizen_confirmation` (the enum definition itself is the only exception).
+    2. That function is called from exactly one place: the citizen-feedback endpoint.
+    """
     backend_app = REPO_ROOT / "backend" / "app"
-    hits: list[str] = []
+    offenders: list[str] = []
+    callers: list[str] = []
     for py_file in backend_app.rglob("*.py"):
-        content = py_file.read_text(encoding="utf-8")
-        for idx, line in enumerate(content.splitlines(), start=1):
-            if "GrievanceStatusEnum.closed" in line or 'status="closed"' in line or "status = 'closed'" in line:
-                # Allowed only in enum definition or != closed analytics exclusion filter
-                if "class GrievanceStatusEnum" in content and "closed = \"closed\"" in line:
-                    continue
-                if "!= GrievanceStatusEnum.closed" in line:
-                    continue
-                hits.append(f"{py_file.name}:{idx}: {line.strip()}")
-    assert hits == [], f"Unexpected auto-closure paths found: {hits}"
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for func in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+            for node in ast.walk(func):
+                if _assigns_closed(node) and func.name != _CLOSER:
+                    offenders.append(f"{py_file.name}:{node.lineno} in {func.name}()")
+                if isinstance(node, ast.Call) and getattr(node.func, "id", None) == _CLOSER:
+                    callers.append(f"{py_file.name}:{func.name}")
+        # Module-level and class-level assignments outside any function (except the enum member).
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and node.name == "GrievanceStatusEnum":
+                continue
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for sub in ast.walk(node):
+                    if _assigns_closed(sub):
+                        offenders.append(f"{py_file.name}:{sub.lineno} (module level)")
+    assert offenders == [], f"Complaint-closing code outside the citizen path: {offenders}"
+    assert callers == [f"resolution.py:{_CLOSER_CALLER}"], f"Unexpected callers of {_CLOSER}: {callers}"
+
+
+def test_closure_requires_ticket_awaiting_citizen():
+    """Even the sanctioned path refuses to close a ticket that was never reported resolved."""
+    import pytest
+
+    from app.api.resolution import _close_on_citizen_confirmation
+    from app.models import GrievanceStatusEnum
+
+    for state in ("pending", "auto_routed", "abstained", "overridden", "reopened"):
+        g = Grievance(status=GrievanceStatusEnum(state))
+        with pytest.raises(ValueError):
+            _close_on_citizen_confirmation(g)
+        assert g.status == GrievanceStatusEnum(state)
 
 
 def test_no_secrets_in_frontend_and_no_real_pii_in_seed_or_eval():

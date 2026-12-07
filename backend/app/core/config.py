@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
 
+    # Offline Sentinel model: dual-key verification of LLM decisions and local
+    # fallback when the LLM is unreachable. Set SENTINEL_ENABLED=false to disable both.
+    sentinel_enabled: bool = True
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

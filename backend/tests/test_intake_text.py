@@ -31,7 +31,8 @@ def test_submit_hindi_text_creates_grievance_and_audit_log():
     assert detail["input_mode"] == "text"
     assert detail["language"] == "hi"
     assert detail["status"] in {"pending", "abstained"}
-    assert detail["department_id"] is None
+    # Without an LLM key the offline Sentinel pre-fills its suggestion for the reviewer.
+    assert detail["department_id"] is None or detail["department_code"] == "JAL_NIGAM"
 
     # Verify matching AuditLog entry
     session_factory = get_session_factory()

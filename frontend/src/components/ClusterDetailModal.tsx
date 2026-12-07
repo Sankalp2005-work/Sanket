@@ -10,6 +10,7 @@ import { Button } from "./Button";
 import { ErrorBanner } from "./ErrorBanner";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { StatusChip, type GrievanceStatus } from "./StatusChip";
+import { displayDistrict } from "@/lib/districts";
 
 export interface ClusterDetailModalProps {
   clusterId: number | null;
@@ -176,7 +177,7 @@ export function ClusterDetailModal({
                 <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
                   District
                 </div>
-                <strong>{cluster.district_name ?? "—"}</strong>
+                <strong>{displayDistrict(cluster.district_name) ?? "—"}</strong>
               </div>
               <div>
                 <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>

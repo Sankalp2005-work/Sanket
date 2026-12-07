@@ -16,6 +16,14 @@ function actionColor(action: string): string {
       return "var(--status-abstained)";
     case "overridden":
       return "var(--status-overridden)";
+    case "resolved":
+      return "var(--status-resolved)";
+    case "reopened":
+    case "dual_key_disagreement":
+    case "prompt_injection_suspected":
+      return "var(--status-reopened)";
+    case "closed":
+      return "var(--status-closed)";
     case "pii_redacted":
       return "var(--urgency-1)";
     default:

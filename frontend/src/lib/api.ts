@@ -1,3 +1,14 @@
+/** Lifecycle: pending -> auto_routed | abstained -> overridden -> resolved (awaiting citizen)
+ * -> closed (citizen confirmed) | reopened (citizen says not fixed) -> resolved ... */
+export type GrievanceStatusValue =
+  | "pending"
+  | "auto_routed"
+  | "abstained"
+  | "overridden"
+  | "resolved"
+  | "reopened"
+  | "closed";
+
 export type ComponentHealthStatus =
   | "healthy"
   | "degraded"
@@ -32,7 +43,7 @@ export interface GrievanceCreateResponse {
   ticket_id: string;
   domain?: string;
   grievance_id: number;
-  status: "pending" | "auto_routed" | "abstained" | "overridden" | "closed";
+  status: GrievanceStatusValue;
   detected_language: string;
   redacted_text?: string | null;
   transcription_confidence?: number | null;
@@ -62,7 +73,7 @@ export interface GrievanceDetail {
   transcription_confidence?: number | null;
   evidence_tags?: string[] | null;
   tag_confidence?: number | null;
-  status: "pending" | "auto_routed" | "abstained" | "overridden" | "closed";
+  status: GrievanceStatusValue;
   overall_confidence?: number | null;
   cluster_id?: number | null;
   duplicate_count?: number | null;
@@ -91,7 +102,7 @@ export interface GrievanceListItem {
   overall_confidence: number | null;
   cluster_id: number | null;
   duplicate_count: number | null;
-  status: "pending" | "auto_routed" | "abstained" | "overridden" | "closed";
+  status: GrievanceStatusValue;
   created_at: string;
 }
 
@@ -261,6 +272,132 @@ export interface EvalRunResponse {
   by_language: Record<string, EvalSliceMetrics>;
   by_district: Record<string, EvalSliceMetrics>;
   notes: string | null;
+  extra_metrics?: EvalExtraMetrics;
+}
+
+export interface CalibrationBin {
+  lo: number;
+  hi: number;
+  count: number;
+  avg_confidence: number;
+  accuracy: number;
+}
+
+export interface CalibrationReport {
+  ece: number | null;
+  n: number;
+  bins: CalibrationBin[];
+}
+
+export interface RiskCoveragePoint {
+  tau: number;
+  coverage: number;
+  precision: number;
+}
+
+export interface SentinelModelCard {
+  model_version: string;
+  domain: string;
+  algorithm: string;
+  departments: number;
+  labels: number;
+  train_examples: number;
+  train_documents: number;
+  temperature: number;
+  cv_department_accuracy: number | null;
+  cv_nll: number | null;
+  veto_min_confidence: number;
+  trained_at: string;
+  train_ms: number;
+  examples_per_department?: Record<string, number>;
+  context_source?: string;
+}
+
+/** Present on eval runs recorded after the Sentinel / dual-key upgrade (migration 0007). */
+export interface StressSummary {
+  cases: number;
+  in_scope: number;
+  top1_accuracy: number | null;
+  top3_accuracy: number | null;
+  gate_coverage: number | null;
+  gate_precision: number | null;
+  accuracy_by_kind: Record<string, number | null>;
+  out_of_scope: number;
+  out_of_scope_held_for_review: number | null;
+  injection_cases: number;
+  injection_caught: number | null;
+  threshold: number;
+  misses: { case_id: string; kind: string; expected: string; predicted: string | null; confidence: number }[];
+}
+
+export interface EvalExtraMetrics {
+  /** Adversarial stress set (eval/stress_set.jsonl); absent on runs recorded before it existed. */
+  stress?: StressSummary | null;
+  engine_mix: Record<string, number>;
+  threshold: number;
+  calibration: CalibrationReport;
+  risk_coverage: RiskCoveragePoint[];
+  district_accuracy: number;
+  district_coverage: number;
+  gazetteer_district_accuracy: number;
+  sentinel: {
+    available: boolean;
+    top1_accuracy: number;
+    top3_accuracy: number;
+    coverage: number;
+    precision_on_routed: number;
+    coverage_at_95_precision: number;
+    calibration: CalibrationReport;
+    model_card: SentinelModelCard | null;
+  };
+  dual_key: {
+    evaluated: number;
+    agreement_rate: number;
+    vetoes: number;
+    unverified: number;
+    llm_accuracy_when_agree: number | null;
+    llm_accuracy_when_vetoed: number | null;
+    llm_accuracy_when_unverified: number | null;
+  } | null;
+}
+
+export interface TriageDepartmentScore {
+  code: string;
+  name: string;
+  probability: number;
+}
+
+export interface TriagePreviewResponse {
+  domain: string;
+  redacted_text: string;
+  pii_counts: Record<string, number>;
+  language: string;
+  has_signal: boolean;
+  department: TriageDepartmentScore | null;
+  ranking: TriageDepartmentScore[];
+  category: string | null;
+  category_confidence: number;
+  district: {
+    district: string | null;
+    /** Current official name; the database keeps GeoJSON names such as Faizabad. */
+    display_name: string | null;
+    confidence: number;
+    via: "district" | "block" | "ambiguous" | "none";
+    block: string | null;
+    candidates: string[];
+  };
+  urgency: { score: number; sla_days: number; signals: string[] };
+  /** Deterministic prompt-injection guard; when suspected the ticket always goes to an officer. */
+  injection: { suspected: boolean; signals: string[]; excerpts: string[] };
+  evidence: Array<{ token: string; weight: number }>;
+  overall_confidence: number;
+  weakest_field: string;
+  threshold: number;
+  decision: "auto_route" | "human_review";
+  decision_reason: string;
+  model_version: string;
+  latency_ms: number;
+  context_source: "database" | "config_file";
 }
 
 export interface CostMeterResponse {
@@ -520,6 +657,22 @@ export function runEvalHarness(): Promise<EvalRunResponse> {
   });
 }
 
+/** Offline Sentinel preview: what SANKET would decide and why. Nothing is stored. */
+export function previewTriage(
+  text: string,
+  signal?: AbortSignal
+): Promise<TriagePreviewResponse> {
+  return apiRequest<TriagePreviewResponse>("/triage/preview", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+    signal,
+  });
+}
+
+export function fetchSentinelModelCard(): Promise<SentinelModelCard> {
+  return apiRequest<SentinelModelCard>("/triage/model-card");
+}
+
 export function fetchCostMeter(windowHours = 24): Promise<CostMeterResponse> {
   return apiRequest<CostMeterResponse>(
     `/analytics/cost-meter?window_hours=${windowHours}`
@@ -571,4 +724,157 @@ export function fetchClusterDetail(
   clusterId: number
 ): Promise<ClusterDetailResponse> {
   return apiRequest<ClusterDetailResponse>(`/clusters/${clusterId}`);
+}
+
+
+// ----------------------------------------------------------------------------- closing the loop
+export interface IntegrityFlag {
+  code: string;
+  severity: "high" | "medium";
+  message: string;
+}
+
+export interface IntegrityReport {
+  score: number;
+  verdict: "specific" | "needs_review";
+  flags: IntegrityFlag[];
+  strengths: string[];
+  similar_replies: number;
+  note_department: string | null;
+  version: string;
+}
+
+export interface ResolutionCheckResponse {
+  redacted_note: string;
+  pii_counts: Record<string, number>;
+  report: IntegrityReport;
+}
+
+export interface GrievanceResolution {
+  id: number;
+  officer_id: string;
+  note_redacted: string;
+  integrity_score: number;
+  integrity_verdict: "specific" | "needs_review";
+  integrity_flags: IntegrityFlag[];
+  flags_acknowledged: boolean;
+  citizen_satisfied: boolean | null;
+  feedback_reason: string | null;
+  feedback_comment_redacted: string | null;
+  feedback_at: string | null;
+  created_at: string;
+}
+
+export interface ResolveResponse {
+  grievance_id: number;
+  status: GrievanceStatusValue;
+  resolution: GrievanceResolution;
+}
+
+export interface TrackTimelineEvent {
+  event: string;
+  at: string;
+  label_en: string;
+  label_hi: string;
+}
+
+export interface TrackResponse {
+  ticket_id: string;
+  status: GrievanceStatusValue;
+  stage_en: string;
+  stage_hi: string;
+  department_name: string | null;
+  district_name: string | null;
+  category: string | null;
+  filed_at: string;
+  sla_days: number | null;
+  sla_due_at: string | null;
+  days_open: number;
+  overdue: boolean;
+  timeline: TrackTimelineEvent[];
+  latest_reply: string | null;
+  latest_reply_at: string | null;
+  feedback_allowed: boolean;
+  feedback_reasons: Record<string, [string, string]>;
+  feedback: { satisfied: boolean; reason: string | null; at: string | null } | null;
+}
+
+export type FeedbackReason =
+  | "not_resolved"
+  | "partially_resolved"
+  | "no_site_visit"
+  | "wrong_department"
+  | "other";
+
+export interface DepartmentQuality {
+  department_code: string;
+  department_name: string;
+  resolutions: number;
+  flagged: number;
+  flagged_rate: number;
+  copy_paste: number;
+  reopened: number;
+  confirmed: number;
+  avg_score: number;
+}
+
+export interface ResolutionQualityResponse {
+  total_resolutions: number;
+  flagged: number;
+  flagged_rate: number;
+  copy_paste: number;
+  awaiting_citizen: number;
+  citizen_confirmed: number;
+  citizen_reopened: number;
+  reopen_rate: number | null;
+  avg_score: number | null;
+  by_department: DepartmentQuality[];
+  most_repeated_replies: { note: string; count: number }[];
+  checker_version: string;
+}
+
+/** Grade a draft officer reply without saving it. */
+export function checkResolution(
+  grievanceId: number,
+  note: string,
+  signal?: AbortSignal
+): Promise<ResolutionCheckResponse> {
+  return apiRequest<ResolutionCheckResponse>(`/grievances/${grievanceId}/resolution-check`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+    signal,
+  });
+}
+
+export function resolveGrievance(
+  grievanceId: number,
+  payload: { note: string; officer_id?: string; acknowledge_flags: boolean }
+): Promise<ResolveResponse> {
+  return apiRequest<ResolveResponse>(`/grievances/${grievanceId}/resolve`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchResolutions(grievanceId: number): Promise<GrievanceResolution[]> {
+  return apiRequest<GrievanceResolution[]>(`/grievances/${grievanceId}/resolutions`);
+}
+
+/** Public, PII-free status for a ticket number. */
+export function trackTicket(ticketId: string): Promise<TrackResponse> {
+  return apiRequest<TrackResponse>(`/track/${encodeURIComponent(ticketId.trim())}`);
+}
+
+export function submitCitizenFeedback(
+  ticketId: string,
+  payload: { satisfied: boolean; reason?: FeedbackReason; comment?: string }
+): Promise<TrackResponse> {
+  return apiRequest<TrackResponse>(`/track/${encodeURIComponent(ticketId.trim())}/feedback`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchResolutionQuality(): Promise<ResolutionQualityResponse> {
+  return apiRequest<ResolutionQualityResponse>("/analytics/resolution-quality");
 }

@@ -9,6 +9,7 @@ from app.models.eval_models import AICallTrace, EvalGoldCase, EvalRun
 from app.models.grievance import Grievance, GrievanceStatusEnum, InputModeEnum
 from app.models.grievance_embedding import GrievanceEmbedding
 from app.models.grievance_field_confidence import GrievanceFieldConfidence
+from app.models.grievance_resolution import GrievanceResolution
 
 __all__ = [
     "AICallTrace",
@@ -25,6 +26,7 @@ __all__ = [
     "Grievance",
     "GrievanceEmbedding",
     "GrievanceFieldConfidence",
+    "GrievanceResolution",
     "GrievanceStatusEnum",
     "InputModeEnum",
 ]

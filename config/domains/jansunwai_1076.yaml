@@ -3,10 +3,16 @@ display_name: "CM Helpline 1076 — Jansunwai UP"
 taxonomy_version: "1.0"
 abstention_threshold: 0.78
 confidence_aggregation: min_dept_category_district
-jurisdiction_notes: "Uttar Pradesh 5 MVP districts (Lucknow, Varanasi, Sultanpur, Gorakhpur, Chitrakoot)"
+# A grievance auto-routes only when the LLM and the offline Sentinel model agree.
+dual_key_verification: true
+jurisdiction_notes: "Uttar Pradesh — all 75 districts seeded (5 MVP demo districts: Lucknow, Varanasi, Sultanpur, Gorakhpur, Chitrakoot)"
 spike_detection:
   window_hours: 48
   min_count: 10
+
+# `examples` train the offline Sentinel model (see backend/app/services/sentinel.py).
+# They are written independently of eval/gold_set.jsonl and deliberately avoid district
+# names, so evaluation on the gold set stays held-out. Mix scripts and dialects freely.
 departments:
   - code: JAL_NIGAM
     name: "UP Jal Nigam / Water Supply"
@@ -18,6 +24,48 @@ departments:
       - "Contaminated Water"
       - "Pipeline Leakage"
       - "Drainage"
+    examples:
+      Water Supply:
+        - "Gaon mein 10 din se nal mein paani nahi aa raha, tanki khali padi hai"
+        - "हमारे मोहल्ले में पेयजल की आपूर्ति पूरी तरह बंद है, टंकी से पानी नहीं छोड़ा जा रहा"
+        - "No drinking water supply in our colony for a week, overhead tank is empty"
+        - "Har ghar jal yojana ka connection laga par aaj tak paani nahi aaya"
+        - "पाइप लाइन से जलापूर्ति का समय तय नहीं है, कभी सुबह कभी रात में पानी छोड़ा जाता है"
+        - "Hamre mohalla mein tanki se supply aath din se ruki hai, pine ka paani kharidna padta hai"
+        - "Overhead tank was built two years ago but taps in our lane have never received supply"
+      Handpump Repair:
+        - "Primary school ke paas wala handpump kai hafte se band pada hai"
+        - "गांव का इकलौता इंडिया मार्क हैंडपंप खराब है, मिस्त्री नहीं आया"
+        - "टोला वाला चापाकल महीना भर से बेकार पड़ल बा, मिस्त्री ना आइल"
+        - "Public hand pump handle is broken and nobody has come to repair it"
+        - "इंडिया मार्का हैंडपंप का हत्था टूट गया है, मिस्त्री आज तक नहीं आया"
+        - "Chapakal se hawa nikalti hai paani nahi, rebore karwana zaroori hai"
+        - "हमरे टोला के नल बिगड़ गवा, औरतन का दूर से पानी लावे के पड़त है"
+      Contaminated Water:
+        - "Nal se peela aur badbudar paani aa raha hai, bachche bimar pad rahe hain"
+        - "पाइप लाइन से गंदा और मटमैला पानी आ रहा है, पीने लायक नहीं"
+        - "Tap water smells of sewage and many families have stomach infection"
+        - "हैंडपंप से कीड़े वाला दूषित पानी निकल रहा है"
+        - "नल से आने वाले पानी में बदबू है और पीला रंग है, बच्चे बीमार पड़ रहे हैं"
+        - "Supply ke paani mein keede aur mitti aa rahi hai, peene layak nahi hai"
+        - "Drinking water from the public tap smells of sewage after the pipe was dug up"
+      Pipeline Leakage:
+        - "Main road ke neeche water pipeline phat gayi hai, hazaron litre paani beh raha hai"
+        - "जल निगम की पाइपलाइन जगह जगह से लीक हो रही है, सड़क पर पानी बह रहा है"
+        - "Water supply pipe burst near the market, leakage for three days"
+        - "Paani ki line mein leakage hai, ghar tak pressure nahi pahunchta"
+        - "मुख्य जल पाइपलाइन फटने से सड़क पर हजारों लीटर पानी बह रहा है"
+        - "Gali ki pipeline mein jagah jagah leak hai, ghar tak pressure nahi pahunchta"
+        - "Burst water main in front of the market is wasting water since last week"
+      Drainage:
+        - "Mohalle ki naali chok ho gayi hai, ganda paani gharon mein ghus raha hai"
+        - "सीवर लाइन ओवरफ्लो हो रही है, गली में बदबू और मच्छर हैं"
+        - "Sewer manhole is open and overflowing on the street"
+        - "नाली की सफाई महीनों से नहीं हुई, पानी की निकासी बंद है"
+        - "नालियाँ जाम होने से गंदा पानी घरों के दरवाजे तक भर गया है"
+        - "Sewer ka dhakkan khula pada hai aur ganda paani gali mein beh raha hai"
+        - "Choked drains in the colony overflow into homes every time it rains"
+
   - code: PWD_ROADS
     name: "Public Works Department (PWD)"
     default_sla_days: 5
@@ -28,6 +76,44 @@ departments:
       - "Potholes"
       - "Bridge / Culvert"
       - "Waterlogging"
+    examples:
+      Road Repair:
+        - "Gaon ko jodne wali pakki sadak ki marammat do saal se nahi hui"
+        - "सड़क निर्माण का टेंडर हो गया लेकिन काम आधा छोड़ दिया गया"
+        - "Road repair work started months ago and the contractor has disappeared"
+        - "गाँव को जोड़ने वाले संपर्क मार्ग की मरम्मत वर्षों से लंबित है"
+        - "Pradhan Mantri sadak ki patri ukhad gayi hai, marammat ka kaam adhoora chhod diya"
+        - "Link road resurfacing was sanctioned but the contractor left after laying gravel"
+      Road Damage:
+        - "Bhari truckon ki wajah se sadak poori tarah ukhad gayi hai"
+        - "संपर्क मार्ग जगह जगह से टूट चुका है, गाड़ियां फंस जाती हैं"
+        - "हमार गांव के रास्ता एकदम उखड़ गवा बा, साइकिल भी नाही चल पावत"
+        - "The link road surface has completely broken up, vehicles get damaged"
+        - "नई बनी सड़क एक बरसात में ही उखड़ गई, घटिया सामग्री लगाई गई"
+        - "Highway ka kinara dhans gaya hai, raat mein truck palat sakta hai"
+        - "Heavy trucks have broken the village road into loose stones and dust"
+      Potholes:
+        - "Highway par bade bade gaddhe hain, roz bike wale gir rahe hain"
+        - "मुख्य सड़क पर गहरे गड्ढों से रोज दुर्घटना हो रही है"
+        - "Huge potholes on the main road causing accidents every night"
+        - "मुख्य मार्ग पर गहरे गड्ढों के कारण रोज दुर्घटनाएं हो रही हैं"
+        - "Sadak pe itne gaddhe hain ki bike wale gir rahe hain, raat ko dikhte nahi"
+        - "Large potholes near the bus stand filled with water, two-wheelers keep skidding"
+      Bridge / Culvert:
+        - "Nadi par bani puliya beech se dhans gayi hai, kabhi bhi gir sakti hai"
+        - "नहर का पुल जर्जर है, रेलिंग टूटी हुई है"
+        - "The culvert on the village road has cracked and is unsafe for buses"
+        - "नहर पर बनी पुलिया का एक हिस्सा टूट गया है, स्कूल बस उसी से गुजरती है"
+        - "Nadi ka pul jarjar ho gaya hai, railing gir chuki hai"
+        - "Culvert under the village road has caved in and traffic is blocked"
+      Waterlogging:
+        - "Halki baarish mein bhi sadak par ghutne tak paani bhar jata hai"
+        - "बारिश के बाद सड़क पर जलभराव से रास्ता बंद हो जाता है"
+        - "Road is waterlogged after every rain, no drainage slope on the road"
+        - "बारिश के बाद सड़क पर घुटनों तक पानी भरा रहता है, निकासी की व्यवस्था नहीं"
+        - "Underpass mein barish ka paani bhar jata hai, gaadi phans jaati hai"
+        - "Main road stays flooded for days after rain because road level is lower than houses"
+
   - code: UPPCL_POWER
     name: "Electricity (UPPCL)"
     default_sla_days: 1
@@ -37,6 +123,38 @@ departments:
       - "Transformer Burnout"
       - "Live Wire Hazard"
       - "Billing Issue"
+    examples:
+      Power Outage:
+        - "Pichle do din se light nahi hai, raat bhar bijli gayab rehti hai"
+        - "गांव में 20 घंटे की बिजली कटौती हो रही है, फसल की सिंचाई रुकी"
+        - "No electricity in our area since yesterday evening, complaint number not reachable"
+        - "हमरे गांव में तीन रात से अंधेरा बा, लाइट नाही आवत"
+        - "गाँव में अठारह घंटे बिजली कटौती हो रही है, रोस्टर का पालन नहीं होता"
+        - "Raat bhar light nahi rehti, garmi mein bachche so nahi paate"
+        - "Feeder has been down for three days and the substation does not answer calls"
+      Transformer Burnout:
+        - "Mohalle ka transformer phunk gaya hai, poore ilake mein andhera hai"
+        - "ट्रांसफार्मर से धुआं निकला और अब बंद पड़ा है, बदलने कोई नहीं आया"
+        - "Overloaded transformer burnt out, needs replacement urgently"
+        - "गाँव का ट्रांसफार्मर फुंक गया है, बदलने के लिए पैसे मांगे जा रहे हैं"
+        - "Transformer jal gaya, bijli ghar wale keh rahe hain naya stock nahi hai"
+        - "The 25 KVA transformer burnt out again because of overload, whole village in darkness"
+      Live Wire Hazard:
+        - "11000 volt ka taar toot kar khet mein gira hai, current daud raha hai"
+        - "बिजली का नंगा तार स्कूल के रास्ते में लटक रहा है, बच्चों को खतरा"
+        - "Live electric wire hanging low over the street and sparking"
+        - "खंभे में करंट आ रहा है, एक गाय की मौत हो चुकी है"
+        - "खंभे से लटकते नंगे तार बच्चों के खेलने की जगह के ऊपर हैं, हादसा हो सकता है"
+        - "Bijli ka khamba jhuk gaya hai aur taar chhat ko chhoo rahe hain"
+        - "Loose high tension line sagging over the school playground, sparks during wind"
+      Billing Issue:
+        - "Meter reading galat hai, bijli ka bill 40 hazaar aa gaya"
+        - "स्मार्ट मीटर लगने के बाद बिल तीन गुना आ रहा है"
+        - "Electricity bill charged on average reading although meter works fine"
+        - "बिना मीटर रीडिंग के अनुमानित बिल भेजा गया, राशि बहुत अधिक है"
+        - "Smart meter lagne ke baad bill teen guna aa raha hai"
+        - "Paid electricity bill online but the payment is not reflected and disconnection notice came"
+
   - code: HEALTH_CMO
     name: "Medical & Health Services"
     default_sla_days: 1
@@ -46,6 +164,37 @@ departments:
       - "Medicine Availability"
       - "Disease Outbreak / Dengue"
       - "Ambulance Delay"
+    examples:
+      Hospital / PHC Services:
+        - "Sarkari aspatal mein doctor OPD mein baithte hi nahi, mareez laut jate hain"
+        - "सामुदायिक स्वास्थ्य केंद्र में रात को कोई डॉक्टर या नर्स नहीं रहता"
+        - "PHC has no lady doctor and the delivery room is locked"
+        - "जिला अस्पताल में एक्स-रे मशीन महीनों से खराब है"
+        - "सामुदायिक स्वास्थ्य केंद्र में रात में कोई चिकित्सक नहीं रहता, मरीज लौटा दिए जाते हैं"
+        - "Sarkari aspatal mein X-ray machine mahino se band hai, bahar se karwana padta hai"
+        - "Primary health centre opens only two hours a day and the nurse asks for money"
+      Medicine Availability:
+        - "Aspatal ki dawa khidki par muft dawai nahi mil rahi, bahar se kharidne bolte hain"
+        - "स्वास्थ्य केंद्र पर बुखार और शुगर की दवाइयां खत्म हैं"
+        - "Free medicines and anti-rabies vaccine not available at the health centre"
+        - "अस्पताल में मुफ्त दवाएँ उपलब्ध नहीं हैं, डॉक्टर बाहर की दवा लिखते हैं"
+        - "Dispensary mein sugar aur BP ki goliyan khatam hain"
+        - "Anti rabies injection not available at the community health centre after dog bite"
+      Disease Outbreak / Dengue:
+        - "Gaon mein bukhar ke bahut case hain, dengue jaisa lag raha, fogging nahi hui"
+        - "मोहल्ले में डेंगू और मलेरिया तेजी से फैल रहा है, दवा का छिड़काव कराएं"
+        - "Several children down with fever and vomiting, suspected outbreak in the village"
+        - "मोहल्ले में कई लोगों को तेज बुखार है, मच्छरों के लिए फॉगिंग नहीं हुई"
+        - "Gaon mein ulti dast ke kai mareez hain, health team nahi aayi"
+        - "Several malaria cases in the slum and no anti larva spraying has been done"
+      Ambulance Delay:
+        - "108 ambulance ko call kiya, do ghante tak nahi aayi"
+        - "प्रसव पीड़ा में महिला के लिए 102 एंबुलेंस समय पर नहीं पहुंची"
+        - "Ambulance did not arrive for an accident victim, family took him on a tractor"
+        - "प्रसव पीड़ा में महिला के लिए 102 एम्बुलेंस दो घंटे तक नहीं पहुँची"
+        - "108 pe call kiya par ambulance wale bole gaadi khali nahi hai"
+        - "Accident victim waited on the roadside because the ambulance never arrived"
+
   - code: EDUCATION_BSA
     name: "Basic & Secondary Education"
     default_sla_days: 4
@@ -55,6 +204,37 @@ departments:
       - "Teacher Attendance"
       - "Mid-Day Meal"
       - "Anganwadi Building"
+    examples:
+      School Infrastructure:
+        - "Prathmik vidyalaya ki deewar mein daraar hai, classroom kabhi bhi gir sakta hai"
+        - "विद्यालय में बालिकाओं के लिए शौचालय नहीं है और पीने का पानी भी नहीं"
+        - "School building has no benches, students sit on the floor"
+        - "प्राथमिक विद्यालय की छत से पानी टपकता है, बच्चे बरामदे में बैठते हैं"
+        - "School mein bachhiyon ke liye shauchalay nahi hai aur handwash bhi kharab"
+        - "Government primary school has no boundary wall, stray cattle enter the classrooms"
+      Teacher Attendance:
+        - "Sarkari school ke masterji hafte mein ek din aate hain, padhai band hai"
+        - "शिक्षक स्कूल आकर हाजिरी लगाकर चले जाते हैं, बच्चों को कोई नहीं पढ़ाता"
+        - "Teachers remain absent from the primary school for weeks"
+        - "हमरे गांव के स्कूल में मास्टर साहब आवतै नाही"
+        - "विद्यालय के प्रधानाध्यापक महीने में दो बार आते हैं, शिक्षामित्र पढ़ाते हैं"
+        - "Masterji register mein hazri laga ke chale jaate hain, padhai nahi hoti"
+        - "Only one teacher present for five classes in the upper primary school"
+      Mid-Day Meal:
+        - "Mid day meal mein bachchon ko patli daal aur kachchi roti di jaati hai"
+        - "स्कूल में मध्याह्न भोजन कई दिन से नहीं बना, रसोइया नहीं आती"
+        - "Mid-day meal served to students had insects in it"
+        - "मध्याह्न भोजन में मेन्यू के अनुसार भोजन नहीं मिलता, केवल खिचड़ी दी जाती है"
+        - "MDM ke khane mein keede nikle, kai bachche bimar ho gaye"
+        - "Mid day meal cook not paid so meals stopped in the school for two weeks"
+      Anganwadi Building:
+        - "Anganwadi kendra ka bhawan adhura pada hai, bachche ped ke neeche baithte hain"
+        - "आंगनवाड़ी केंद्र की छत टपकती है और पोषाहार नहीं बंटता"
+        - "Anganwadi centre construction left incomplete, no roof for two years"
+        - "आंगनबाड़ी केंद्र किराए के जर्जर कमरे में चलता है, बच्चों के बैठने की जगह नहीं"
+        - "Anganwadi mein poshahar nahi baanta ja raha, karyakarti aati nahi"
+        - "Anganwadi centre building incomplete for years, children sit under a tree"
+
   - code: REVENUE_DM
     name: "Revenue & Land Records"
     default_sla_days: 7
@@ -64,3 +244,33 @@ departments:
       - "Land Encroachment"
       - "Certificate Issuance"
       - "Ration / Relief"
+    examples:
+      Land Mutation:
+        - "Pitaji ke dehant ke baad varasat darj karane ke liye tehsil ke chakkar laga raha hoon"
+        - "खतौनी में नाम गलत चढ़ा है, संशोधन के लिए आवेदन महीनों से लंबित"
+        - "Inheritance entry for my late father's farmland is still not recorded, application keeps getting returned"
+        - "दाखिल-खारिज का आदेश हो चुका है पर अभिलेखों में नामांतरण दर्ज नहीं किया गया"
+        - "Kharidi hui zameen ka namantaran tehsil mein ruka hai, lekhpal report nahi lagata"
+        - "Land record still shows the previous owner even after the registry and mutation order"
+      Land Encroachment:
+        - "Dabang padosi ne gram samaj ki zameen aur rasta kabza kar liya"
+        - "चकरोड पर अवैध कब्जा कर लिया गया है, लेखपाल पैमाइश नहीं करते"
+        - "Illegal encroachment on pond and public land by local influential people"
+        - "हमार खेत के मेड़ पर पड़ोसी कब्जा कर लिहे बा"
+        - "ग्राम सभा की सरकारी भूमि पर दबंगों ने अतिक्रमण कर पक्का निर्माण कर लिया"
+        - "Talab ki zameen par kabza karke dukaan bana li gayi hai"
+        - "Public pathway to the cremation ground has been encroached and fenced off"
+      Certificate Issuance:
+        - "Aay aur jaati praman patra ka avedan 30 din se pending hai"
+        - "निवास प्रमाण पत्र बनवाने के लिए तहसील में रिश्वत मांगी जा रही है"
+        - "Caste and domicile certificate application stuck at lekhpal level"
+        - "आय प्रमाण पत्र का आवेदन तहसील स्तर पर बिना कारण निरस्त कर दिया गया"
+        - "Jati praman patra ke liye lekhpal satyapan nahi kar raha, chakkar lagwa raha hai"
+        - "Domicile certificate application rejected online without any reason given"
+      Ration / Relief:
+        - "Kotedar poora rashan nahi deta, angootha lagwa kar kam galla deta hai"
+        - "राशन कार्ड से नाम कट गया, गरीब परिवार को अनाज नहीं मिल रहा"
+        - "Flood relief compensation not received by affected families"
+        - "पात्र गृहस्थी राशन कार्ड बनाने में कोटेदार और सचिव पैसे मांग रहे हैं"
+        - "Ration dukaan mahine mein sirf do din khulti hai, galla poora nahi milta"
+        - "Crop loss compensation after hailstorm not paid to small farmers in our village"

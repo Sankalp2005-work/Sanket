@@ -9,6 +9,7 @@ import EvalPage from "./app/eval/page";
 import HeatmapPage from "./app/heatmap/page";
 import IntakePage from "./app/intake/page";
 import HomePage from "./app/page";
+import TrackPage from "./app/track/page";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -31,6 +32,8 @@ function AnimatedRoutes() {
           <Route path="/briefing" element={<BriefingPage />} />
           <Route path="/eval" element={<EvalPage />} />
           <Route path="/admin/domain" element={<DomainAdminPage />} />
+          <Route path="/track" element={<TrackPage />} />
+          <Route path="/track/:ticketId" element={<TrackPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>

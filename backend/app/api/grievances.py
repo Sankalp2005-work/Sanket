@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -28,12 +28,15 @@ from app.models.schemas import (
 from app.services.domain_loader import get_active_domain_runtime
 from app.services.router import compute_overall_confidence, load_routing_config
 
+# India has one time zone and no daylight saving.
+IST = timezone(timedelta(hours=5, minutes=30))
+
 router = APIRouter(prefix="/grievances", tags=["grievances"])
 
 
 def _build_detail_response(grievance: Grievance, db: Session) -> GrievanceDetailResponse:
     conf_map = {
-        fc.field_name: fc.confidence_value for fc in grievance.field_confidences
+        fc.field_name: fc.effective_value for fc in grievance.field_confidences
     }
     overall_conf: Optional[float] = None
     if conf_map:
@@ -162,11 +165,13 @@ def list_grievances(
         filters.append(Grievance.urgency_score <= max_urgency)
     if status_filter is not None:
         filters.append(Grievance.status == status_filter)
+    # Officers pick calendar days in Indian time: "today" must include a complaint filed at
+    # 01:00 IST, which is still yesterday in UTC.
     if date_from is not None:
-        start_dt = datetime.combine(date_from, time.min, tzinfo=timezone.utc)
+        start_dt = datetime.combine(date_from, time.min, tzinfo=IST)
         filters.append(Grievance.created_at >= start_dt)
     if date_to is not None:
-        end_dt = datetime.combine(date_to, time.max, tzinfo=timezone.utc)
+        end_dt = datetime.combine(date_to, time.max, tzinfo=IST)
         filters.append(Grievance.created_at <= end_dt)
 
     total = db.execute(
@@ -220,7 +225,7 @@ def list_grievances(
 
     items: list[GrievanceListItem] = []
     for row in rows:
-        conf_map = {fc.field_name: fc.confidence_value for fc in row.field_confidences}
+        conf_map = {fc.field_name: fc.effective_value for fc in row.field_confidences}
         overall_conf: Optional[float] = None
         if conf_map:
             overall_conf, _, _ = compute_overall_confidence(

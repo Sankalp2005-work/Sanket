@@ -1,3 +1,7 @@
+import logging
+import threading
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,14 +12,34 @@ from app.api.eval import router as eval_router
 from app.api.grievances import router as grievances_router
 from app.api.health import router as health_router
 from app.api.intake import router as intake_router
+from app.api.resolution import router as resolution_router
+from app.api.triage import router as triage_router
+from app.api.triage import warm_up as warm_up_sentinel
 from app.core.config import get_settings
 
 settings = get_settings()
+
+
+def _warm_sentinel() -> None:
+    try:
+        warm_up_sentinel()
+    except Exception:  # noqa: BLE001 — warm-up is best effort; first request trains instead
+        logging.getLogger(__name__).warning("Sentinel warm-up skipped", exc_info=True)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.sentinel_enabled:
+        # Train the offline model in the background so the first complaint is not slowed down.
+        threading.Thread(target=_warm_sentinel, name="sentinel-warmup", daemon=True).start()
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Structured AI for Natural-language Knowledge Extraction & Triage",
+    lifespan=lifespan,
 )
 
 cors_origins = list(
@@ -41,3 +65,5 @@ app.include_router(dedup_router)
 app.include_router(analytics_router)
 app.include_router(admin_router)
 app.include_router(eval_router)
+app.include_router(triage_router)
+app.include_router(resolution_router)

@@ -35,6 +35,7 @@ import {
   type SpikeAlertItem,
   type SystemHealthMetricsResponse,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 export default function HeatmapPage() {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
@@ -226,7 +227,7 @@ export default function HeatmapPage() {
                 const active = byNameMap.get(d.name.toLowerCase());
                 return (
                   <option key={d.name} value={d.name}>
-                    {d.name}
+                    {displayDistrict(d.name)}
                     {active ? ` (${active.total_count} issues)` : ""}
                   </option>
                 );
@@ -344,7 +345,7 @@ export default function HeatmapPage() {
                       }}
                     >
                       <div style={{ fontSize: "0.8125rem", fontWeight: 700 }}>
-                        {d.district_name}
+                        {displayDistrict(d.district_name)}
                       </div>
                       <div
                         style={{

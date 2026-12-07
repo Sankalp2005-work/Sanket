@@ -6,6 +6,7 @@ import {
   CostMeterWidget,
   EmptyState,
   ErrorBanner,
+  EvalTrustPanel,
   LoadingSkeleton,
 } from "@/components";
 import {
@@ -252,10 +253,21 @@ export default function EvalPage() {
           </div>
 
           {scorecard.notes && (
-            <ErrorBanner
-              title="Evaluation Run Notice"
-              message={scorecard.notes}
-            />
+            <div
+              role="note"
+              style={{
+                border: "1px solid var(--border-strong)",
+                borderLeft: "3px solid var(--accent-primary)",
+                borderRadius: "var(--radius-sm)",
+                backgroundColor: "var(--bg-surface)",
+                padding: "10px 14px",
+                fontSize: "0.875rem",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <strong style={{ color: "var(--text-primary)" }}>About this run: </strong>
+              {scorecard.notes}
+            </div>
           )}
 
           {/* 7 Core Metrics Grid */}
@@ -339,6 +351,10 @@ export default function EvalPage() {
               </div>
             ))}
           </div>
+
+          {scorecard.extra_metrics?.calibration && (
+            <EvalTrustPanel metrics={scorecard.extra_metrics} />
+          )}
 
           <SliceTable
             title="Language Equity Breakdown (Hindi / Awadhi / Bhojpuri / English)"

@@ -17,6 +17,7 @@ import {
   type GrievanceListItem,
   type HeatmapResponse,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 type IntakeTab = "text" | "voice" | "photo";
 
@@ -444,7 +445,7 @@ export default function HomePage() {
                 }}
               >
                 {heroTicket
-                  ? `${heroTicket.department_name ?? "Department"} • ${heroTicket.district_name ?? "Lucknow"}`
+                  ? `${heroTicket.department_name ?? "Department"} • ${displayDistrict(heroTicket.district_name) ?? "Lucknow"}`
                   : "UP Jal Nigam • Lucknow"}
               </span>
             </div>

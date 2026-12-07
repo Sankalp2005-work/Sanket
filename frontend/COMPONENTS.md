@@ -101,3 +101,12 @@ Civic-issue photo uploader with local image preview and optional caption input (
 ### `CostMeterWidget` (`src/components/CostMeterWidget.tsx`)
 Compact telemetry card showing live `₹/1,000` cost, rolling 24h spend, processed/auto-routed/abstained counts, and per-call-type p95 latencies.
 - **Props:** `{ costMeter: CostMeterResponse | null; systemHealth?: SystemHealthMetricsResponse | null; loading?: boolean }`
+
+### `LiveTriagePreview` (`src/components/LiveTriagePreview.tsx`)
+Debounced, explainable triage preview from `POST /triage/preview` (offline Sentinel, nothing stored): decision banner, confidence-gate meter against the domain threshold, top-3 department probabilities, district (and how it was found), category, urgency + SLA, PII redaction counts, and word-evidence chips (share of evidence; negative = argues against). Stale results fade while a new request is in flight; requests are aborted on every keystroke.
+- **Props:** `{ text: string; debounceMs?: number; minChars?: number; title?: string; subtitle?: string }`
+- **Used on:** `/intake` (live, as the citizen types) and `/dashboard/:id` (second-key explanation of the stored redacted text).
+
+### `EvalTrustPanel` (`src/components/EvalTrustPanel.tsx`)
+The scorecard's trust layer, rendered from `EvalRunResponse.extra_metrics`: engine-mix bar, reliability diagram (Recharts scatter + diagonal, ECE), coverage-vs-precision curve with the configured threshold, offline Sentinel card (accuracy, coverage @ ≥95% precision, model card) and dual-key card (agreement, vetoes, LLM accuracy when vetoed).
+- **Props:** `{ metrics: EvalExtraMetrics }`

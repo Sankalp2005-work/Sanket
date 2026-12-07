@@ -8,8 +8,10 @@ import {
   ConfidenceBar,
   EmptyState,
   ErrorBanner,
+  LiveTriagePreview,
   LoadingSkeleton,
   OverrideModal,
+  ResolutionPanel,
   StatusChip,
   UrgencyBadge,
   type UrgencyLevel,
@@ -23,6 +25,7 @@ import {
   type FilterMetaResponse,
   type GrievanceDetail,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 export default function GrievanceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -265,7 +268,7 @@ export default function GrievanceDetailPage() {
               </div>
               <div>
                 <span style={{ color: "var(--text-muted)" }}>District: </span>
-                <strong>{detail.district_name ?? "Unassigned"}</strong>
+                <strong>{displayDistrict(detail.district_name) ?? "Unassigned"}</strong>
               </div>
               <div>
                 <span style={{ color: "var(--text-muted)" }}>Block: </span>
@@ -339,6 +342,14 @@ export default function GrievanceDetailPage() {
               )}
           </section>
 
+          <LiveTriagePreview
+            text={detail.raw_text_redacted}
+            debounceMs={0}
+            minChars={3}
+            title="Second key · independent explanation"
+            subtitle="How the offline Sentinel model reads the stored (redacted) text, and which words drive it. Use it to sanity-check the routing or an override."
+          />
+
           {meta && (
             <OverrideModal
               departments={meta.departments}
@@ -349,6 +360,13 @@ export default function GrievanceDetailPage() {
               onSubmit={handleOverride}
             />
           )}
+
+          <ResolutionPanel
+            grievanceId={detail.id}
+            ticketId={detail.ticket_id}
+            status={detail.status}
+            onResolved={() => void loadAll()}
+          />
 
           <section
             style={{

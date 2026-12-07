@@ -49,6 +49,9 @@ class EvalRun(Base):
     by_language: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     by_district: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Calibration (ECE + reliability bins), risk-coverage curve, Sentinel-only and
+    # dual-key statistics, engine mix. Nullable for runs recorded before migration 0007.
+    extra_metrics: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
 
 class AICallTrace(Base):

@@ -17,6 +17,7 @@ import {
   UrgencyBadge,
   type DataTableColumn,
   type UrgencyLevel,
+  ResolutionQualityPanel,
 } from "@/components";
 import {
   fetchFilterMeta,
@@ -29,6 +30,7 @@ import {
   type GrievanceDetail,
   type GrievanceListItem,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 const PAGE_SIZE = 15;
 
@@ -179,7 +181,7 @@ export default function DashboardPage() {
             {row.department_name ?? "Unassigned"}
           </span>
           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            {row.district_name ?? "District unassigned"}
+            {displayDistrict(row.district_name) ?? "District unassigned"}
           </span>
         </div>
       ),
@@ -280,6 +282,8 @@ export default function DashboardPage() {
         </Button>
       </header>
 
+      <ResolutionQualityPanel />
+
       {/* Filter Bar */}
       <section
         aria-label="Queue Filters"
@@ -325,7 +329,7 @@ export default function DashboardPage() {
               <option value="">All Departments</option>
               {meta?.departments.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}
+                  {displayDistrict(d.name)}
                 </option>
               ))}
             </select>
@@ -390,6 +394,8 @@ export default function DashboardPage() {
               <option value="abstained">Human Review (Abstained)</option>
               <option value="auto_routed">Auto-Routed</option>
               <option value="overridden">Overridden</option>
+              <option value="resolved">Awaiting citizen</option>
+              <option value="reopened">Reopened</option>
               <option value="pending">Pending Processing</option>
               <option value="closed">Closed</option>
             </select>
@@ -728,7 +734,7 @@ export default function DashboardPage() {
                 >
                   <span>Dept: {detail.department_name ?? "Unassigned"}</span>
                   <span>Category: {detail.category ?? "—"}</span>
-                  <span>District: {detail.district_name ?? "Unassigned"}</span>
+                  <span>District: {displayDistrict(detail.district_name) ?? "Unassigned"}</span>
                   <span>Block: {detail.block_name ?? "—"}</span>
                 </div>
               </div>

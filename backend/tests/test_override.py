@@ -98,12 +98,17 @@ def test_override_requires_non_empty_reason_and_preserves_ai_audit():
     assert audit_resp.status_code == 200
     entries = audit_resp.json()
     actions = [e["action"] for e in entries]
-    assert actions == ["created", "ai_canonicalised", "abstained", "overridden"]
+    # The dual-key verdict (Sentinel's independent check) sits between the AI decision
+    # and the gate; the override contract is about the rest of the sequence.
+    assert any(a.startswith("dual_key_") for a in actions)
+    core = [a for a in actions if not a.startswith("dual_key_")]
+    assert core == ["created", "ai_canonicalised", "abstained", "overridden"]
 
     ai_abstain = next(e for e in entries if e["action"] == "abstained")
     override_entry = next(e for e in entries if e["action"] == "overridden")
     assert ai_abstain["actor"] == "ai"
-    assert ai_abstain["confidence_at_action"] == 0.65
+    # The LLM said 0.65; a dual-key veto may only lower the gated confidence, never raise it.
+    assert 0.0 < ai_abstain["confidence_at_action"] <= 0.65
     assert override_entry["actor"] == "officer_lucknow_01"
     assert override_entry["confidence_at_action"] is None
     assert "Wrong Department" in override_entry["reason"]

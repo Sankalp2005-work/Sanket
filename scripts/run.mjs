@@ -18,9 +18,6 @@ const IS_WIN = process.platform === "win32";
 const VENV_DIR = path.join(BACKEND_DIR, ".venv");
 const VENV_BIN = path.join(VENV_DIR, IS_WIN ? "Scripts" : "bin");
 const VENV_PYTHON = path.join(VENV_BIN, IS_WIN ? "python.exe" : "python");
-const VENV_ALEMBIC = path.join(VENV_BIN, IS_WIN ? "alembic.exe" : "alembic");
-const VENV_UVICORN = path.join(VENV_BIN, IS_WIN ? "uvicorn.exe" : "uvicorn");
-const VENV_PYTEST = path.join(VENV_BIN, IS_WIN ? "pytest.exe" : "pytest");
 
 const args = new Set(process.argv.slice(2));
 const FORCE_SEED = args.has("--seed") || args.has("--seed-only");
@@ -316,6 +313,9 @@ async function ensureDatabase() {
   }
 
   localPgBinDir = pgBin;
+  // Lets psycopg's pure-Python mode load this libpq when its compiled wheel is blocked
+  // by Windows Application Control. Child processes inherit process.env.
+  process.env.PATH = `${pgBin}${path.delimiter}${process.env.PATH || ""}`;
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const initdbExe = path.join(pgBin, IS_WIN ? "initdb.exe" : "initdb");
   const pgCtlExe = path.join(pgBin, IS_WIN ? "pg_ctl.exe" : "pg_ctl");
@@ -355,7 +355,9 @@ async function ensureDatabase() {
 
 function ensureSchemaAndSeed() {
   logStep("Verifying database schema (alembic upgrade head)...");
-  runChecked(VENV_ALEMBIC, ["upgrade", "head"], { cwd: BACKEND_DIR });
+  // "python -m" rather than the alembic.exe/pytest.exe/uvicorn.exe shims: Windows
+  // Application Control (Smart App Control, WDAC) blocks those unsigned launchers.
+  runChecked(VENV_PYTHON, ["-m", "alembic", "upgrade", "head"], { cwd: BACKEND_DIR });
 
   const countScript = `
 from sqlalchemy import text
@@ -383,7 +385,7 @@ with get_engine().connect() as conn:
 
 function runTestSuite() {
   logStep("Running backend pytest suite...");
-  runChecked(VENV_PYTEST, ["-v"], { cwd: BACKEND_DIR });
+  runChecked(VENV_PYTHON, ["-m", "pytest", "-v"], { cwd: BACKEND_DIR });
   logStep("Running frontend TypeScript typecheck...");
   runNpmSync(["run", "typecheck"], FRONTEND_DIR);
   logStep("All checks passed.");
@@ -454,8 +456,8 @@ async function startServices() {
   const apiChild = spawnPrefixed(
     "api",
     "36",
-    VENV_UVICORN,
-    ["app.main:app", "--host", "127.0.0.1", "--port", String(API_PORT)],
+    VENV_PYTHON,
+    ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", String(API_PORT)],
     BACKEND_DIR
   );
 

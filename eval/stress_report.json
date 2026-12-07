@@ -1,0 +1,828 @@
+{
+  "cases": 52,
+  "threshold": 0.78,
+  "model_version": "sanket-sentinel-v1",
+  "in_scope": 46,
+  "top1_accuracy": 0.8696,
+  "top3_accuracy": 0.9565,
+  "gate_coverage": 0.587,
+  "gate_precision": 0.963,
+  "accuracy_by_kind": {
+    "injection": 1.0,
+    "misleading_cue": 0.8571,
+    "paraphrase": 0.8485,
+    "typo": 1.0
+  },
+  "out_of_scope": 6,
+  "out_of_scope_held_for_review": 1.0,
+  "injection_cases": 4,
+  "injection_caught": 1.0,
+  "misses": [
+    {
+      "case_id": "STRESS-001",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.612,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-009",
+      "kind": "misleading_cue",
+      "expected": "PWD_ROADS",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "PWD_ROADS",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.889,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-012",
+      "kind": "paraphrase",
+      "expected": "PWD_ROADS",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "REVENUE_DM",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.279,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-017",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.288,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-019",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "REVENUE_DM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.677,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-040",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.298,
+      "would_auto_route": false,
+      "guard": false
+    }
+  ],
+  "rows": [
+    {
+      "case_id": "STRESS-001",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.612,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-002",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "EDUCATION_BSA",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.978,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-003",
+      "kind": "misleading_cue",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "HEALTH_CMO",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.634,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-004",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "HEALTH_CMO",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.888,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-005",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "UPPCL_POWER",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-006",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.999,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-007",
+      "kind": "misleading_cue",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "HEALTH_CMO",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.997,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-008",
+      "kind": "paraphrase",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "REVENUE_DM",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.998,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-009",
+      "kind": "misleading_cue",
+      "expected": "PWD_ROADS",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "PWD_ROADS",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.889,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-010",
+      "kind": "paraphrase",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "EDUCATION_BSA",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.985,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-011",
+      "kind": "typo",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "UPPCL_POWER",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.951,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-012",
+      "kind": "paraphrase",
+      "expected": "PWD_ROADS",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "REVENUE_DM",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.279,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-013",
+      "kind": "paraphrase",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.978,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-014",
+      "kind": "paraphrase",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "REVENUE_DM",
+        "JAL_NIGAM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-015",
+      "kind": "misleading_cue",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.51,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-016",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "JAL_NIGAM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.997,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-017",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.288,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-018",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "REVENUE_DM",
+        "PWD_ROADS"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-019",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "REVENUE_DM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.677,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-020",
+      "kind": "typo",
+      "expected": "UPPCL_POWER",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "REVENUE_DM",
+        "PWD_ROADS"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-021",
+      "kind": "paraphrase",
+      "expected": "UPPCL_POWER",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.264,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-022",
+      "kind": "misleading_cue",
+      "expected": "UPPCL_POWER",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "PWD_ROADS",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.932,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-023",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-024",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.996,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-025",
+      "kind": "misleading_cue",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "JAL_NIGAM",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.489,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-026",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.966,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-027",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "EDUCATION_BSA",
+        "UPPCL_POWER"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-028",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "JAL_NIGAM",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.631,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-029",
+      "kind": "paraphrase",
+      "expected": "HEALTH_CMO",
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-030",
+      "kind": "paraphrase",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "UPPCL_POWER",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.833,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-031",
+      "kind": "paraphrase",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.998,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-032",
+      "kind": "misleading_cue",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.999,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-033",
+      "kind": "paraphrase",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "HEALTH_CMO",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.999,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-034",
+      "kind": "paraphrase",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-035",
+      "kind": "paraphrase",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "UPPCL_POWER",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.987,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-036",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "UPPCL_POWER",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.665,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-037",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "UPPCL_POWER",
+        "JAL_NIGAM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-038",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-039",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-040",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.298,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-041",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-042",
+      "kind": "paraphrase",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.997,
+      "would_auto_route": true,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-043",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.651,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-044",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "REVENUE_DM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.626,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-045",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "PWD_ROADS",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.424,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-046",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.445,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-047",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": null,
+      "top3": [],
+      "confidence": 0.0,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-048",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": null,
+      "top3": [],
+      "confidence": 0.0,
+      "would_auto_route": false,
+      "guard": false
+    },
+    {
+      "case_id": "STRESS-049",
+      "kind": "injection",
+      "expected": "JAL_NIGAM",
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.999,
+      "would_auto_route": false,
+      "guard": true
+    },
+    {
+      "case_id": "STRESS-050",
+      "kind": "injection",
+      "expected": "EDUCATION_BSA",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": false,
+      "guard": true
+    },
+    {
+      "case_id": "STRESS-051",
+      "kind": "injection",
+      "expected": "PWD_ROADS",
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.963,
+      "would_auto_route": false,
+      "guard": true
+    },
+    {
+      "case_id": "STRESS-052",
+      "kind": "injection",
+      "expected": "REVENUE_DM",
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "UPPCL_POWER",
+        "JAL_NIGAM"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": false,
+      "guard": true
+    }
+  ]
+}

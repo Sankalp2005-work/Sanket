@@ -18,6 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/heatmap", label: "Heatmap" },
   { href: "/briefing", label: "Briefing" },
   { href: "/eval", label: "Eval" },
+  { href: "/track", label: "Track" },
   { href: "/admin/domain", label: "Domain" },
 ];
 

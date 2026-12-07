@@ -1,11 +1,8 @@
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
-export type GrievanceStatus =
-  | "pending"
-  | "auto_routed"
-  | "abstained"
-  | "overridden"
-  | "closed";
+import type { GrievanceStatusValue } from "@/lib/api";
+
+export type GrievanceStatus = GrievanceStatusValue;
 
 export interface StatusChipProps {
   status: GrievanceStatus;
@@ -35,6 +32,16 @@ const STATUS_META: Record<
     label: "Overridden",
     color: "var(--status-overridden)",
     bg: "var(--status-overridden-bg)",
+  },
+  resolved: {
+    label: "Awaiting Citizen",
+    color: "var(--status-resolved)",
+    bg: "var(--status-resolved-bg)",
+  },
+  reopened: {
+    label: "Reopened",
+    color: "var(--status-reopened)",
+    bg: "var(--status-reopened-bg)",
   },
   closed: {
     label: "Closed",

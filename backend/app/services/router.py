@@ -130,7 +130,7 @@ def route_grievance(
     grievance.sla_days = urgency_pred.sla_days
 
     conf_map = {
-        fc.field_name: fc.confidence_value for fc in grievance.field_confidences
+        fc.field_name: fc.effective_value for fc in grievance.field_confidences
     }
     overall_conf, weakest_field, weakest_val = compute_overall_confidence(
         conf_map,
