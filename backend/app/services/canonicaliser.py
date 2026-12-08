@@ -1,5 +1,4 @@
 import json
-import re
 import time
 from dataclasses import dataclass
 from typing import Optional
@@ -22,10 +21,8 @@ from app.models import (
 from app.models.grievance_object import GrievanceObject
 from app.services.deduplicator import embed_and_deduplicate
 from app.services.domain_loader import get_active_domain_runtime
-from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
+from app.services.llm_client import LLMCallError, LLMClient, get_llm_client, parse_llm_json_object
 from app.services.router import route_grievance
-
-_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 
 @dataclass
@@ -120,11 +117,7 @@ def _extract_json_and_validate(
     raw_output: str,
     taxonomy: TaxonomyContext,
 ) -> tuple[GrievanceObject, Department, Optional[District], Optional[Block]]:
-    cleaned = _JSON_FENCE_RE.sub("", raw_output).strip()
-    try:
-        parsed = json.loads(cleaned)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON: {exc}") from exc
+    parsed = parse_llm_json_object(raw_output)
 
     try:
         obj = GrievanceObject.model_validate(parsed)

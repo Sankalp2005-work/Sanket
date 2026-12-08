@@ -1,7 +1,32 @@
-from typing import Protocol
+import ast
+import json
+import re
+from typing import Any, Protocol
 import httpx
 
 from app.core.config import get_settings
+
+_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+
+def parse_llm_json_object(raw_text: str) -> dict[str, Any]:
+    """Extract and parse a JSON object from model output, handling fences/wrappers."""
+    cleaned = _JSON_FENCE_RE.sub("", raw_text).strip()
+    if not cleaned.startswith("{") and "{" in cleaned:
+        cleaned = cleaned[cleaned.find("{") :]
+    try:
+        parsed, _ = json.JSONDecoder().raw_decode(cleaned)
+    except json.JSONDecodeError as exc:
+        # Some lightweight local VLMs emit single-quoted Python dicts when asked for JSON
+        last_brace = cleaned.rfind("}")
+        candidate = cleaned[: last_brace + 1] if last_brace != -1 else cleaned
+        try:
+            parsed = ast.literal_eval(candidate)
+        except (SyntaxError, ValueError):
+            raise ValueError(f"Invalid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON object, got {type(parsed).__name__}")
+    return parsed
 
 
 class LLMCallError(RuntimeError):
@@ -71,4 +96,5 @@ def get_llm_client() -> LLMClient:
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
     )

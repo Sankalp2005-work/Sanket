@@ -1,7 +1,5 @@
 import base64
 import io
-import json
-import re
 import time
 from typing import Optional, Protocol
 
@@ -11,8 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.tracing import estimate_tokens, record_ai_call_trace
-
-_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+from app.services.llm_client import parse_llm_json_object
 
 
 class VisionCallError(RuntimeError):
@@ -113,8 +110,7 @@ class QwenVisionTaggerClient:
                 resp = client.post(self.api_url, headers=headers, json=payload)
                 resp.raise_for_status()
                 raw_content = str(resp.json()["choices"][0]["message"]["content"])
-            cleaned = _JSON_FENCE_RE.sub("", raw_content).strip()
-            parsed = json.loads(cleaned)
+            parsed = parse_llm_json_object(raw_content)
             tags = [str(t).strip() for t in (parsed.get("evidence_tags") or []) if str(t).strip()]
             signage = [
                 str(s).strip() for s in (parsed.get("visible_signage") or []) if str(s).strip()
@@ -170,4 +166,5 @@ def get_vision_tagger_client() -> VisionTaggerClient:
         api_key=settings.vision_api_key or settings.llm_api_key,
         api_url=settings.vision_api_url,
         model=settings.vision_model,
+        timeout_seconds=settings.vision_timeout_seconds,
     )
