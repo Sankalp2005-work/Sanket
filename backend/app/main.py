@@ -7,14 +7,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.analytics import router as analytics_router
+from app.api.channels import router as channels_router
 from app.api.dedup import router as dedup_router
 from app.api.eval import router as eval_router
 from app.api.grievances import router as grievances_router
 from app.api.health import router as health_router
 from app.api.intake import router as intake_router
 from app.api.resolution import router as resolution_router
+from app.api.sahayak import router as sahayak_router
 from app.api.triage import router as triage_router
 from app.api.triage import warm_up as warm_up_sentinel
+from app.api.voice import router as voice_router
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -67,3 +70,6 @@ app.include_router(admin_router)
 app.include_router(eval_router)
 app.include_router(triage_router)
 app.include_router(resolution_router)
+app.include_router(sahayak_router)
+app.include_router(channels_router)
+app.include_router(voice_router)

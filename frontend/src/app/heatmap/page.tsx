@@ -91,12 +91,17 @@ export default function HeatmapPage() {
     setLoading(true);
     setError(null);
     try {
-      const [hm, tr, bl, sp, br, cm, sh] = await Promise.all([
+      // The Hindi briefing may call the LLM: load it on its own so the map never waits for it.
+      setRefreshingBriefing(true);
+      fetchHindiBriefing(7)
+        .then(setBriefing)
+        .catch(() => setBriefing(null))
+        .finally(() => setRefreshingBriefing(false));
+      const [hm, tr, bl, sp, cm, sh] = await Promise.all([
         fetchDistrictHeatmap(),
         fetchAnalyticsTrends(7, 5),
         fetchDepartmentBacklog(),
         fetchAnalyticsSpikes(),
-        fetchHindiBriefing(7),
         fetchCostMeter(24),
         fetchSystemHealthMetrics(24),
       ]);
@@ -104,7 +109,6 @@ export default function HeatmapPage() {
       setTrends(tr);
       setBacklog(bl);
       setSpikes(sp);
-      setBriefing(br);
       setCostMeter(cm);
       setSystemHealth(sh);
 

@@ -50,6 +50,8 @@ export interface GrievanceCreateResponse {
   evidence_tags?: string[] | null;
   tag_confidence?: number | null;
   abstention_reason?: string | null;
+  /** The ticket as digits only, for the phone line keypad. */
+  phone_code?: string | null;
 }
 
 export interface GrievanceDetail {
@@ -535,6 +537,24 @@ export function submitVoiceGrievance(
   });
 }
 
+export interface VoiceTranscriptPayload {
+  transcript: string;
+  confidence: number | null;
+  edited: boolean;
+  language_hint: "auto" | "hi" | "awadhi" | "bhojpuri" | "en";
+  engine?: string;
+}
+
+/** Voice complaint dictated in the browser (Web Speech API) and confirmed by the citizen. */
+export function submitVoiceTranscript(
+  payload: VoiceTranscriptPayload
+): Promise<GrievanceCreateResponse> {
+  return apiRequest<GrievanceCreateResponse>("/grievances/voice-transcript", {
+    method: "POST",
+    body: JSON.stringify({ engine: "browser-web-speech", ...payload }),
+  });
+}
+
 export function submitPhotoGrievance(
   file: File,
   caption = ""
@@ -804,6 +824,8 @@ export interface TrackResponse {
   feedback_allowed: boolean;
   feedback_reasons: Record<string, [string, string]>;
   feedback: { satisfied: boolean; reason: string | null; at: string | null } | null;
+  phone_code?: string | null;
+  verification_required?: boolean;
 }
 
 export type FeedbackReason =
@@ -879,9 +901,174 @@ export function submitCitizenFeedback(
   return apiRequest<TrackResponse>(`/track/${encodeURIComponent(ticketId.trim())}/feedback`, {
     method: "POST",
     body: JSON.stringify(payload),
+    headers: citizenTokenHeader(ticketId),
   });
 }
 
 export function fetchResolutionQuality(): Promise<ResolutionQualityResponse> {
   return apiRequest<ResolutionQualityResponse>("/analytics/resolution-quality");
+}
+
+// ---------------------------------------------------------------- SANKET Sahayak (24x7 AI helpline)
+
+export interface SahayakStartResponse {
+  ticket_id: string;
+  greeting: string;
+  language: string;
+  engine: string;
+  suggestions: { hi: string[]; en: string[] };
+  stage_hi: string;
+  stage_en: string;
+  department_name: string | null;
+  district: string | null;
+  category: string | null;
+  due_on_hi: string | null;
+  overdue: boolean;
+}
+
+export interface SahayakHistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface SahayakTurnResponse {
+  reply: string;
+  language: "hi" | "en" | string;
+  intent: string;
+  engine: string;
+  note_added: boolean;
+  /** Details were not added because the number is not verified yet (OTP required). */
+  note_blocked?: boolean;
+}
+
+export function startSahayak(ticketId: string): Promise<SahayakStartResponse> {
+  return apiRequest<SahayakStartResponse>(`/sahayak/${encodeURIComponent(ticketId.trim())}/start`, {
+    method: "POST",
+  });
+}
+
+export function sahayakTurn(
+  ticketId: string,
+  message: string,
+  history: SahayakHistoryTurn[]
+): Promise<SahayakTurnResponse> {
+  return apiRequest<SahayakTurnResponse>(`/sahayak/${encodeURIComponent(ticketId.trim())}/turn`, {
+    method: "POST",
+    body: JSON.stringify({ message, history: history.slice(-20) }),
+    headers: citizenTokenHeader(ticketId),
+  });
+}
+
+// ---------------------------------------------------------------- Citizen channels: OTP + WhatsApp
+
+export interface ChannelsResponse {
+  ticket_id: string;
+  phone_code: string | null;
+  otp_required: boolean;
+  whatsapp_live: boolean;
+  whatsapp_number: string | null;
+  whatsapp_link: string | null;
+  demo_outbox: boolean;
+  linked_number: string | null;
+}
+
+export interface OtpSentResponse {
+  sent_to: string;
+  transport: "whatsapp_cloud" | "demo" | string;
+  expires_in: number;
+}
+
+export interface OtpVerifyResponse {
+  token: string;
+  expires_in: number;
+  phone: string;
+  updates_opt_in: boolean;
+}
+
+interface StoredToken {
+  token: string;
+  phone: string;
+  exp: number;
+}
+
+const tokenKey = (ticketId: string) => `sanket-token-${ticketId.trim().toUpperCase()}`;
+
+/** The citizen's verified-number token for one ticket (this browser tab only). */
+export function getCitizenToken(ticketId: string): StoredToken | null {
+  try {
+    const raw = sessionStorage.getItem(tokenKey(ticketId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredToken;
+    if (parsed.exp < Date.now()) {
+      sessionStorage.removeItem(tokenKey(ticketId));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function citizenTokenHeader(ticketId: string): Record<string, string> {
+  const stored = getCitizenToken(ticketId);
+  return stored ? { "X-Citizen-Token": stored.token } : {};
+}
+
+export function fetchChannels(ticketId: string): Promise<ChannelsResponse> {
+  return apiRequest<ChannelsResponse>(`/track/${encodeURIComponent(ticketId.trim())}/channels`);
+}
+
+export function requestOtp(ticketId: string, phone: string, consent: boolean): Promise<OtpSentResponse> {
+  return apiRequest<OtpSentResponse>(`/track/${encodeURIComponent(ticketId.trim())}/otp`, {
+    method: "POST",
+    body: JSON.stringify({ phone, consent }),
+  });
+}
+
+export async function verifyOtp(ticketId: string, phone: string, code: string): Promise<OtpVerifyResponse> {
+  const result = await apiRequest<OtpVerifyResponse>(
+    `/track/${encodeURIComponent(ticketId.trim())}/otp/verify`,
+    { method: "POST", body: JSON.stringify({ phone, code }) }
+  );
+  try {
+    sessionStorage.setItem(
+      tokenKey(ticketId),
+      JSON.stringify({ token: result.token, phone: result.phone, exp: Date.now() + result.expires_in * 1000 })
+    );
+  } catch {
+    // storage unavailable: the token still works for this page view via the return value
+  }
+  return result;
+}
+
+export interface OutboxItem {
+  id: number;
+  at: string;
+  direction: "in" | "out";
+  thread: string;
+  phone: string;
+  text: string;
+  transport: string;
+  status: string;
+  message_id: string | null;
+  error: string | null;
+}
+
+/** Developer outbox (demo mode): every WhatsApp message SANKET sent or received. */
+export function fetchOutbox(phone?: string): Promise<{ whatsapp_live: boolean; items: OutboxItem[] }> {
+  const q = phone ? `?phone=${encodeURIComponent(phone)}` : "";
+  return apiRequest(`/dev/outbox${q}`);
+}
+
+export function simulateWhatsApp(phone: string, text: string): Promise<{ reply: string | null; items: OutboxItem[] }> {
+  return apiRequest(`/dev/whatsapp/simulate`, { method: "POST", body: JSON.stringify({ phone, text }) });
+}
+
+export function clearOutbox(): Promise<{ cleared: boolean }> {
+  return apiRequest(`/dev/outbox`, { method: "DELETE" });
+}
+
+/** Demo mode: ask Twilio (trial) to ring this number and run the Sahayak phone line. */
+export function callMe(phone: string): Promise<{ calling: string; call_sid: string | null }> {
+  return apiRequest(`/voice/twilio/call-me`, { method: "POST", body: JSON.stringify({ phone }) });
 }

@@ -16,7 +16,8 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - The old hand-written seed evaluator (`_DemoSeedEvalLLM`) was removed. `seed_demo.py` now records a real offline run (Sentinel only, labelled as such). The gold set saturates (150/150) because it is built from 30 keyword-rich templates; the adversarial stress set (item 9) is the harder test. `POST /eval/run` uses the configured LLM plus dual-key, or the Sentinel fallback when no key is set.
 
 4. **External Provider Keys Required for Live Multimodal Inference:**
-   - Live LLM canonicalisation, Whisper/IndicConformer ASR, Qwen2.5-VL photo tagging, and Langfuse cloud tracing require real `LLM_API_KEY`, `ASR_API_KEY`, `VISION_API_KEY`, and `LANGFUSE_*` credentials in `backend/.env`. All failure paths have been integration-tested to degrade gracefully to `status="abstained"` or local fallback without crashing.
+   - Live LLM canonicalisation, Whisper ASR on audio clips and photo tagging need one real provider key in `backend/.env` (`LLM_API_KEY`; the demo is set up for Groq, and ASR/vision reuse it). Langfuse cloud tracing needs `LANGFUSE_*`. Without keys: text is classified by the offline Sentinel, voice works through browser dictation (needs internet and Edge/Chrome), photos are classified from their caption, and an audio clip or uncaptioned photo goes to an officer. `scripts/e2e/provider_check.py` verifies the live providers.
+   - Browser dictation sends audio to the browser vendor's speech service before SANKET's redaction (disclosed on the Voice tab).
 
 5. **PII Redactor Name Coverage & Image PII:**
    - `pii_redactor.py` uses deterministic regex + contextual cues + curated Indian name gazetteer (zero external calls). Unlisted rare names without contextual prefixes (`"Mera naam ..."`, `"Shri ..."`) may not be masked; similarly, `vision_tagger.py` strips EXIF metadata and forbids person descriptions in the prompt, but does not run pixel-level face/license-plate blurring.
@@ -48,6 +49,32 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - No automatic escalation yet on repeated reopening, and no SMS/IVR notice to the citizen; the 1076 feedback call remains the main channel.
    - Seeded resolutions and citizen outcomes are synthetic, generated with illustrative per-department rates. The disposal-quality panel shows how the analysis works, not findings about real departments.
    - Migration `0008` adds `resolved`/`reopened` to the status enum. PostgreSQL cannot drop enum values, so the downgrade maps those tickets back to `overridden` and leaves the values in the type.
+
+12. **Sahayak 24×7 voice agent (added 2026-12-08):**
+   - Web-only: speech recognition and synthesis run in the browser (best in Edge and Chrome; Firefox has no recognition, so the citizen types). Recognition sends audio to Microsoft or Google; there is no 1076 phone-line (IVR) bridge yet, so feature-phone callers cannot reach it.
+   - Half-duplex: the agent listens after it finishes speaking; tapping the mic interrupts it. No streaming speech, so each turn takes about 1–3 s with Groq.
+   - Like `/track`, anyone with the ticket number can open a call and ask questions. Adding details needs a verified number when `CITIZEN_OTP_REQUIRED=true` (item 15).
+   - The offline engine uses keyword intents in Hindi, Hinglish and English; unusual phrasing gets the status overview. The department guidance in `config/sahayak/guidance.yaml` was written by us and must be approved by each department.
+   - English answers to "what next" in offline mode are a generic sentence (the guidance file is in Hindi); with an LLM the guidance is translated in the reply.
+
+15. **WhatsApp, phone line and OTP (added 2026-12-08, free demo setup):**
+   - Ownership is "first verified number wins": the complainant's number is not captured at intake, so for an existing ticket whoever verifies first with the ticket number owns it. Production should capture the number at intake (encrypted) and send the code only to it.
+   - Meta's test number reaches at most 5 pre-registered recipients, its temporary token lasts 24 hours, and free-form messages (including codes) only arrive within 24 hours of the citizen's last message. Without an approved authentication template the citizen must message the number first, or send `CODE` on WhatsApp.
+   - Voice notes on WhatsApp are not transcribed yet (the citizen is asked to type or call). Replies are text only, with no buttons.
+   - The Twilio trial number is a US number: dialling it from India is an international call, so the demo uses "call me" (Twilio calls a verified number). Trial calls play Twilio's notice first. Hindi speech recognition and the voice come from Twilio and Amazon Polly, not Bhashini.
+   - Conversation state (WhatsApp sessions, call history, webhook de-duplication, developer outbox) is kept in memory and lost on restart; with several API workers it should move to Redis or the database.
+   - `CONTACT_ENCRYPTION_KEY` defaults to a development key in `.sanket/contact.key`. Losing or changing it makes stored numbers unreadable: no updates can be sent to them, but they can verify again.
+   - The demo outbox and simulator (`DEMO_OUTBOX=true`) show masked numbers and message text, including codes. They must be off in any shared deployment.
+
+13. **Running on a free LLM tier (added 2026-12-08, measured with Groq):**
+   - Limits seen on the demo key: 8,000 tokens/minute and 1,000 requests/day for `openai/gpt-oss-120b` (the 20b model has its own 8,000 tokens/minute). One classification is about 1,500 tokens, one Sahayak turn about 1,000.
+   - Under bursts, complaints are decided by the offline Sentinel after one short retry (audited; the scorecard's engine mix shows it), Sahayak answers from `gpt-oss-20b` or templates, and the briefing shows its verified template. Nothing hangs, but fewer decisions use the LLM.
+   - The `/eval` button measures the offline engine. A full LLM evaluation (150 calls) needs a paid tier or `python -m scripts.run_eval --engine llm --limit 30` (about 6 minutes on the free tier).
+   - Sahayak replies on `gpt-oss-120b` with `reasoning_effort=low`: about 1–3 s. The model sometimes mixes Roman and Devanagari script, or answers an English question in Hindi late in a Hindi-heavy call; a per-turn language reminder reduces this.
+   - Backend tests write to the development database (as before): re-seed after `pytest` before a demo.
+
+14. **Local PostgreSQL on Windows (added 2026-12-08):**
+   - When the terminal that started the bundled PostgreSQL was killed, new server processes failed with `0xC0000142` and PostgreSQL shut down (data intact; normal crash recovery on restart). `npm start` now starts PostgreSQL detached in its own hidden console, and restarts it if the port is open but `pg_isready` gets no answer.
 
 11. **Development machine set-up (Windows 11, 7 Dec 2026):**
    - Docker Desktop could not start (WSL had no distribution; fixing it needs admin rights and a reboot), so Redis is absent (item 1) and PostgreSQL ran from the `pgserver` pip package's bundled binaries (with pgvector) on port 5433. `pgserver` is not in `requirements.txt`; install it into the venv and put `.venv/Lib/site-packages/pgserver/pginstall/bin` on `PATH` so `scripts/run.mjs` finds `pg_ctl`.

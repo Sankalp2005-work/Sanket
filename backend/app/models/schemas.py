@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 AllowedLanguage = Literal["auto", "hi", "en", "ur", "awadhi", "bhojpuri"]
 
@@ -23,6 +23,32 @@ class TextGrievanceCreate(BaseModel):
         return stripped
 
 
+class VoiceTranscriptCreate(BaseModel):
+    """A voice complaint transcribed in the citizen's browser (Web Speech API).
+
+    The citizen sees the transcript, may correct it, and submits it. No audio reaches
+    the server.
+    """
+
+    transcript: str = Field(..., description="Transcript shown to and submitted by the citizen")
+    confidence: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Recogniser confidence, if the browser reports one"
+    )
+    edited: bool = Field(default=False, description="True if the citizen corrected the transcript")
+    language_hint: Literal["auto", "hi", "awadhi", "bhojpuri", "en"] = "auto"
+    engine: str = Field(default="browser-web-speech", max_length=64)
+
+    @field_validator("transcript")
+    @classmethod
+    def validate_transcript(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Transcript cannot be empty.")
+        if len(stripped) > 5000:
+            raise ValueError("Transcript must not exceed 5000 characters.")
+        return stripped
+
+
 class GrievanceCreateResponse(BaseModel):
     ticket_id: str
     grievance_id: int
@@ -33,6 +59,16 @@ class GrievanceCreateResponse(BaseModel):
     evidence_tags: Optional[list[str]] = None
     tag_confidence: Optional[float] = None
     abstention_reason: Optional[str] = None
+    # The ticket as digits only, for the phone line keypad (see services/phone_code.py).
+    phone_code: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _fill_phone_code(self) -> "GrievanceCreateResponse":
+        if self.phone_code is None:
+            from app.services.phone_code import phone_code
+
+            self.phone_code = phone_code(self.ticket_id)
+        return self
 
 
 class GrievanceDetailResponse(BaseModel):

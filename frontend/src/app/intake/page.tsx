@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
+  BrowserDictation,
   Button,
   ConfidenceBar,
   ErrorBanner,
@@ -11,6 +13,7 @@ import {
   StatusChip,
   UrgencyBadge,
   VoiceRecorder,
+  type DictationValue,
   type UrgencyLevel,
 } from "@/components";
 import {
@@ -19,6 +22,7 @@ import {
   submitPhotoGrievance,
   submitTextGrievance,
   submitVoiceGrievance,
+  submitVoiceTranscript,
   type GrievanceCreateResponse,
   type GrievanceDetail,
   type IntakeLanguage,
@@ -27,6 +31,7 @@ import { displayDistrict } from "@/lib/districts";
 
 type InputTab = "text" | "voice" | "photo";
 const MAX_CHARS = 5000;
+const EMPTY_DICTATION: DictationValue = { text: "", confidence: null, edited: false };
 
 export default function IntakePage() {
   const [activeTab, setActiveTab] = useState<InputTab>("text");
@@ -39,6 +44,7 @@ export default function IntakePage() {
   const [voiceFile, setVoiceFile] = useState<Blob | File | null>(null);
   const [voiceFilename, setVoiceFilename] = useState<string | null>(null);
   const [voiceDialect, setVoiceDialect] = useState<string>("auto");
+  const [dictation, setDictation] = useState<DictationValue>(EMPTY_DICTATION);
 
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -52,6 +58,7 @@ export default function IntakePage() {
     message: string;
   } | null>(null);
   const [receipt, setReceipt] = useState<GrievanceCreateResponse | null>(null);
+  const navigate = useNavigate();
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -115,11 +122,39 @@ export default function IntakePage() {
       return;
     }
 
+    if (activeTab === "voice" && !voiceFile && dictation.text.trim()) {
+      if (dictation.text.trim().length > MAX_CHARS) {
+        setErrorState({
+          title: "Validation Error",
+          message: `Transcript is longer than ${MAX_CHARS} characters.`,
+        });
+        return;
+      }
+      setSubmitting(true);
+      setStageLabel("Normalising Dialect → Redacting PII → Extracting → Routing...");
+      try {
+        const result = await submitVoiceTranscript({
+          transcript: dictation.text,
+          confidence: dictation.confidence,
+          edited: dictation.edited,
+          language_hint: voiceDialect as "auto" | "hi" | "awadhi" | "bhojpuri" | "en",
+        });
+        setReceipt(result);
+        setDetail(null);
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        setSubmitting(false);
+        setStageLabel(null);
+      }
+      return;
+    }
+
     if (activeTab === "voice") {
       if (!voiceFile || !voiceFilename) {
         setErrorState({
           title: "Validation Error",
-          message: "Please record a voice note or upload an audio file first.",
+          message: "Speak your complaint, or record / upload an audio file first.",
         });
         return;
       }
@@ -219,6 +254,7 @@ export default function IntakePage() {
     setVoiceFile(null);
     setVoiceFilename(null);
     setVoiceDialect("auto");
+    setDictation(EMPTY_DICTATION);
     setPhotoFile(null);
     setPhotoCaption("");
     setReceipt(null);
@@ -282,7 +318,7 @@ export default function IntakePage() {
             {(
               [
                 { id: "text", label: "Text Intake" },
-                { id: "voice", label: "Voice Note (ASR)" },
+                { id: "voice", label: "Voice Note" },
                 { id: "photo", label: "Civic Photo (Vision)" },
               ] as const
             ).map((tab) => (
@@ -432,9 +468,41 @@ export default function IntakePage() {
                   <option value="hi">Hindi (हिन्दी)</option>
                   <option value="awadhi">Awadhi (अवधी)</option>
                   <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
+                  <option value="en">English</option>
                 </select>
               </div>
 
+              <div style={{ display: "grid", gap: 8 }}>
+                <span
+                  style={{
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Speak (browser dictation, no ASR key needed)
+                </span>
+                <BrowserDictation
+                  value={dictation}
+                  onChange={setDictation}
+                  lang={voiceDialect === "en" ? "en-IN" : "hi-IN"}
+                  disabled={submitting || voiceFile !== null}
+                />
+              </div>
+
+              {dictation.text.trim().length > 0 && !voiceFile && (
+                <LiveTriagePreview text={dictation.text} />
+              )}
+
+              <span
+                style={{
+                  fontSize: "0.875rem",
+                  fontWeight: 600,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Or send an audio clip (server-side Whisper ASR)
+              </span>
               <VoiceRecorder
                 disabled={submitting}
                 selectedFilename={voiceFilename}
@@ -529,6 +597,12 @@ export default function IntakePage() {
               >
                 {receipt.ticket_id}
               </div>
+              {receipt.phone_code && (
+                <div style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
+                  📞 फ़ोन कोड · Phone code (helpline keypad):{" "}
+                  <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.phone_code}</strong>
+                </div>
+              )}
             </div>
             <StatusChip status={detail?.status ?? receipt.status} />
           </div>
@@ -681,6 +755,38 @@ export default function IntakePage() {
               )}
             </div>
           )}
+
+          <div
+            aria-label="SANKET Sahayak"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              padding: 14,
+              borderRadius: "var(--radius-sm)",
+              border: "1px solid var(--accent-primary-border)",
+              backgroundColor: "var(--accent-primary-soft)",
+            }}
+          >
+            <div style={{ display: "grid", gap: 2, flex: "1 1 260px" }}>
+              <strong style={{ fontSize: "0.9375rem" }}>
+                SANKET सहायक · 24×7 AI helpline
+              </strong>
+              <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+                आगे क्या होगा, कब तक, और तब तक क्या करें: अपनी आवाज़ में पूछें। · Ask by voice what
+                happens next and by when, or add details for the officer.
+              </span>
+            </div>
+            <Button
+              onClick={() =>
+                navigate(`/sahayak/${receipt.ticket_id}`, { state: { autoStart: true } })
+              }
+            >
+              📞 AI सहायक से बात करें · Talk to Sahayak
+            </Button>
+          </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Button

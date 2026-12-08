@@ -19,6 +19,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/briefing", label: "Briefing" },
   { href: "/eval", label: "Eval" },
   { href: "/track", label: "Track" },
+  { href: "/sahayak", label: "Sahayak 24×7" },
+  { href: "/demo/whatsapp", label: "WhatsApp" },
   { href: "/admin/domain", label: "Domain" },
 ];
 

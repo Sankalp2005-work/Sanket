@@ -10,14 +10,16 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health")
 def get_health() -> dict:
-    """Report independent health status for API, database, and Redis."""
+    """Report health of the API and database; Redis is reported but optional."""
     settings = get_settings()
     db_status = check_db_health()
     redis_status = check_redis_health()
 
-    overall_healthy = (
-        db_status["status"] == "healthy" and redis_status["status"] == "healthy"
-    )
+    # Redis is optional: no request path depends on it (intake runs canonicalisation as a
+    # FastAPI background task). Its absence is reported but does not degrade the service.
+    if redis_status["status"] != "healthy":
+        redis_status = {**redis_status, "optional": "true"}
+    overall_healthy = db_status["status"] == "healthy"
     overall_status = "healthy" if overall_healthy else "degraded"
 
     return {

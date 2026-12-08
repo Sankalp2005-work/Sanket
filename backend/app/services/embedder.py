@@ -5,7 +5,7 @@ from typing import Optional, Protocol
 
 import httpx
 
-from app.core.config import get_settings
+from app.core.config import first_configured_key, get_settings, is_configured_key
 
 EMBEDDING_DIM = 1024
 
@@ -112,7 +112,7 @@ class HostedBGEM3Embedder:
         if not self.api_url:
             return self._fallback.embed(text)
         headers = {"Content-Type": "application/json"}
-        if self.api_key and not self.api_key.startswith("your_"):
+        if is_configured_key(self.api_key):
             headers["Authorization"] = f"Bearer {self.api_key}"
         try:
             with httpx.Client(timeout=self.timeout_seconds) as client:
@@ -137,7 +137,7 @@ def get_embedder() -> EmbedderClient:
     if settings.embedding_api_url:
         return HostedBGEM3Embedder(
             api_url=settings.embedding_api_url,
-            api_key=settings.embedding_api_key or settings.llm_api_key,
+            api_key=first_configured_key(settings.embedding_api_key, settings.llm_api_key),
             model_name=settings.embedding_model,
         )
     return LocalMultilingualCivicEmbedder()

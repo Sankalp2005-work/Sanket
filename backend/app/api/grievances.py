@@ -25,6 +25,7 @@ from app.models.schemas import (
     GrievanceListResponse,
     GrievanceOverrideRequest,
 )
+from app.services import messaging
 from app.services.domain_loader import get_active_domain_runtime
 from app.services.router import compute_overall_confidence, load_routing_config
 
@@ -333,6 +334,7 @@ def override_grievance(
     )
     db.commit()
     db.refresh(grievance)
+    messaging.notify_status(grievance.id, "overridden")
     return _build_detail_response(grievance, db)
 
 

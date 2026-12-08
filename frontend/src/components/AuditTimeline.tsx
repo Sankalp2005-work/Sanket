@@ -25,7 +25,10 @@ function actionColor(action: string): string {
     case "closed":
       return "var(--status-closed)";
     case "pii_redacted":
+    case "sahayak_call_started":
       return "var(--urgency-1)";
+    case "citizen_added_detail":
+      return "var(--status-resolved)";
     default:
       return "var(--accent-primary)";
   }

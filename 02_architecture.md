@@ -51,11 +51,11 @@ routes it only when two independent models agree; and follows it until the citiz
 ## 2. Component-by-Component Breakdown
 
 ### 2.1 ASR + Dialect Normaliser (`services/asr.py`, `services/dialect_normaliser.py`)
-- **What it does:** transcribes voice notes via a hosted Whisper large-v3 endpoint, with an optional AI4Bharat IndicConformer endpoint as dialect fallback, then maps common Awadhi/Bhojpuri phrases to standard Hindi while keeping place names.
-- **Key detail:** needs `ASR_API_KEY`. Without it, or on failure, the ticket is still created and goes to an officer (tested). The ASR confidence joins the router's `min()`.
+- **What it does:** two ways in. (a) **Browser dictation** (`/grievances/voice-transcript`): the browser's speech service (Web Speech API, hi-IN / en-IN) produces the text, the citizen sees and may correct it, then submits; no ASR key needed. (b) **Audio clip** (`/grievances/voice`): transcribed by Whisper large-v3 on any OpenAI-compatible endpoint (Groq in the demo), with an optional AI4Bharat IndicConformer endpoint as dialect fallback. Both then map common Awadhi/Bhojpuri phrases to standard Hindi while keeping place names.
+- **Key detail:** the recogniser's confidence joins the router's `min()`; a transcript the citizen corrected carries none (it is their own text). An audio clip without a working ASR provider is still filed and goes to an officer (tested). `ASR_API_KEY` falls back to `LLM_API_KEY`, so one Groq key serves both.
 
 ### 2.2 Vision Tagger (`services/vision_tagger.py`)
-- **What it does:** strips EXIF (GPS, device) with Pillow, then asks a vision LLM (Qwen2.5-VL) for constrained JSON: `{"evidence_tags": [...], "visible_signage": [...], "confidence": 0–1}`. The prompt forbids describing people.
+- **What it does:** strips EXIF (GPS, device) with Pillow, then asks a vision model (`qwen/qwen3.8-27b` on Groq in the demo, a preview model there) for constrained JSON: `{"evidence_tags": [...], "visible_signage": [...], "confidence": 0–1}`. The prompt forbids describing people.
 - **Key detail:** tags are fused into the canonicaliser prompt and into Sentinel's input; the vision confidence joins the router's `min()`. Needs `VISION_API_KEY`; otherwise the ticket goes to an officer.
 
 ### 2.3 PII Redactor (`services/pii_redactor.py`)
@@ -115,13 +115,20 @@ reopened | closed`) and cluster links; per-field confidences live in `grievance_
 - **Lifecycle:** `auto_routed | overridden | reopened` → `resolved` (awaiting citizen) → `closed` when the citizen confirms, or `reopened` with a reason. Exactly one function sets `closed`, called only from citizen feedback; a test parses the source to enforce it.
 - **`/track/{ticket}`:** public and PII-free: stage in Hindi and English, timeline, SLA due date and overdue flag, the department's reply. Citizen comments are redacted.
 
+### 2.11a Sahayak 24×7: the citizen's AI helpline (`services/sahayak.py`, `api/sahayak.py`, `config/sahayak/guidance.yaml`)
+- **Who starts it:** only the citizen, from the receipt, `/track/:ticket` or `/sahayak`, with the ticket number (same key and same PII-free view as `/track`). SANKET never calls anyone.
+- **Voice:** the browser does speech recognition (Web Speech API, hi-IN / en-IN) and speech synthesis (best installed Hindi voice, sentence by sentence). The API exchanges text only: `POST /sahayak/{ticket}/start` (greeting, stage, due date) and `POST /sahayak/{ticket}/turn` (`{message, history}` → `{reply, language, intent, engine, note_added}`). Half-duplex with barge-in; typing works everywhere.
+- **What the agent knows:** stage, department, district, category, SLA and due date, overdue flag, times reopened, how many other reports joined the same duplicate cluster, the department's redacted reply, and the department's `next_steps` / `citizen_tips` from the YAML. Never the complaint text.
+- **Engines:** the configured LLM (Groq `openai/gpt-oss-120b`, `reasoning_effort=low`) with voice-call speaking rules (reply in the caller's language, one or two short sentences, numbers as digits, no promises or invented dates) and JSON output `{reply, note}`; on failure the optional `LLM_FALLBACK_MODEL`; then deterministic Hindi/English intents (status, by when, next steps, add detail, talk to an officer → 1076, reopen help, goodbye). Every LLM turn is traced with cost (`call_type="sahayak"`).
+- **Safety:** each message and the browser-sent history are PII-redacted and run through the injection guard (a hit gets a fixed reply). Details the citizen adds become `citizen_added_detail` audit entries (redacted, at most 5 per ticket, none on closed tickets) that the officer sees on `/dashboard/:id`; the citizen's timeline shows only the label. The agent cannot route, resolve, close or reopen.
+
 ### 2.12 Storage (`models/`, `migrations/versions/0001…0008`)
 - `grievances`, `grievance_field_confidence`, `audit_log` (append-only: SQLAlchemy `before_update/before_delete` guard **and** PostgreSQL trigger `trg_audit_log_append_only`), `grievance_embeddings` (`vector(1024)`), `duplicate_clusters` + members, `grievance_resolutions`, `domain_configs`, `eval_gold_cases`, `eval_runs` (+ `extra_metrics` JSON), `ai_call_traces`, reference `departments`, `districts`, `blocks`.
 - `audit_log` columns: `grievance_id`, `action`, `actor`, `model_version`, `confidence_at_action`, `reason`, `created_at`.
 - Intake currently runs the AI steps in FastAPI background tasks; Redis is provisioned in `docker-compose.yml` for a worker queue at scale.
 
 ### 2.13 Officer Dashboard and Citizen Page (React + Vite + react-router, Leaflet, Recharts)
-- `/intake` with a live triage panel (department bars, gate meter, district, urgency, PII count, evidence chips, injection alert); `/dashboard` queue with abstained-first and the disposal-quality panel; `/dashboard/:id` with the second-key explanation, override (mandatory reason) and the close-the-loop panel; `/heatmap` (75-district choropleth, spikes, backlog, cost meter); `/briefing` (Hindi *Dainik Samiksha*, every number checked against SQL facts, template fallback); `/eval`; `/admin/domain`; public `/track`.
+- `/intake` with a live triage panel (department bars, gate meter, district, urgency, PII count, evidence chips, injection alert); `/dashboard` queue with abstained-first and the disposal-quality panel; `/dashboard/:id` with the second-key explanation, override (mandatory reason) and the close-the-loop panel; `/heatmap` (75-district choropleth, spikes, backlog, cost meter); `/briefing` (Hindi *Dainik Samiksha*, every number checked against SQL facts, template fallback); `/eval`; `/admin/domain`; public `/track` and `/sahayak/:ticket` (voice call).
 
 ### 2.14 Domain Adapter (`config/domains/*.yaml`, `services/domain_loader.py`)
 Validated by Pydantic, stored in `domain_configs`, activated live from `/admin/domain`. Switching retrains Sentinel automatically.
@@ -202,15 +209,15 @@ All 75 districts are already seeded with GeoJSON and the gazetteer. The remainin
 Computed from the cost meter's own price table (`core/tracing.py`, ₹85/USD), assuming 70% text, 20% voice
 (about 25 s), 10% photo, and ~650 input / ~220 output tokens per LLM call:
 
-| Item | Per 1,000 complaints |
-|---|---|
-| LLM canonicalisation (gpt-4o-mini class), all 1,000 | ≈ ₹19.5 |
-| Whisper ASR, 200 clips | ≈ ₹42.5 |
-| Vision tagging, 100 photos | ≈ ₹4 |
-| Sentinel, gazetteer, urgency, redaction | ₹0 |
-| **Total** | **≈ ₹66** → about ₹6,600 / month |
+| Item | Groq (demo setup) | OpenAI (gpt-4o-mini, whisper-1) |
+|---|---|---|
+| LLM canonicalisation, all 1,000 (`openai/gpt-oss-120b`, ~100 extra reasoning tokens at low effort) | ≈ ₹37.5 | ≈ ₹19.5 |
+| ASR, 200 clips of ~25 s (`whisper-large-v3`) | ≈ ₹13 | ≈ ₹42.5 |
+| Vision tagging, 100 photos (~2,300 input tokens each) | ≈ ₹18 | ≈ ₹4 |
+| Browser dictation, Sentinel, gazetteer, urgency, redaction | ₹0 | ₹0 |
+| **Total** | **≈ ₹68** → about ₹6,800 / month | **≈ ₹66** |
 
-Self-hosting ASR (IndicConformer) removes most of the voice cost. In offline mode classification is ₹0.
+Groq's free tier bills nothing; the figures are its paid list prices (checked 8 Dec 2026). Self-hosting ASR (IndicConformer) removes most of the voice cost. In offline mode classification is ₹0.
 The live cost meter on `/heatmap` and `/eval` reports the real figure from per-call token counts.
 
 ---
@@ -220,12 +227,13 @@ The live cost meter on `/heatmap` and `/eval` reports the real figure from per-c
 | Component | Status | What Is Needed for Production |
 | :--- | :--- | :--- |
 | Text intake, PII redaction, append-only audit | **Built & live** | Security audit (CERT-In / UPSDC); separate DB role without UPDATE/DELETE |
-| Voice and photo intake | **Built**; live with provider keys, otherwise human review | ASR/vision capacity for 1076 call bursts, or self-hosted models |
+| Voice and photo intake | **Built & live**: browser dictation and photo captions work without keys; Whisper and vision with a Groq (or any OpenAI-compatible) key | ASR/vision capacity for 1076 call bursts, or self-hosted models; telephony audio for 1076 calls |
 | LLM canonicaliser + dual-key + offline Sentinel | **Built & live** (offline mode in the demo without a key) | LLM provider agreement; dual-key numbers on real tickets |
 | Prompt-injection guard | **Built & live** | Red-team review; extend the pattern list from real traffic |
 | Gazetteer (75 districts) | **Built** with placeholder LGD codes | Real LGD codes and full block lists |
 | Urgency / SLA | **Built (rules)** | Learned model on anonymised 1076 resolution timestamps |
 | Deduplication (embeddings + HDBSCAN) | **Built & live** | Hosted BGE-M3; tune the 30-day window per department |
 | Resolution integrity, `/track`, citizen confirm/reopen | **Built & live** | OTP to the registered mobile; SMS/IVR notices; reopen escalation matrix |
+| Sahayak 24×7 voice helpline (citizen-initiated, browser speech) | **Built & live** (Groq or offline) | 1076 IVR / telephony bridge so feature-phone callers reach the same agent; self-hosted Hindi ASR/TTS; department-approved guidance text |
 | Dashboard, heatmap, Hindi briefing, eval, cost meter | **Built & live** | NIC SSO; Jansunwai write-back API |
 | YAML domain adapter | **Built (1076 ↔ Tourism live switch)** | Onboarding workshops with each department's nodal team |

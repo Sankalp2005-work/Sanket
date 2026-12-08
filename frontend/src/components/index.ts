@@ -2,6 +2,11 @@ export { AmbientBackdrop } from "./AmbientBackdrop";
 export { AppShell, type AppShellProps } from "./AppShell";
 export { AuditTimeline, type AuditTimelineProps } from "./AuditTimeline";
 export { BacklogChart, type BacklogChartProps } from "./BacklogChart";
+export {
+  BrowserDictation,
+  type BrowserDictationProps,
+  type DictationValue,
+} from "./BrowserDictation";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { ClusterDetailModal, type ClusterDetailModalProps } from "./ClusterDetailModal";
 export { ConfidenceBar, type ConfidenceBarProps } from "./ConfidenceBar";
@@ -30,3 +35,5 @@ export { SplashScreen } from "./SplashScreen";
 export { StatusChip, type GrievanceStatus, type StatusChipProps } from "./StatusChip";
 export { UrgencyBadge, type UrgencyBadgeProps, type UrgencyLevel } from "./UrgencyBadge";
 export { VoiceRecorder, type VoiceRecorderProps } from "./VoiceRecorder";
+export { SahayakAgent, type SahayakAgentProps } from "./SahayakAgent";
+export { CitizenChannels } from "./CitizenChannels";

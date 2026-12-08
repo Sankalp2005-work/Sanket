@@ -27,8 +27,8 @@ Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hu
 
 ### Supported Input Modes
 1. **Typed Text:** Hindi (Devanagari), English, Urdu, Awadhi, Bhojpuri or romanised Hindi (Hinglish). A script bridge makes "खतौनी" and "khatauni" the same word to the model.
-2. **Voice Notes:** Awadhi, Bhojpuri and Hindi audio via a hosted ASR endpoint (Whisper / IndicConformer) plus dialect normalisation.
-3. **Civic Issue Photos:** EXIF stripped, then structured visual evidence tags from a vision LLM (Qwen2.5-VL).
+2. **Voice Notes:** spoken Hindi, Awadhi or Bhojpuri via browser dictation (no key needed; the citizen checks the transcript) or an audio clip transcribed by Whisper large-v3 (Groq), then dialect normalisation.
+3. **Civic Issue Photos:** EXIF stripped, then structured visual evidence tags from a vision model (Qwen on Groq); if tagging is unavailable, the citizen's caption is classified.
 
 ### Structured Output (`GrievanceObject`)
 - **Department & Category** from the active YAML taxonomy (6 departments, 26 categories for 1076).
@@ -46,7 +46,8 @@ Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hu
 | :--- | :--- | :--- |
 | **1. Two keys to route, measured honesty** | An LLM proposes; an independent offline model (*Sentinel*, trained from the YAML in about a second) must not confidently disagree. If the LLM is unreachable, Sentinel classifies locally at ₹0 behind the same gate. Calibration (ECE), a coverage-precision curve and an adversarial stress set are shown on `/eval`. | No single model can misroute a citizen, the service survives a network outage, and every accuracy claim is measured, misses included. |
 | **2. Closing the loop** | Before an officer marks a complaint resolved, the *Resolution Integrity Check* grades the reply (stock copy-paste, promises of future work, a different department's work, nothing specific). The citizen then confirms or reopens with a reason on a public, Hindi-first `/track` page. | Disposal quality becomes visible per department, and a complaint is closed only when the citizen says it is fixed. |
-| **3. Zero-code domain adapter** | One YAML file defines the taxonomy, SLAs, threshold **and the training examples** for the offline model. | 1076 → UP Tourism switches live with no restart and no code. |
+| **3. Sahayak 24×7: the citizen can call the AI about their complaint** | After filing, the citizen opens a voice call with the ticket number (no login, no phone number) and asks in Hindi or English what happens next, by when and what to do meanwhile. The agent answers aloud from the ticket's public facts and per-department guidance (Groq LLM, a fallback model, or offline templates); new details the citizen gives are redacted and added for the officer. | 1076 call-centre load drops for "what is the status" calls, any hour of the day, and officers get better details without a callback. |
+| **4. Zero-code domain adapter** | One YAML file defines the taxonomy, SLAs, threshold **and the training examples** for the offline model. | 1076 → UP Tourism switches live with no restart and no code. |
 
 ---
 
@@ -73,11 +74,12 @@ Weakest slice: Awadhi, where only 53% of gold cases clear the auto-route thresho
 
 ## 5. Architecture Summary
 
-- **Intake:** text with script detection; voice via hosted ASR + Awadhi/Bhojpuri normaliser; photo via EXIF strip + vision tagging.
+- **Intake:** text with script detection; voice via browser dictation or Whisper + Awadhi/Bhojpuri normaliser; photo via EXIF strip + vision tagging (caption fallback).
+- **Providers:** any OpenAI-compatible API; the demo uses one Groq key for LLM (`openai/gpt-oss-120b`), Whisper and vision. With no key everything still runs offline.
 - **Processing:** local **PII redactor** (Aadhaar, phone numbers, names via context cues and a name gazetteer) → **LLM canonicaliser** (OpenAI-compatible, complaint fenced as data, strict JSON validated against the taxonomy) → **prompt-injection guard** → **dual-key check** (Sentinel + district gazetteer) → **rule-based urgency/SLA** → **router gate** (weakest field ≥ threshold, or abstain) → **embeddings** (hosted BGE-M3, or a local 1,024-d fallback) + **HDBSCAN** duplicate clustering within department + district over 30 days.
 - **After routing:** officer reply → integrity check → *resolved (awaiting citizen)* → citizen confirms (*closed*) or reopens.
 - **Storage & observability:** PostgreSQL 16 + `pgvector`; append-only audit log (ORM guard + database trigger); every AI call traced with latency and ₹ cost (Langfuse optional).
-- **Interface:** React + Vite officer dashboard (queue, live triage preview with evidence, override with mandatory reason, close-the-loop panel, heatmap, Hindi briefing, evaluation scorecard, domain switcher) and a public `/track` page.
+- **Interface:** React + Vite officer dashboard (queue, live triage preview with evidence, override with mandatory reason, close-the-loop panel, heatmap, Hindi briefing, evaluation scorecard, domain switcher) and a public `/track` page with the **Sahayak 24×7** voice call (`/sahayak/:ticket`: browser speech in and out, text over the API).
 
 ---
 
@@ -85,12 +87,12 @@ Weakest slice: Awadhi, where only 53% of gold cases clear the auto-route thresho
 
 | IN SCOPE (Built & Demoed Live) | OUT OF SCOPE (Post-Hackathon Partnership) |
 | :--- | :--- |
-| Text, voice and photo intake (voice/photo need provider keys; without them the ticket goes to an officer) | Write-back to live 1076 / Jansunwai production APIs |
+| Text, voice (browser dictation or Whisper) and photo intake (classified from the caption without a vision key) | Write-back to live 1076 / Jansunwai production APIs |
 | 6 core UP departments, all 75 districts, 1,500 seeded synthetic complaints | Live IVRS / telephony integration |
 | Offline Sentinel + dual-key + calibrated abstention, live explanations | OTP-verified citizen feedback and SMS/WhatsApp updates |
-| Resolution Integrity Check, `/track`, citizen confirm/reopen, disposal-quality panel | Learned urgency/SLA model (needs 1076 resolution logs) |
+| Resolution Integrity Check, `/track`, citizen confirm/reopen, disposal-quality panel, Sahayak 24×7 voice call | Learned urgency/SLA model (needs 1076 resolution logs) |
 | Duplicate clustering, heatmap, spike alerts, Hindi daily briefing | Bhashini integration for all 22 scheduled languages |
-| 150-case gold set + 52-case stress set, `/eval` scorecard, 123 automated tests | NIC SSO / multi-tenant officer authentication |
+| 150-case gold set + 52-case stress set, `/eval` scorecard, 160 automated tests | NIC SSO / multi-tenant officer authentication |
 | PII redactor, injection guard, append-only audit, cost meter, 1076 ↔ UP Tourism switch | Fine-tuning on proprietary 1076 logs |
 
 ---

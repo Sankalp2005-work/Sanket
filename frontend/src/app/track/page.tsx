@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button } from "@/components";
+import { Button, CitizenChannels } from "@/components";
 import {
   ApiError,
+  getCitizenToken,
   submitCitizenFeedback,
   trackTicket,
   type FeedbackReason,
@@ -124,7 +125,10 @@ export default function TrackPage() {
 }
 
 function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d: TrackResponse) => void }) {
+  const navigate = useNavigate();
   const color = STAGE_COLOR[data.status] ?? "var(--status-auto-routed)";
+  const [verified, setVerified] = useState(() => getCitizenToken(data.ticket_id) !== null);
+  useEffect(() => setVerified(getCitizenToken(data.ticket_id) !== null), [data.ticket_id]);
   return (
     <>
       <section style={card} aria-label="Complaint status">
@@ -187,6 +191,23 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
         </section>
       )}
 
+      <section
+        style={{ ...card, border: "1px solid var(--accent-primary-border)", backgroundColor: "var(--accent-primary-soft)" }}
+        aria-label="SANKET Sahayak"
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "grid", gap: 2, flex: "1 1 260px" }}>
+            <strong style={{ fontSize: "0.9375rem" }}>सवाल है? SANKET सहायक से बात करें · 24×7</strong>
+            <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+              AI voice assistant: what happens next, by when, what to do meanwhile, or add details for the officer.
+            </span>
+          </div>
+          <Button onClick={() => navigate(`/sahayak/${data.ticket_id}`, { state: { autoStart: true } })}>
+            📞 बात करें · Talk to Sahayak
+          </Button>
+        </div>
+      </section>
+
       {data.latest_reply && (
         <section style={card} aria-label="Department reply">
           <span style={label}>विभाग का जवाब · Department's reply</span>
@@ -194,8 +215,12 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
         </section>
       )}
 
+      {data.status !== "closed" && (
+        <CitizenChannels ticketId={data.ticket_id} onVerified={() => setVerified(true)} />
+      )}
+
       {data.feedback_allowed ? (
-        <FeedbackForm data={data} onUpdated={onUpdated} />
+        <FeedbackForm data={data} onUpdated={onUpdated} locked={Boolean(data.verification_required) && !verified} />
       ) : data.feedback ? (
         <section style={card}>
           <span style={{ fontSize: "0.9375rem" }}>
@@ -218,7 +243,15 @@ function Field({ k, v }: { k: string; v: string }) {
   );
 }
 
-function FeedbackForm({ data, onUpdated }: { data: TrackResponse; onUpdated: (d: TrackResponse) => void }) {
+function FeedbackForm({
+  data,
+  onUpdated,
+  locked,
+}: {
+  data: TrackResponse;
+  onUpdated: (d: TrackResponse) => void;
+  locked: boolean;
+}) {
   const [unsolved, setUnsolved] = useState(false);
   const [reason, setReason] = useState<FeedbackReason | null>(null);
   const [comment, setComment] = useState("");
@@ -246,7 +279,12 @@ function FeedbackForm({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
   return (
     <section style={card} aria-label="Confirm or reopen">
       <strong style={{ fontSize: "1rem" }}>क्या आपकी समस्या हल हो गई? · Is your problem solved?</strong>
-      {!unsolved ? (
+      {locked ? (
+        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">
+          🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp कोड से सत्यापित करें। · Verify your mobile number with the
+          WhatsApp code above first, so only you can close or reopen your complaint.
+        </p>
+      ) : !unsolved ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Button onClick={() => void send(true)} loading={sending}>
             हाँ, हल हो गई · Yes, solved

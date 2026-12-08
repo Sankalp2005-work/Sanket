@@ -1,0 +1,35 @@
+"""Test-wide settings: the suite never calls a real AI provider.
+
+backend/.env may hold a real provider key (e.g. Groq) for the live demo. Environment
+variables take precedence over .env in pydantic-settings, so blanking them here keeps
+every test offline, deterministic and free, whatever the developer's .env contains.
+Tests that need a provider pass a stub client or set a key explicitly.
+"""
+
+import os
+
+for _name in (
+    "LLM_API_KEY",
+    "ASR_API_KEY",
+    "VISION_API_KEY",
+    "EMBEDDING_API_KEY",
+    "EMBEDDING_API_URL",
+    "INDIC_ASR_API_URL",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+):
+    os.environ[_name] = ""
+
+# Channels: no real WhatsApp/Twilio calls, notifications sent inline, OTP off unless a test
+# turns it on, developer outbox on so tests can read the messages SANKET "sent".
+for _name in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "TWILIO_AUTH_TOKEN",
+              "TWILIO_ACCOUNT_SID", "TWILIO_FROM_NUMBER", "PUBLIC_BASE_URL", "HANDOFF_NUMBER"):
+    os.environ[_name] = ""
+os.environ["MESSAGING_SYNC"] = "true"
+os.environ["DEMO_OUTBOX"] = "true"
+os.environ["CITIZEN_OTP_REQUIRED"] = "false"
+os.environ["TWILIO_VALIDATE_SIGNATURE"] = "false"
+
+from app.core.config import get_settings  # noqa: E402
+
+get_settings.cache_clear()

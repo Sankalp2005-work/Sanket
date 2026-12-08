@@ -48,6 +48,8 @@ substance, and **only the citizen can close the complaint**.
 | 🔍 **Explains itself live** | As the citizen types, the intake page shows department probabilities, district, urgency, the PII found, and *which words* drove the decision. | `/intake` → Live AI triage |
 | 📏 **Measured calibration** | The scorecard reports Expected Calibration Error, a reliability diagram and a coverage-vs-precision curve, so "abstain when unsure" rests on measured numbers. | `/eval` → Trust layer |
 | ✅ **Closing the loop** | Before an officer marks a complaint resolved, the *Resolution Integrity Check* grades the reply: stock copy-paste phrases, promises of future work and replies about a different problem are flagged with reasons. The citizen then confirms (closes) or reopens with a reason, on a public Hindi-first page. A disposal-quality panel shows flagged and reopened shares per department. | Ticket detail → Resolve; `/track/:ticket`; dashboard → Disposal quality |
+| 📞 **Sahayak 24×7, the citizen's AI helpline** | After filing, the citizen opens a voice call with the ticket number (no login, no phone number). They ask in Hindi or English what happens next, by when and what to do meanwhile; the agent answers aloud from the ticket's public facts and per-department guidance, never the complaint text. New details they give (a landmark, how many households) are redacted and added for the officer. Works with Groq (fallback model on failure) or fully offline. | `/sahayak`, "Talk to Sahayak" on the receipt and on `/track/:ticket` |
+| 💬 **WhatsApp, phone line and OTP, free for the demo** | The citizen links a complaint on WhatsApp (`START <ticket>`), gets every status change, replies `1`/`2` to confirm or reopen a fix and asks questions answered by Sahayak. Before confirming, reopening or adding details they verify their number with a one-time code sent on WhatsApp (no SMS, so no DLT). A Twilio trial line lets Sahayak talk by phone in Hindi. Numbers are hashed and encrypted, never logged. Without any account everything runs in demo mode with a WhatsApp simulator. | `/demo/whatsapp`, the verification card on `/track/:ticket`, [setup guide](docs/DEMO_SETUP_WHATSAPP_PHONE.md) |
 | 🛡️ **Prompt-injection shield** | The complaint is fenced off in the LLM prompt, a deterministic guard (Hindi, Hinglish, English) spots text addressed to the AI and forces human review, and the offline second key can't be prompted at all. | Type *"ignore previous instructions"* on `/intake` |
 | 🧪 **Hard, honest testing** | Besides the gold set, a 52-case adversarial stress set (paraphrases, misleading cues, typos, out-of-scope requests, injections) is reported with its misses: top-1 0.87, 96% precision on what auto-routes, 6/6 out-of-scope and 4/4 injections held for a human. | `/eval` → Stress test |
 | 🔌 **Zero-code domain adapters** | One YAML file defines a department taxonomy, SLAs, thresholds **and the training examples** for the offline model. Switch 1076 → UP Tourism live with no restart. | `/admin/domain`, `config/domains/*.yaml` |
@@ -88,6 +90,8 @@ flowchart LR
     S --> T["/track page (Hindi-first, no PII)"]
     T -- "Yes, solved" --> C[Closed by the citizen]
     T -- "No + reason" --> X[Reopened] --> O
+    R --> V["Sahayak 24×7 voice call<br/>status · by when · next steps"]
+    V -- "new detail (redacted)" --> O
 ```
 
 ## Quick start
@@ -95,7 +99,7 @@ flowchart LR
 **Prerequisites:** Node.js 20+, Python 3.11+, and either Docker Desktop or a local PostgreSQL 16 with pgvector.
 
 ```powershell
-copy backend\.env.example backend\.env      # add LLM_API_KEY for live LLM routing (optional)
+copy backend\.env.example backend\.env      # optional: paste a Groq key into LLM_API_KEY
 npm start                                    # venv, deps, Postgres, migrations, demo seed, API :8001, web :3000
 ```
 
@@ -104,14 +108,36 @@ Open <http://localhost:3000>. Other commands:
 | Command | What it does |
 |---|---|
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
-| `npm test` | Bootstrap everything, then run the backend test suite (124 tests) |
+| `npm test` | Bootstrap everything, then run the backend test suite (178 tests) |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 60-check end-to-end run against the live API (re-seed afterwards) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 20-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 86-check end-to-end run against the live API, including OTP, WhatsApp and the phone line (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 32-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/provider_check.py` | Live check of the real providers in `backend/.env`: LLM, Whisper on real speech, vision, then the full pipeline |
+| `$env:SANKET_WEB_PORT=3100; npm start` | Serve the UI on another port when 3000 is taken |
+| `$env:SANKET_API_RELOAD=1; npm start` | Development: restart the API automatically when backend code changes |
+| `cd backend; .venv/Scripts/python -m scripts.run_eval --engine llm --limit 30` | Gold-set evaluation through the LLM + dual-key pipeline on a 30-case sample (the `/eval` button runs the offline engine) |
 | `cd frontend; npm run typecheck; npm run build` | Frontend checks |
 
-Without `LLM_API_KEY` the system still works end to end: the offline Sentinel handles
-classification and the scorecard says so explicitly.
+**AI providers.** One Groq key (`LLM_API_KEY` in `backend/.env`) powers classification
+(`openai/gpt-oss-120b`), voice clips (Whisper large-v3) and photo tagging (Qwen vision);
+any OpenAI-compatible provider works (see `.env.example`). Without a key the system still
+works end to end: the offline Sentinel classifies text, the Voice tab uses browser dictation,
+photos are classified from their caption, Sahayak answers from built-in Hindi/English templates,
+and the scorecard says which engine decided. Set `LLM_FALLBACK_MODEL` (e.g. `openai/gpt-oss-20b`)
+so Sahayak retries a second model before falling back to templates.
+
+Groq's free tier allows about 8,000 tokens a minute (roughly 5 classifications or 7 Sahayak
+turns). SANKET is built for that: a complaint waits at most one short retry before the offline
+Sentinel decides, Sahayak never waits (fallback model, then templates), the Hindi briefing uses its
+verified template and caches validated LLM briefings, and the `/eval` button runs the offline
+engine. A paid tier removes these limits without code changes.
+
+**WhatsApp, phone and OTP.** `backend/.env` turns on `CITIZEN_OTP_REQUIRED` and the developer
+outbox, so the full flow works with no account: codes and messages appear on the **WhatsApp**
+page (`/demo/whatsapp`). To use a real phone, add Meta's free WhatsApp test number, an optional
+Twilio trial number and a free `cloudflared` tunnel, as described in
+[`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md). No registration with
+DLT or a telecom operator is needed for the demo.
 
 > [!WARNING]
 > Never commit `.env` files, and never put provider API keys in `frontend/`.
@@ -126,6 +152,9 @@ classification and the scorecard says so explicitly.
 | [`docs/JUDGE_QA.md`](docs/JUDGE_QA.md) | Hard questions judges will ask, with honest answers |
 | [`docs/DEMO_RUN_SHEET.md`](docs/DEMO_RUN_SHEET.md) | Step-by-step live demo |
 | [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | What is not done, stated plainly |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | What to build next, in order, with effort and dependencies |
+| [`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md) | Free demo setup: Meta WhatsApp test number, Twilio trial line, tunnel; what is protected and how |
+| [`docs/PLAN_PHONE_MESSAGING_INDIA.md`](docs/PLAN_PHONE_MESSAGING_INDIA.md) | Plan for the phone line, OTP, WhatsApp/SMS updates, AI queue and retraining, with Indian regulatory requirements |
 
 ### Submission package
 
@@ -151,6 +180,8 @@ classification and the scorecard says so explicitly.
 | Untrusted text stays data | Complaint fenced in the prompt; injection guard forces human review and is audited |
 | Closure has substance | Officer replies graded with stated reasons; flagged replies need audited acknowledgement |
 | Explainable | Word-level evidence and written routing reasons on every ticket |
+| Only the citizen's verified number can act | Confirming, reopening and adding details need a WhatsApp one-time code; the first verified number owns the complaint; numbers are hashed and encrypted, and audit entries never contain them |
+| The voice agent knows only public facts | Sahayak sees the same PII-free view as `/track` plus department guidance; citizen words are redacted and injection-checked; it cannot route, close or reopen |
 
 ---
 

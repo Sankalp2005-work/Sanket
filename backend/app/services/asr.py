@@ -4,7 +4,7 @@ from typing import Optional, Protocol
 import httpx
 from pydantic import BaseModel, Field
 
-from app.core.config import get_settings
+from app.core.config import first_configured_key, get_settings, is_configured_key
 from app.core.tracing import estimate_tokens, record_ai_call_trace
 from app.services.dialect_normaliser import normalise_dialect
 
@@ -97,7 +97,7 @@ class WhisperAndIndicASRClient:
         filename: str,
         language_hint: str = "auto",
     ) -> tuple[str, float, str]:
-        if not self.api_key or self.api_key.startswith("your_"):
+        if not is_configured_key(self.api_key):
             raise ASRCallError("ASR_API_KEY is not configured")
         if not audio_bytes:
             raise ASRCallError("Audio payload is empty")
@@ -185,7 +185,7 @@ def transcribe_and_normalise_audio(
 def get_asr_client() -> ASRClient:
     settings = get_settings()
     return WhisperAndIndicASRClient(
-        api_key=settings.asr_api_key or settings.llm_api_key,
+        api_key=first_configured_key(settings.asr_api_key, settings.llm_api_key),
         whisper_url=settings.asr_api_url,
         whisper_model=settings.asr_model,
         indic_url=settings.indic_asr_api_url,

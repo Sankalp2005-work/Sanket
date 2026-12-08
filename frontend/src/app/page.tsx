@@ -255,9 +255,13 @@ export default function HomePage() {
       return "Live API offline • Preview mode";
     }
     const cost = costMeter ? `₹${costMeter.cost_per_1000_inr.toFixed(1)} / 1k` : "—";
-    const acc = evalRun
-      ? `${(evalRun.top1_accuracy * 100).toFixed(1)}% Top-1 Accuracy`
-      : "—";
+    // Lead with the adversarial stress set: the keyword-rich gold set flatters every method.
+    const stress = evalRun?.extra_metrics?.stress;
+    const acc = stress?.top1_accuracy != null
+      ? `${(stress.top1_accuracy * 100).toFixed(0)}% Top-1 on hard cases`
+      : evalRun
+        ? `${(evalRun.top1_accuracy * 100).toFixed(1)}% Top-1 (gold set)`
+        : "—";
     return fetchBriefingAndEvalFallbackSafe(cost, acc);
   }, [costMeter, evalRun]);
 
@@ -319,6 +323,11 @@ export default function HomePage() {
             <Link to="/heatmap">
               <Button variant="secondary" size="md">
                 75-District Live UP Map
+              </Button>
+            </Link>
+            <Link to="/sahayak">
+              <Button variant="secondary" size="md">
+                📞 Sahayak 24×7 Helpline
               </Button>
             </Link>
           </div>

@@ -197,7 +197,7 @@ export default function EvalPage() {
           loading={running}
           onClick={() => void handleRunEval()}
         >
-          {running ? "Running Gold Set..." : "Re-run Evaluation"}
+          {running ? "Running Gold Set..." : "Re-run Evaluation (offline engine)"}
         </Button>
       </header>
 

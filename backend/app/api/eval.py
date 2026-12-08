@@ -1,11 +1,12 @@
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.services.eval_harness import (
     EvalRunResponse,
+    OfflineEvalLLM,
     get_latest_scorecard,
     run_evaluation_harness,
 )
@@ -26,6 +27,15 @@ def get_eval_scorecard(db: Session = Depends(get_db)) -> Optional[EvalRunRespons
 
 
 @router.post("/run", response_model=EvalRunResponse)
-def trigger_eval_run(db: Session = Depends(get_db)) -> EvalRunResponse:
-    """Execute the full gold-set evaluation harness and persist a new EvalRun."""
-    return run_evaluation_harness(db)
+def trigger_eval_run(
+    db: Session = Depends(get_db),
+    engine: Literal["offline", "llm"] = Query(
+        "offline",
+        description="offline: the Sentinel engine, seconds and ₹0. llm: the LLM + dual-key pipeline "
+        "(one provider call per case; free tiers need a small limit or scripts/run_eval.py).",
+    ),
+    limit: Optional[int] = Query(None, ge=10, le=500, description="Evaluate an evenly spaced sample of this many cases."),
+) -> EvalRunResponse:
+    """Run the gold-set evaluation harness and persist a new EvalRun."""
+    client = OfflineEvalLLM() if engine == "offline" else None
+    return run_evaluation_harness(db, llm_client=client, max_cases=limit)

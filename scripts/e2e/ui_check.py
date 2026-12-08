@@ -10,7 +10,7 @@ Writes a test ticket, so re-seed afterwards for a clean demo.
 Usage:  cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py [screenshot_dir]
         (default: a new temp folder, printed at the end)
 """
-import asyncio, base64, json, subprocess, sys, tempfile, time, urllib.request
+import asyncio, base64, json, os, random, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 import websockets
@@ -18,7 +18,8 @@ import websockets
 sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-WEB, API, PORT = "http://localhost:3000", "http://127.0.0.1:8001", 9333
+WEB = f"http://localhost:{os.environ.get('SANKET_WEB_PORT', '3000')}"
+API, PORT = "http://127.0.0.1:8001", 9333
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="sanket-ui-"))
 SHOTS.mkdir(parents=True, exist_ok=True)
 PROFILE = Path(tempfile.mkdtemp(prefix="sanket-edge-"))  # throwaway browser profile
@@ -108,6 +109,29 @@ class Page:
         await self.send("Emulation.clearDeviceMetricsOverride")
 
 
+async def verify_number(p, ticket, phone):
+    """OTP on the track page: number + consent, code read from the developer outbox."""
+    if not await p.wait_text("Send code", 10):
+        return False
+    await p.type_into('input[aria-label="Mobile number"]', phone)
+    await p.js("(() => { const c = document.querySelector('section[aria-label^=\"WhatsApp\"] input[type=checkbox]'); if (c && !c.checked) c.click(); })()")
+    await p.wait_enabled("Send code", 5)
+    await p.click_text("Send code")
+    code = None
+    end = time.time() + 10
+    while time.time() < end and not code:
+        items = api("GET", f"/dev/outbox?phone={phone}")["items"]
+        found = [re.search(r"\b(\d{6})\b", i["text"]) for i in items if i["direction"] == "out"]
+        code = next((m.group(1) for m in reversed(found) if m), None)
+        await asyncio.sleep(0.4)
+    if not code:
+        return False
+    await p.type_into('input[aria-label="One-time code"]', code)
+    await p.wait_enabled("Verify", 5)
+    await p.click_text("Verify")
+    return await p.wait_text("सत्यापित नंबर", 10)
+
+
 async def main():
     # A fresh auto-routed ticket for the officer → citizen loop.
     g = api("POST", "/grievances/text", {"text": "Lucknow ke Chinhat block mein ward 4 ka handpump 10 din se kharab hai, paani nahi aa raha", "language": "auto"})
@@ -159,6 +183,22 @@ async def main():
             ok = await p.wait_text("Revenue", 10)
             check("intake: Devanagari Bhojpuri → Revenue", ok)
 
+            # Intake: voice tab, browser dictation path (the transcript is typed here because a
+            # headless browser has no microphone; a spoken transcript lands in the same box)
+            await p.goto("/intake")
+            await p.click_text("Voice Note")
+            ok = await p.wait_text("Speak your complaint", 8) or await p.wait_text("Browser dictation is not available", 2)
+            check("voice tab offers browser dictation", ok)
+            if await p.js("!!document.querySelector('textarea[aria-label=\"Dictated complaint\"]')"):
+                await p.type_into('textarea[aria-label="Dictated complaint"]',
+                                  "Varanasi ke Kashi Vidyapith block mein bijli ka transformer jal gaya hai, do din se light nahi")
+                ok = await p.wait_text("Corrected by you", 5) and await p.wait_text("UPPCL", 10)
+                await asyncio.sleep(0.4); await p.shot("08b_intake_voice_dictation")
+                check("dictated text: live triage + 'corrected by you' note", ok)
+                await p.click_text("Submit Grievance")
+                ok = await p.wait_text("SANKET-", 12)
+                check("dictated voice complaint submitted → ticket issued", ok)
+
             # Officer: close the loop panel
             await p.goto(f"/dashboard/{gid}")
             ok = await p.wait_text("Close the loop", 12)
@@ -184,6 +224,12 @@ async def main():
             no_pii = not await p.js("document.body.innerText.includes('paani nahi aa raha')")
             await asyncio.sleep(0.4); await p.shot("11_track_awaiting")
             check("track page: awaiting confirmation, complaint text not shown", ok and no_pii)
+            if api("GET", f"/track/{tid}").get("verification_required"):
+                check("OTP required: confirm/reopen locked until the number is verified",
+                      await p.wait_text("Verify your mobile number with the", 5))
+                ok = await verify_number(p, tid, f"9{random.randint(100000000, 999999999)}")
+                await asyncio.sleep(0.4); await p.shot("11b_track_verified_whatsapp_otp")
+                check("citizen verifies their number with the WhatsApp code", ok)
             await p.click_text("नहीं · No")
             await p.wait_text("कारण चुनें", 5)
             await p.js("document.querySelector('input[name=reason]').click()")
@@ -213,6 +259,48 @@ async def main():
             ok = await p.wait_text("Closed after the citizen confirmed the fix", 12)
             await asyncio.sleep(0.6); await p.shot("14_ticket_closed_audit")
             check("ticket detail shows closed by citizen", ok)
+
+            # SANKET Sahayak 24x7: headless Chrome has no audio, so speech output is stubbed and
+            # the citizen types (the same turn API the microphone path uses).
+            r = api("POST", "/grievances/text", {"text": "Varanasi ke Lanka mein bijli 3 din se nahi hai, transformer jal gaya", "language": "auto"})
+            stid = r["ticket_id"]
+            await p.goto(f"/track/{stid}")
+            check("track page offers the Sahayak call", await p.wait_text("Talk to Sahayak", 12))
+            owner_phone = f"9{random.randint(100000000, 999999999)}"
+            if api("GET", f"/track/{stid}").get("verification_required"):
+                check("number verified before adding details", await verify_number(p, stid, owner_phone))
+            await p.js("""window.speechSynthesis && (window.speechSynthesis.speak = (u) => setTimeout(() => u.onend && u.onend(), 30))""")
+            await p.click_text("Talk to Sahayak")
+            ok = await p.wait_text("SANKET सहायक हूँ", 15)
+            check("Sahayak call opens from the track page with a Hindi greeting", ok)
+            sent = 'document.querySelectorAll("[data-role=assistant]").length'
+            before = await p.js(sent) or 0
+            await p.type_into('input[aria-label="Message to Sahayak"]', "मेरी शिकायत कब तक हल होगी?")
+            await p.click_text("भेजें")
+            end = time.time() + 30
+            while time.time() < end and (await p.js(sent) or 0) <= before:
+                await asyncio.sleep(0.3)
+            check("Sahayak answers a typed Hindi question", (await p.js(sent) or 0) > before)
+            await p.type_into('input[aria-label="Message to Sahayak"]', "Transformer Lanka gate ke saamne hai aur 200 ghar andhere mein hain")
+            await p.click_text("भेजें")
+            ok = await p.wait_text("Added for the officer", 30)
+            await asyncio.sleep(0.4); await p.shot("15_sahayak_call")
+            check("detail added for the officer from the call", ok)
+            await p.click_text("End call")
+            check("call ends with a summary", await p.wait_text("detail(s) sent to the officer", 8))
+
+            # WhatsApp demo page: the citizen's chat, through the same code as Meta's webhook.
+            wa = owner_phone  # the number that verified this complaint
+            await p.goto(f"/demo/whatsapp?ticket={stid}")
+            await p.wait_text("WhatsApp demo", 10)
+            await p.type_into('input[aria-label="Citizen number"]', wa)
+            await p.type_into('input[aria-label="Message"]', f"START {stid}")
+            await p.click_text("Send")
+            ok = await p.wait_text("आपकी शिकायत जुड़ गई", 15)
+            await p.click_text("STATUS")
+            ok = ok and await p.wait_text("Complaint " + stid, 15)
+            await asyncio.sleep(0.4); await p.shot("16_whatsapp_demo")
+            check("WhatsApp demo: link by START and ask STATUS", ok)
 
             await p.goto("/track/SANKET-2026-ZZZZZZ")
             check("unknown ticket message", await p.wait_text("कोई शिकायत नहीं मिली", 10))

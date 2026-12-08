@@ -17,15 +17,18 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Department, Grievance, GrievanceResolution, GrievanceStatusEnum
+from app.services import messaging, otp
 from app.services.domain_loader import get_domain_runtime_by_name
 from app.services.geo_gazetteer import display_name
+from app.services.phone_code import phone_code
 from app.services.pii_redactor import redact
 from app.services.resolution_integrity import RIC_VERSION, IntegrityReport, assess_resolution
 from app.services.sentinel import sentinel_for_domain
@@ -130,6 +133,8 @@ class TrackResponse(BaseModel):
     feedback_allowed: bool
     feedback_reasons: dict[str, list[str]]
     feedback: Optional[dict]
+    phone_code: Optional[str] = None
+    verification_required: bool = False
 
 
 class FeedbackRequest(BaseModel):
@@ -296,6 +301,7 @@ def resolve_grievance(
     )
     db.commit()
     db.refresh(resolution)
+    messaging.notify_status(grievance.id, "resolved")
     return ResolveResponse(
         grievance_id=grievance.id, status=grievance.status.value, resolution=_resolution_out(resolution)
     )
@@ -330,6 +336,7 @@ _TIMELINE = {
     "resolved": ("Department reported it resolved", "विभाग ने समाधान की सूचना दी"),
     "reopened": ("Reopened on your feedback", "आपकी प्रतिक्रिया पर पुनः खोली गई"),
     "closed": ("Closed after your confirmation", "आपकी पुष्टि के बाद बंद"),
+    "citizen_added_detail": ("You added details for the officer via Sahayak", "सहायक के ज़रिए आपने अधिकारी के लिए जानकारी जोड़ी"),
 }
 
 
@@ -391,6 +398,8 @@ def _track(db: Session, grievance: Grievance) -> TrackResponse:
         feedback_allowed=grievance.status == GrievanceStatusEnum.resolved and latest is not None,
         feedback_reasons={k: list(v) for k, v in FEEDBACK_REASONS.items()},
         feedback=feedback,
+        phone_code=phone_code(grievance.ticket_id),
+        verification_required=get_settings().citizen_otp_required,
     )
 
 
@@ -414,12 +423,28 @@ def track(ticket_id: str, db: Session = Depends(get_db)) -> TrackResponse:
     return _track(db, _get_by_ticket(db, ticket_id))
 
 
-@router.post("/track/{ticket_id}/feedback", response_model=TrackResponse)
-def citizen_feedback(
-    ticket_id: str, payload: FeedbackRequest, db: Session = Depends(get_db)
-) -> TrackResponse:
-    """Citizen confirms the fix (ticket closes) or says it is not fixed (ticket reopens)."""
-    grievance = _get_by_ticket(db, ticket_id)
+def require_citizen(grievance: Grievance, token: Optional[str]) -> None:
+    """With CITIZEN_OTP_REQUIRED, citizen actions need the token from a WhatsApp code."""
+    if get_settings().citizen_otp_required and not otp.check_token(token, grievance.id):
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Verify your mobile number with the one-time code sent on WhatsApp first.",
+        )
+
+
+def apply_citizen_feedback(
+    db: Session,
+    grievance: Grievance,
+    satisfied: bool,
+    reason: Optional[str],
+    comment: Optional[str],
+    channel: str,
+    notify: bool = True,
+) -> Grievance:
+    """The citizen's verdict on a reported fix, from the web page or from WhatsApp.
+
+    Satisfied -> closed (the only closing path); not satisfied -> reopened. Commits.
+    """
     latest = db.execute(
         select(GrievanceResolution)
         .where(GrievanceResolution.grievance_id == grievance.id)
@@ -430,25 +455,44 @@ def citizen_feedback(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Feedback opens once the department reports the problem resolved."
         )
-    if not payload.satisfied and payload.reason is None:
+    if not satisfied and reason is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tell us why it is not resolved.")
 
-    comment = redact(payload.comment).redacted_text if payload.comment else None
-    latest.citizen_satisfied = payload.satisfied
-    latest.feedback_reason = None if payload.satisfied else payload.reason
+    comment = redact(comment).redacted_text if comment else None
+    latest.citizen_satisfied = satisfied
+    latest.feedback_reason = None if satisfied else reason
     latest.feedback_comment_redacted = comment
     latest.feedback_at = datetime.now(timezone.utc)
-    if payload.satisfied:
+    via = "" if channel == "web" else f" (via {channel})"
+    if satisfied:
         _close_on_citizen_confirmation(grievance)
-        action, reason = "closed", "Citizen confirmed the problem is resolved."
+        action, text = "closed", f"Citizen confirmed the problem is resolved{via}."
     else:
         grievance.status = GrievanceStatusEnum.reopened
-        label = FEEDBACK_REASONS[payload.reason or "other"][0]
+        label = FEEDBACK_REASONS[reason or "other"][0]
         action = "reopened"
-        reason = f"Citizen says not resolved: {label}." + (f" Comment: {comment}" if comment else "")
-    db.add(AuditLog(grievance_id=grievance.id, action=action, actor="citizen", reason=reason))
+        text = f"Citizen says not resolved{via}: {label}." + (f" Comment: {comment}" if comment else "")
+    db.add(AuditLog(grievance_id=grievance.id, action=action, actor="citizen", reason=text))
     db.commit()
     db.refresh(grievance)
+    if notify:
+        messaging.notify_status(grievance.id, action)
+    return grievance
+
+
+@router.post("/track/{ticket_id}/feedback", response_model=TrackResponse)
+def citizen_feedback(
+    ticket_id: str,
+    payload: FeedbackRequest,
+    db: Session = Depends(get_db),
+    x_citizen_token: Optional[str] = Header(default=None),
+) -> TrackResponse:
+    """Citizen confirms the fix (ticket closes) or says it is not fixed (ticket reopens)."""
+    grievance = _get_by_ticket(db, ticket_id)
+    require_citizen(grievance, x_citizen_token)
+    grievance = apply_citizen_feedback(
+        db, grievance, payload.satisfied, payload.reason, payload.comment, channel="web"
+    )
     return _track(db, grievance)
 
 

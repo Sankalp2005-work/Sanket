@@ -14,7 +14,7 @@ classification is done by the offline Sentinel. Ticket numbers in the images are
 
 ![Live triage while typing](docs/screenshots/01_intake_live_triage.jpg)
 
-- **Tabs:** Text, Voice Note (ASR), Civic Photo (Vision); language auto-detect (Devanagari / Latin).
+- **Tabs:** Text, Voice Note, Civic Photo (Vision); language auto-detect (Devanagari / Latin).
 - **Live AI triage panel** (re-analysed 350 ms after typing stops, nothing stored):
   - decision banner: *Would auto-route* or *Would go to human review*, with the reason;
   - **confidence gate meter**: the weakest critical field against the threshold line (0.85 / 0.78 here);
@@ -25,6 +25,10 @@ classification is done by the offline Sentinel. Ticket numbers in the images are
 ![Prompt-injection guard in the live panel](docs/screenshots/02_intake_injection_guard.jpg)
 
 - **Injection guard:** text addressed to the AI triggers a red line, the gate drops to 0.20 and the decision becomes human review. The department bars still show the real complaint (Jal Nigam).
+
+![Voice tab: browser dictation](docs/screenshots/09_intake_voice_dictation.jpg)
+
+- **Voice Note:** *Speak your complaint* uses the browser's speech service (no ASR key); the words appear in an editable box, the same live triage runs on them, and a note says whether the text is the recogniser's (with its confidence) or corrected by the citizen. An audio clip can still be recorded or uploaded for server-side Whisper.
 
 ---
 
@@ -62,6 +66,16 @@ classification is done by the offline Sentinel. Ticket numbers in the images are
 - **Stage** in Hindi first, then English; department, district, category, filed date, **due date** (and a *past the deadline* badge when overdue).
 - **Timeline:** received → sent to the department → department reported it resolved → reopened on your feedback → … → closed after your confirmation.
 - **Department's reply**, then *"क्या आपकी समस्या हल हो गई? · Is your problem solved?"*: **Yes** closes the complaint; **No** asks for a reason (no one visited, problem still there, …) and an optional comment (redacted), and reopens it.
+
+## Screen 4b: Sahayak 24×7, the citizen's AI helpline (`/sahayak/:ticket`)
+
+![Sahayak voice call about a complaint](docs/screenshots/10_sahayak_call.jpg)
+
+- Opened from the receipt (*"AI सहायक से बात करें"*) or the tracking page; or enter the ticket number on `/sahayak`. No login and no phone number.
+- **Call view:** animated voice indicator, status (*speaking / listening / thinking*), call timer, and an engine badge (the AI model, or *Offline engine*).
+- The assistant greets in Hindi, speaks each reply aloud and listens again (hands-free); tapping **Speak** while it talks interrupts it. Language toggle हिंदी / English, voice on/off, suggestion chips, and a text box for typing.
+- Details the citizen adds show *"✓ अधिकारी के लिए जोड़ा गया · Added for the officer"*; the officer sees them in the ticket's audit timeline. Ending the call shows how many details reached the officer.
+- A standing note says it is an AI assistant and not to share Aadhaar, phone numbers or OTPs.
 
 ---
 

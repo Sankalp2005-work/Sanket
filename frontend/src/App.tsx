@@ -4,10 +4,12 @@ import { AppShell } from "@/components";
 import DomainAdminPage from "./app/admin/domain/page";
 import BriefingPage from "./app/briefing/page";
 import DashboardPage from "./app/dashboard/page";
+import WhatsAppDemoPage from "./app/demo/whatsapp/page";
 import GrievanceDetailPage from "./app/dashboard/[id]/page";
 import EvalPage from "./app/eval/page";
 import HeatmapPage from "./app/heatmap/page";
 import IntakePage from "./app/intake/page";
+import SahayakPage from "./app/sahayak/page";
 import HomePage from "./app/page";
 import TrackPage from "./app/track/page";
 
@@ -34,6 +36,9 @@ function AnimatedRoutes() {
           <Route path="/admin/domain" element={<DomainAdminPage />} />
           <Route path="/track" element={<TrackPage />} />
           <Route path="/track/:ticketId" element={<TrackPage />} />
+          <Route path="/sahayak" element={<SahayakPage />} />
+          <Route path="/sahayak/:ticketId" element={<SahayakPage />} />
+          <Route path="/demo/whatsapp" element={<WhatsAppDemoPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>

@@ -213,10 +213,25 @@ def _to_response(run: EvalRun) -> EvalRunResponse:
     )
 
 
+class OfflineEvalLLM:
+    """LLM stand-in that is always unreachable: the run measures the offline Sentinel engine.
+
+    Used by the "Re-run Evaluation" button by default. A full LLM run sends every gold case
+    to the provider (150 calls, ~1,500 tokens each), which free tiers such as Groq's
+    8,000 tokens/minute cannot finish within a web request; use scripts/run_eval.py for it.
+    """
+
+    model_version = "offline (LLM not called)"
+
+    def complete(self, messages: list[dict[str, str]]) -> str:
+        raise LLMCallError("Offline evaluation run: LLM intentionally not called")
+
+
 def run_evaluation_harness(
     db: Session,
     llm_client: Optional[LLMClient] = None,
     jsonl_path: Optional[Path] = None,
+    max_cases: Optional[int] = None,
 ) -> EvalRunResponse:
     """Run the real SANKET pipeline and the keyword baseline across the gold set.
 
@@ -225,6 +240,11 @@ def run_evaluation_harness(
     Sentinel-only metrics are always computed so the two engines can be compared.
     """
     cases = load_gold_cases_from_jsonl(db, jsonl_path=jsonl_path)
+    full_size = len(cases)
+    if max_cases and 0 < max_cases < full_size:
+        # Evenly spaced sample, so every department and language stays represented.
+        step = full_size / max_cases
+        cases = [cases[int(i * step)] for i in range(max_cases)]
     taxonomy = load_taxonomy_context(db, domain=EVAL_DOMAIN)
     sentinel = taxonomy.sentinel
     routing_cfg = load_routing_config()
@@ -423,6 +443,9 @@ def run_evaluation_harness(
             f"{llm_unavailable}/{n} LLM calls unreachable (Sentinel fallback), "
             f"{llm_invalid}/{n} invalid outputs (abstained)."
         )
+
+    if n < full_size:
+        notes = f"Sample of {n}/{full_size} gold cases (evenly spaced). " + (notes or "")
 
     eval_run = EvalRun(
         gold_set_size=n,

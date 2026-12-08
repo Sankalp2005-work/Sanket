@@ -87,7 +87,7 @@ def test_end_to_end_synthetic_pii_never_reaches_db_traces_or_llm():
 
 
 _CLOSER = "_close_on_citizen_confirmation"
-_CLOSER_CALLER = "citizen_feedback"
+_CLOSER_CALLER = "apply_citizen_feedback"
 
 
 def _assigns_closed(node: ast.AST) -> bool:
@@ -109,7 +109,8 @@ def test_no_auto_closure_code_path_exists():
     Checked on the syntax tree, not by text search:
     1. Every assignment of the closed status in backend/app sits inside one function,
        `_close_on_citizen_confirmation` (the enum definition itself is the only exception).
-    2. That function is called from exactly one place: the citizen-feedback endpoint.
+    2. That function is called from exactly one place: the citizen-feedback function shared
+       by the web page and WhatsApp (both need the citizen's own yes).
     """
     backend_app = REPO_ROOT / "backend" / "app"
     offenders: list[str] = []

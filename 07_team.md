@@ -23,7 +23,7 @@
 - **Academic Standing:** 4th-Year Computer Science & Engineering (B.Tech) student  
 - **Location & Eligibility:** Based in Uttar Pradesh (fully eligible under UP resident/student criteria)  
 - **Core Roles:**
-  - **Speech & Multimodal AI Pipeline:** Owning the `Whisper large-v3` / `IndicConformer` ASR integration, Awadhi/Bhojpuri dialect normalization, and `Qwen2.5-VL` civic-issue visual evidence tagging pipeline.
+  - **Speech & Multimodal AI Pipeline:** Owning the `Whisper large-v3` / `IndicConformer` ASR integration, Awadhi/Bhojpuri dialect normalization, browser dictation path, and the vision-model civic evidence tagging pipeline (Qwen on Groq).
   - **ML Modeling & Evaluation Harness:** Building the offline Sentinel classifier (phonetic cross-script TF-IDF + logistic regression, temperature-calibrated), tuning `BGE-M3` + `HDBSCAN` duplicate clustering, and running the evaluation harness: 150-case gold set, 52-case adversarial stress set, calibration and per-language equity slices.
 - **Relevant Experience:**
   - Experienced in building **scalable AI/ML and full-stack applications**, spanning end-to-end data pipelines, speech/NLP inference services, vector retrieval, and production-ready web APIs.
@@ -44,15 +44,15 @@ Shipping a multimodal AI system in 24 hours requires ruthless scope discipline a
 
 ### 24-Hour Build Strategy
 1. **Horizontal Slice First (Hours 0–8):** Stand up the end-to-end skeleton early—text input → PII redactor → `GrievanceObject` → PostgreSQL → basic Officer Queue—so a working pipeline exists by Hour 8.
-2. **Depth & Multimodal Layers (Hours 8–16):** Plug in `Whisper`/`IndicConformer` ASR, `Qwen2.5-VL` image tagging, `BGE-M3` + `HDBSCAN` deduplication, the rule-based urgency scorer, the offline Sentinel second key, and the `jansunwai_1076.yaml` ↔ `up_tourism.yaml` switcher.
+2. **Depth & Multimodal Layers (Hours 8–16):** Plug in `Whisper`/`IndicConformer` ASR, vision-model image tagging, `BGE-M3` + `HDBSCAN` deduplication, the rule-based urgency scorer, the offline Sentinel second key, and the `jansunwai_1076.yaml` ↔ `up_tourism.yaml` switcher.
 3. **Eval, Polish & One-Command Demo Seed (Hours 16–24):** Run the eval harness (gold + stress sets), lock the **One-Command Demo Seed** (`npm start -- --seed`) so judges can reset and replay all 1,500 complaints deterministically, and rehearse the live text, voice and photo demos.
 
 ### Risk Mitigation & Explicit Fallbacks
 
 | Risky Component | Primary Plan | 24-Hour Fallback (If Blocked) |
 | :--- | :--- | :--- |
-| **Awadhi/Bhojpuri ASR Latency or GPU Quota** | `Whisper large-v3` / `IndicConformer` live inference | Low transcription confidence sends the ticket to an officer instead of dropping it; text intake keeps working |
-| **Vision LLM (`Qwen2.5-VL`) Rate Limits** | Live `Qwen2.5-VL` API/local inference | A vision failure sends the ticket to an officer instead of dropping it; text intake keeps working |
+| **Awadhi/Bhojpuri ASR Latency or GPU Quota** | `Whisper large-v3` (Groq) / `IndicConformer` | Browser dictation needs no ASR key; low transcription confidence sends the ticket to an officer |
+| **Vision model rate limits** | Live vision model via the provider API (Groq) | Photo still filed: its caption is classified; without a caption it goes to an officer |
 | **`HDBSCAN` Tuning on Small Batches** | `HDBSCAN` on cosine distance (`min_cluster_size=2`, `min_samples=1`) within a 30-day, same-department, same-district window; members must reach cosine ≥ 0.78 | Local 1024-d embedding when the hosted `BGE-M3` endpoint is unreachable |
 | **Live Cost / Internet Instability at Venue** | Cloud LLM + Langfuse live tracing | Offline Sentinel classifies behind the same confidence gate (₹0); traces and costs are written to PostgreSQL |
 

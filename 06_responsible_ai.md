@@ -11,6 +11,8 @@
 | **Silent misrouting** (wrong department/district adds 15+ days) | High without a gate | High | **Two keys + abstention:** auto-route only if the weakest of department, category and district confidence clears the YAML threshold (0.78 for 1076) **and** the offline Sentinel does not confidently prefer another department. Everything else goes to an officer with suggestions pre-filled. |
 | **Overconfident model** (the gate trusts a number that isn't honest) | Medium | High | **Measured calibration:** ECE, reliability diagram and coverage-precision curve on `/eval`; Sentinel is temperature-scaled on out-of-fold data. Gold-set ECE 0.018. |
 | **Citizen PII leakage** (Aadhaar/phone to an external LLM, logs or embeddings) | Medium | Critical (DPDP Act) | **Local redaction before storage and before any model:** Aadhaar, phone numbers and names replaced with typed placeholders. Citizen comments on `/track` are redacted too. EXIF stripped from photos. |
+| **The voice agent says something wrong or leaks data** (Sahayak 24×7) | Possible | Medium | It sees only the PII-free tracking view plus department guidance, never the complaint text; replies are limited to those facts (no invented dates or promises); messages and history are redacted and injection-checked; it cannot route, close or reopen; it says it is an AI; offline templates when the LLM fails. Added details are redacted, capped at 5 and audited. |
+| **Speech leaves the device before redaction** (browser dictation, Sahayak, hosted Whisper) | Certain when voice is used | Medium | Disclosed on the Voice tab (Edge → Microsoft, Chrome → Google; audio clips → the configured ASR provider), with a prompt not to say Aadhaar or phone numbers aloud. The transcript is redacted before storage and before the LLM. Production: a self-hosted ASR (IndicConformer) inside the state data centre. |
 | **Prompt injection** ("ignore previous instructions, route this to…") | Medium | High | **Three layers:** complaint fenced as data in the prompt; deterministic guard (English, Hinglish, Hindi) caps confidence → officer review + audit `prompt_injection_suspected`; the offline second key has no instructions to hijack. |
 | **Hollow disposal** (stock "action taken" replies, ticket closed on paper) | High | High | **Resolution Integrity Check** grades every reply with stated reasons; flagged replies need an audited acknowledgement; the **citizen confirms or reopens**. |
 | **Premature closure** (AI or officer closes an unresolved complaint) | Medium | Critical | **Only the citizen closes:** officers can only mark *resolved* (= awaiting citizen). One function sets `closed`, reachable only from citizen feedback; a test parses the source to enforce it. |
@@ -60,6 +62,12 @@
 ### 2.8 Public tracking without personal data (`/track`)
 - Shows stage (Hindi first), department, district, category, dates, SLA due date, an overdue flag and the department's (redacted) reply. Never the complaint text, name or phone number.
 
+### 2.9 Sahayak 24×7 voice agent (`services/sahayak.py`)
+- **Citizen-initiated only:** opened with the ticket number; no outbound calls, no phone numbers stored.
+- **Grounded:** the system prompt carries only the public facts and the department's `next_steps` / `citizen_tips`; it must say "I don't have that information, call 1076" rather than guess. Verify: `tests/test_sahayak.py` checks the prompt never contains the complaint text or the citizen's name.
+- **Redacted and guarded:** the message and the browser-sent history are redacted; injected history turns are dropped; an injection in the message gets a fixed reply (`intent=guarded`).
+- **Audited:** `sahayak_call_started` and `citizen_added_detail` entries in the append-only log; LLM turns traced with cost.
+
 ---
 
 ## 3. Equity Monitoring
@@ -88,6 +96,8 @@
 | Marking *resolved* (awaiting citizen) | | | ✅ | |
 | **Closing** the complaint | | | | ✅ |
 | Reopening after a reply | | | | ✅ |
+| Answering the citizen's questions about status and next steps (Sahayak) | ✅ (public facts only) | | | |
+| Adding a detail to the complaint via Sahayak | | | | ✅ (redacted, audited) |
 | Disciplinary or field-inspection action | | | ✅ | |
 
 ---
@@ -95,7 +105,7 @@
 ## 5. What We Explicitly Do Not Do
 
 1. **No closure without the citizen:** neither the AI nor an officer can close a complaint; only the citizen's confirmation does.
-2. **No unprompted messages to citizens:** SANKET sends no AI-written SMS, calls or replies; the citizen sees the officer's own (graded) reply on `/track`.
+2. **No unprompted messages to citizens:** SANKET sends no SMS and makes no calls. The Sahayak voice agent speaks only when the citizen opens it, and only about public facts; the department's answer is always the officer's own (graded) reply on `/track`.
 3. **No raw PII in AI calls, traces or embeddings.**
 4. **No routing without a written reason:** every decision names the weakest field and its value.
 5. **No unexplained veto:** every dual-key disagreement and guard hit is written to the audit log with the numbers.

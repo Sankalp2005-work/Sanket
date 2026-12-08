@@ -263,7 +263,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     # 1. Clean application tables (TRUNCATE bypasses row-level delete trigger safely for reset)
     session.execute(
         text(
-            "TRUNCATE TABLE grievance_resolutions, ai_call_traces, eval_runs, eval_gold_cases, "
+            "TRUNCATE TABLE otp_challenges, citizen_contacts, grievance_resolutions, ai_call_traces, eval_runs, eval_gold_cases, "
             "duplicate_cluster_members, duplicate_clusters, grievance_embeddings, "
             "grievance_field_confidence, audit_log, grievances RESTART IDENTITY CASCADE;"
         )

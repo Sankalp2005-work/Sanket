@@ -1,6 +1,5 @@
 import json
 import logging
-import re
 import time
 from dataclasses import dataclass, field
 from typing import Optional
@@ -26,6 +25,7 @@ from app.services.deduplicator import embed_and_deduplicate
 from app.services.domain_loader import get_active_domain_runtime, get_domain_runtime_by_name
 from app.services.geo_gazetteer import DistrictMatch, detect_district
 from app.services.injection_guard import GUARD_VERSION, cap_confidences, scan_for_injection
+from app.services.json_reply import parse_json_reply
 from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
 from app.services.router import route_grievance
 from app.services.sentinel import (
@@ -38,7 +38,6 @@ from app.services.sentinel import (
 
 logger = logging.getLogger(__name__)
 
-_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 # District confidence when the text explicitly names a different district than the LLM chose.
 _DISTRICT_CONFLICT_CAP = 0.30
@@ -378,9 +377,8 @@ def _extract_json_and_validate(
     raw_output: str,
     taxonomy: TaxonomyContext,
 ) -> tuple[GrievanceObject, Department, Optional[District], Optional[Block]]:
-    cleaned = _JSON_FENCE_RE.sub("", raw_output).strip()
     try:
-        parsed = json.loads(cleaned)
+        parsed = parse_json_reply(raw_output)
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON: {exc}") from exc
 
@@ -448,7 +446,9 @@ def canonicalise_grievance(
     if grievance is None:
         return False
 
-    client = llm_client or get_llm_client()
+    # A citizen is waiting for the ticket: on a provider rate limit, wait once briefly and then let
+    # the offline Sentinel decide behind the same gate, instead of leaving the ticket pending.
+    client = llm_client or get_llm_client(rate_limit_retries=1, max_retry_wait_seconds=4.0)
     taxonomy = load_taxonomy_context(db, domain=domain)
     grievance.domain = taxonomy.domain_name
     if not taxonomy.departments_by_code:
@@ -464,6 +464,21 @@ def canonicalise_grievance(
         )
         db.commit()
         return False
+
+    if not getattr(client, "is_configured", True) and sentinel_fallback and taxonomy.sentinel is not None:
+        # No LLM key: classify offline straight away. Nothing is sent anywhere, so no
+        # failed call is traced (it would inflate the error rate on the system-health card).
+        db.add(
+            AuditLog(
+                grievance_id=grievance.id,
+                action="llm_not_configured",
+                actor="ai",
+                model_version=getattr(client, "model_version", "unknown"),
+                reason="No LLM key configured — the offline Sentinel model classifies this grievance.",
+            )
+        )
+        db.commit()
+        return _canonicalise_with_sentinel(grievance, db, taxonomy)
 
     # Hard safety invariant: only post-redaction text (+ civic evidence tags) is ever sent to LLM
     messages = build_canonicalisation_messages(

@@ -17,12 +17,14 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
-from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate
+from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
 from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
 from app.services.canonicaliser import run_canonicalisation_background
+from app.services.dialect_normaliser import normalise_dialect
 from app.services.pii_redactor import RedactionResult, redact
 from app.services.ticket_id import detect_script_language, generate_ticket_id
 from app.services.vision_tagger import (
+    InvalidImageError,
     VisionCallError,
     VisionTaggerClient,
     get_vision_tagger_client,
@@ -254,6 +256,63 @@ async def submit_voice_grievance(
 
 
 @router.post(
+    "/voice-transcript",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_voice_transcript(
+    payload: VoiceTranscriptCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> GrievanceCreateResponse:
+    """Voice complaint dictated in the browser and confirmed by the citizen.
+
+    Works without any ASR key. The transcript then follows the voice pipeline: dialect
+    normalisation, PII redaction, classification and the confidence gate. A recogniser
+    confidence is kept only when the citizen submitted the transcript unchanged; a
+    corrected transcript is the citizen's own text, so no ASR confidence applies.
+    """
+    norm = normalise_dialect(payload.transcript)
+    redaction = redact(norm.normalized_text)
+    language = (
+        detect_script_language(redaction.redacted_text)
+        if payload.language_hint == "auto"
+        else payload.language_hint
+    )
+    confidence = (
+        round(payload.confidence, 4)
+        if payload.confidence and payload.confidence > 0 and not payload.edited
+        else None
+    )
+    how = "corrected by the citizen" if payload.edited else "confirmed by the citizen"
+    conf_note = f"conf={confidence:.2f}" if confidence is not None else "no recogniser confidence"
+    grievance = _persist_grievance_with_audit(
+        db,
+        raw_text_redacted=redaction.redacted_text,
+        input_mode=InputModeEnum.voice,
+        language=language,
+        initial_status=GrievanceStatusEnum.pending,
+        created_reason=(
+            f"Voice grievance dictated in the browser ({payload.engine[:64]}), transcript "
+            f"{how} ({conf_note}"
+            + (f"; dialect mappings: {', '.join(norm.applied_mappings)}" if norm.applied_mappings else "")
+            + ")"
+        ),
+        redaction=redaction,
+        transcription_confidence=confidence,
+    )
+    background_tasks.add_task(run_canonicalisation_background, grievance.id)
+    return GrievanceCreateResponse(
+        ticket_id=grievance.ticket_id,
+        grievance_id=grievance.id,
+        status=grievance.status.value,
+        detected_language=grievance.language,
+        redacted_text=grievance.raw_text_redacted,
+        transcription_confidence=confidence,
+    )
+
+
+@router.post(
     "/photo",
     response_model=GrievanceCreateResponse,
     status_code=status.HTTP_201_CREATED,
@@ -299,7 +358,40 @@ async def submit_photo_grievance(
         vision_res = await asyncio.to_thread(
             tag_civic_image, image_bytes=image_bytes, vision_client=vision_client
         )
+    except InvalidImageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     except VisionCallError as exc:
+        if redacted_caption:
+            # The citizen described the problem: classify the caption like a text complaint.
+            # No vision confidence is stored, so the gate judges the text alone; the photo
+            # tagging failure is audited for the officer.
+            grievance = _persist_grievance_with_audit(
+                db,
+                raw_text_redacted=redacted_caption,
+                input_mode=InputModeEnum.photo,
+                language=detect_script_language(redacted_caption),
+                initial_status=GrievanceStatusEnum.pending,
+                created_reason="Civic photo uploaded with caption (vision tagging unavailable)",
+                redaction=redaction,
+                evidence_tags=[],
+                tag_confidence=None,
+                failure_audit_action="vision_unavailable",
+                failure_audit_reason=(
+                    f"Image tagging unavailable ({exc}); classifying from the citizen's caption."
+                ),
+            )
+            background_tasks.add_task(run_canonicalisation_background, grievance.id)
+            return GrievanceCreateResponse(
+                ticket_id=grievance.ticket_id,
+                grievance_id=grievance.id,
+                status=grievance.status.value,
+                detected_language=grievance.language,
+                redacted_text=grievance.raw_text_redacted,
+                evidence_tags=[],
+            )
         reason = f"Image vision tagging failed ({exc}); routed to human review queue."
         fallback_text = redacted_caption or "[IMAGE_TAGGING_FAILED — HUMAN VISUAL REVIEW REQUIRED]"
         grievance = _persist_grievance_with_audit(
