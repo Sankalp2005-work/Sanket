@@ -74,6 +74,12 @@ def privacy_notice() -> dict:
             "speech-to-text receives the audio to transcribe it. Messages go through WhatsApp (Meta), a DLT-registered "
             "SMS gateway and a voice-call provider. Nothing is sold or used for advertising."
         ),
+        "processors_hi": (
+            "लिखित शिकायत का निजी जानकारी से मुक्त पाठ वर्गीकरण, मिलती-जुलती शिकायतों की पहचान "
+            "और अनुवाद की सेवाओं को भेजा जाता है। आवाज़ को लिखित रूप देने वाली सेवा को ऑडियो मिलता है। "
+            "संदेश भेजने के लिए व्हाट्सऐप, एसएमएस और फ़ोन सेवा का उपयोग होता है। "
+            "जानकारी बेची नहीं जाती और विज्ञापन में उपयोग नहीं होती।"
+        ),
         "rights_hi": [
             "सहमति कभी भी वापस लें: WhatsApp पर STOP भेजें",
             "अपना नंबर मिटवाएँ: WhatsApp पर DELETE भेजें, या ट्रैकिंग पेज पर 'मेरा नंबर हटाएँ'",

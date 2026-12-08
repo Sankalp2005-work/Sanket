@@ -129,7 +129,7 @@ async def verify_number(p, ticket, phone):
     await p.type_into('input[aria-label="One-time code"]', code)
     await p.wait_enabled("Verify", 5)
     await p.click_text("Verify")
-    return await p.wait_text("सत्यापित नंबर", 10)
+    return await p.wait_text("Verified number", 10)
 
 
 async def main():
@@ -158,6 +158,16 @@ async def main():
             p = Page(ws)
             reader = asyncio.create_task(p.reader())
             await p.send("Page.enable"); await p.send("Runtime.enable")
+
+            # Use one language during the workflow checks, while covering the public switch.
+            await p.goto("/")
+            await p.wait_text("अपनी समस्या हमें बताइए", 10)
+            initial_hindi = await p.js("document.documentElement.lang === 'hi'")
+            await p.js("document.querySelector('[data-testid=language-toggle]').click()")
+            switched = await p.wait_text("Tell us what needs fixing", 10)
+            await p.goto("/")
+            check("home language switch persists after reload",
+                  initial_hindi and switched and await p.js("document.documentElement.lang === 'en'"))
 
             # Landing and read-only pages
             for path, text, name in [("/", "SANKET", "01_home"), ("/dashboard", "Disposal quality", "02_dashboard"),
@@ -189,7 +199,7 @@ async def main():
             # Intake: voice tab, browser dictation path (the transcript is typed here because a
             # headless browser has no microphone; a spoken transcript lands in the same box)
             await p.goto("/intake")
-            await p.click_text("Voice Note")
+            await p.click_text("Voice note")
             ok = await p.wait_text("Speak your complaint", 8) or await p.wait_text("Browser dictation is not available", 2)
             check("voice tab offers browser dictation", ok)
             if await p.js("!!document.querySelector('textarea[aria-label=\"Dictated complaint\"]')"):
@@ -226,7 +236,7 @@ async def main():
 
             # Citizen: track, reopen
             await p.goto(f"/track/{tid}")
-            ok = await p.wait_text("आपकी पुष्टि की प्रतीक्षा", 12)
+            ok = await p.wait_text("Awaiting your confirmation", 12)
             no_pii = not await p.js("document.body.innerText.includes('paani nahi aa raha')")
             await asyncio.sleep(0.4); await p.shot("11_track_awaiting")
             check("track page: awaiting confirmation, complaint text not shown", ok and no_pii)
@@ -236,13 +246,13 @@ async def main():
                 ok = await verify_number(p, tid, f"9{random.randint(100000000, 999999999)}")
                 await asyncio.sleep(0.4); await p.shot("11b_track_verified_whatsapp_otp")
                 check("citizen verifies their number with the WhatsApp code", ok)
-            await p.click_text("नहीं · No")
-            await p.wait_text("कारण चुनें", 5)
+            await p.click_text("No, still a problem")
+            await p.wait_text("Tell us why", 5)
             await p.js("document.querySelector('input[name=reason]').click()")
             await p.type_into("textarea", "Koi nahi aaya, 9876501234 par call karein")
             await asyncio.sleep(0.3)
-            await p.click_text("शिकायत फिर से खोलें")
-            ok = await p.wait_text("पुनः खोली गई", 10)
+            await p.click_text("Reopen complaint")
+            ok = await p.wait_text("Your complaint was reopened", 10)
             await asyncio.sleep(0.4); await p.shot("12_track_reopened")
             check("citizen reopens from the page", ok)
 
@@ -255,9 +265,9 @@ async def main():
             ok = await p.wait_text("Waiting for the citizen", 10)
             check("officer resolves the reopened ticket", ok)
             await p.goto(f"/track/{tid}")
-            await p.wait_text("क्या आपकी समस्या हल हो गई", 12)
-            await p.click_text("हाँ, हल हो गई")
-            ok = await p.wait_text("बंद", 10) and await p.wait_text("पुष्टि के बाद शिकायत बंद", 5)
+            await p.wait_text("Is your problem solved?", 12)
+            await p.click_text("Yes, solved")
+            ok = await p.wait_text("The complaint was closed after your confirmation", 10)
             await asyncio.sleep(0.4); await p.shot("13_track_closed")
             check("citizen confirms → closed", ok)
             ok = await p.wait_text("Your number", 5) and await p.wait_text("Privacy notice", 5)
@@ -279,18 +289,18 @@ async def main():
                 check("number verified before adding details", await verify_number(p, stid, owner_phone))
             await p.js("""window.speechSynthesis && (window.speechSynthesis.speak = (u) => setTimeout(() => u.onend && u.onend(), 30))""")
             await p.click_text("Talk to Sahayak")
-            ok = await p.wait_text("SANKET सहायक हूँ", 15)
-            check("Sahayak call opens from the track page with a Hindi greeting", ok)
+            ok = await p.wait_text("I’m SANKET Sahayak", 15)
+            check("Sahayak call opens with a greeting in the selected interface language", ok)
             sent = 'document.querySelectorAll("[data-role=assistant]").length'
             before = await p.js(sent) or 0
             await p.type_into('input[aria-label="Message to Sahayak"]', "मेरी शिकायत कब तक हल होगी?")
-            await p.click_text("भेजें")
+            await p.click_text("Send")
             end = time.time() + 30
             while time.time() < end and (await p.js(sent) or 0) <= before:
                 await asyncio.sleep(0.3)
             check("Sahayak answers a typed Hindi question", (await p.js(sent) or 0) > before)
             await p.type_into('input[aria-label="Message to Sahayak"]', "Transformer Lanka gate ke saamne hai aur 200 ghar andhere mein hain")
-            await p.click_text("भेजें")
+            await p.click_text("Send")
             ok = await p.wait_text("Added for the officer", 30)
             await asyncio.sleep(0.4); await p.shot("15_sahayak_call")
             check("detail added for the officer from the call", ok)
@@ -341,7 +351,7 @@ async def main():
 
             # Loop health: overdue, escalated, awaiting the citizen, callback list, by channel + by source.
             await p.goto("/loops")
-            ok = await p.wait_text("Loop Health", 10) and await p.wait_text("Every channel closes the same loop", 15)
+            ok = await p.wait_text("Follow-up operations", 10) and await p.wait_text("Every channel closes the same loop", 15)
             await p.click_text("Run sweep now")
             ok = ok and await p.wait_text("sent to the callback list", 30)
             ok = ok and await p.wait_text("Phone call (IVR)", 10) and await p.js("!!document.querySelector('[data-testid=\"source-qr\"]')")
@@ -356,7 +366,7 @@ async def main():
             check("privacy notice page: DPDP Act, itemised, delete-your-number right", ok)
 
             await p.goto("/track/SANKET-2026-ZZZZZZ")
-            check("unknown ticket message", await p.wait_text("कोई शिकायत नहीं मिली", 10))
+            check("unknown ticket message", await p.wait_text("Check the ticket number on your receipt", 10))
             reader.cancel()
     finally:
         proc.terminate()

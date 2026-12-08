@@ -997,6 +997,7 @@ export interface SahayakStartResponse {
   district: string | null;
   category: string | null;
   due_on_hi: string | null;
+  due_on_en?: string | null;
   overdue: boolean;
 }
 
@@ -1015,8 +1016,8 @@ export interface SahayakTurnResponse {
   note_blocked?: boolean;
 }
 
-export function startSahayak(ticketId: string): Promise<SahayakStartResponse> {
-  return apiRequest<SahayakStartResponse>(`/sahayak/${encodeURIComponent(ticketId.trim())}/start`, {
+export function startSahayak(ticketId: string, language: "hi" | "en" = "hi"): Promise<SahayakStartResponse> {
+  return apiRequest<SahayakStartResponse>(`/sahayak/${encodeURIComponent(ticketId.trim())}/start?language=${language}`, {
     method: "POST",
   });
 }
@@ -1264,6 +1265,7 @@ export interface PrivacyNotice {
   contact: string;
   items: PrivacyNoticeItem[];
   processors_en: string;
+  processors_hi?: string;
   rights_hi: string[];
   rights_en: string[];
   law: string;

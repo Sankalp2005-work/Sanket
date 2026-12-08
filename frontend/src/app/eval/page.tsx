@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -101,6 +103,7 @@ function SliceTable({
 }
 
 export default function EvalPage() {
+  const { t } = useLocale();
   const [scorecard, setScorecard] = useState<EvalRunResponse | null>(null);
   const [costMeter, setCostMeter] = useState<CostMeterResponse | null>(null);
   const [systemHealth, setSystemHealth] =
@@ -178,9 +181,7 @@ export default function EvalPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-            Live Evaluation Scorecard & Equity Breakdown
-          </h1>
+          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>{t("मॉडल मूल्यांकन और समूहवार परिणाम", "Live Evaluation Scorecard & Equity Breakdown")}</h1>
           <p
             style={{
               margin: "4px 0 0",
@@ -204,7 +205,7 @@ export default function EvalPage() {
 
       {error && (
         <ErrorBanner
-          title="Evaluation Error"
+          title={t("मूल्यांकन में समस्या", "Evaluation Error")}
           message={error}
           onRetry={() => void loadScorecard()}
         />
@@ -216,7 +217,7 @@ export default function EvalPage() {
 
       {!loading && !scorecard && (
         <EmptyState
-          title="No evaluation run recorded yet"
+          title={t("अभी कोई मूल्यांकन दर्ज नहीं है", "No evaluation run recorded yet")}
           description="Click 'Re-run Evaluation' above to execute the pipeline across eval/gold_set.jsonl."
           actionLabel="Run Evaluation Now"
           onAction={() => void handleRunEval()}
@@ -358,11 +359,11 @@ export default function EvalPage() {
           )}
 
           <SliceTable
-            title="Language Equity Breakdown (Hindi / Awadhi / Bhojpuri / English)"
+            title={t("भाषावार परिणाम (हिन्दी, अवधी, भोजपुरी, अंग्रेज़ी)", "Language Equity Breakdown (Hindi / Awadhi / Bhojpuri / English)")}
             slices={scorecard.by_language}
           />
           <SliceTable
-            title="District Equity Breakdown"
+            title={t("ज़िलावार परिणाम", "District Equity Breakdown")}
             slices={scorecard.by_district}
           />
         </>

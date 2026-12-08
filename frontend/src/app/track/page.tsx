@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -31,10 +33,10 @@ const label: CSSProperties = {
   color: "var(--text-muted)",
 };
 
-const ESCALATION_LABEL: Record<number, string> = {
-  1: "वरिष्ठ अधिकारी को भेजी गई (L2) · Escalated to the district nodal officer",
-  2: "ज़िलाधिकारी कार्यालय (L3) · Escalated to the DM's office",
-  3: "राज्य निगरानी प्रकोष्ठ (L4) · Escalated to the state monitoring cell",
+const ESCALATION_LABEL: Record<number, [string, string]> = {
+  1: ["वरिष्ठ अधिकारी को भेजी गई (L2)", "Escalated to the district nodal officer"],
+  2: ["ज़िलाधिकारी कार्यालय (L3)", "Escalated to the DM's office"],
+  3: ["राज्य निगरानी प्रकोष्ठ (L4)", "Escalated to the state monitoring cell"],
 };
 
 const STAGE_COLOR: Record<string, string> = {
@@ -66,12 +68,13 @@ const safetyBanner = {
 } as const;
 
 export default function TrackPage() {
+  const { t } = useLocale();
   const params = useParams<{ ticketId?: string }>();
   const navigate = useNavigate();
   const [query, setQuery] = useState(params.ticketId ?? "");
   const [data, setData] = useState<TrackResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"not-found" | "unavailable" | null>(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -89,11 +92,7 @@ export default function TrackPage() {
       })
       .catch((err: unknown) => {
         if (request.signal.aborted) return;
-        setError(
-          err instanceof ApiError && err.statusCode === 404
-            ? "इस नंबर की कोई शिकायत नहीं मिली। रसीद पर नंबर जाँचें। · Check the ticket number on your receipt."
-            : "सेवा उपलब्ध नहीं है। फिर कोशिश करें। · Couldn’t load the complaint. Please try again."
-        );
+        setError(err instanceof ApiError && err.statusCode === 404 ? "not-found" : "unavailable");
       })
       .finally(() => {
         if (!request.signal.aborted) setLoading(false);
@@ -112,15 +111,12 @@ export default function TrackPage() {
   return (
     <div className="sanket-journey">
       <header className="sanket-journey-heading">
-        <h1>शिकायत की स्थिति · Track your complaint</h1>
-        <p>
-          अपना टिकट नंबर डालें। इस पेज पर कोई व्यक्तिगत जानकारी नहीं दिखाई जाती। · Enter your ticket
-          number. No personal details are shown on this page.
-        </p>
+        <h1>{t("शिकायत की स्थिति", "Track your complaint")}</h1>
+        <p>{t("अपना टिकट नंबर डालें। इस पेज पर कोई व्यक्तिगत जानकारी नहीं दिखाई जाती।", "Enter your ticket number. No personal details are shown on this page.")}</p>
       </header>
 
       <form className="sanket-track-form" onSubmit={onSearch}>
-        <label htmlFor="track-ticket">टिकट नंबर · <span lang="en">Ticket number</span></label>
+        <label htmlFor="track-ticket">{t("टिकट नंबर", "Ticket number")}</label>
         <div className="sanket-track-fields">
           <input
             className="citizen-ticket-input"
@@ -133,14 +129,18 @@ export default function TrackPage() {
             spellCheck={false}
             required
           />
-          <Button type="submit" loading={loading} disabled={!query.trim()}>
-            देखें · Track
-          </Button>
+          <Button type="submit" loading={loading} disabled={!query.trim()}>{t("देखें", "Track")}</Button>
         </div>
       </form>
 
-      {loading && <p role="status">शिकायत खोज रहे हैं… · Looking up your complaint…</p>}
-      {error && <p role="alert" style={{ margin: 0, color: "var(--error-text)" }}>{error}</p>}
+      {loading && <p role="status">{t("शिकायत खोज रहे हैं…", "Looking up your complaint…")}</p>}
+      {error && (
+        <p role="alert" style={{ margin: 0, color: "var(--error-text)" }}>
+          {error === "not-found"
+            ? t("इस नंबर की कोई शिकायत नहीं मिली। रसीद पर नंबर जाँचें।", "Check the ticket number on your receipt.")
+            : t("सेवा उपलब्ध नहीं है। फिर कोशिश करें।", "Couldn’t load the complaint. Please try again.")}
+        </p>
+      )}
 
       {data && <TrackDetails data={data} onUpdated={setData} />}
     </div>
@@ -148,6 +148,7 @@ export default function TrackPage() {
 }
 
 function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d: TrackResponse) => void }) {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const color = STAGE_COLOR[data.status] ?? "var(--status-auto-routed)";
   const [verified, setVerified] = useState(() => getCitizenToken(data.ticket_id) !== null);
@@ -158,8 +159,7 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <div style={{ display: "grid", gap: 2 }}>
             <span style={label}>{data.ticket_id}</span>
-            <strong style={{ fontSize: "1.25rem", color }}>{data.stage_hi}</strong>
-            <span style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>{data.stage_en}</span>
+            <strong style={{ fontSize: "1.25rem", color }}>{t(data.stage_hi, data.stage_en)}</strong>
           </div>
           {data.overdue && (
             <span
@@ -172,9 +172,7 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
                 fontSize: "0.75rem",
                 fontWeight: 700,
               }}
-            >
-              समय-सीमा पार · Past the deadline
-            </span>
+            >{t("समय-सीमा पार", "Past the deadline")}</span>
           )}
           {(data.escalation_level ?? 0) > 0 && data.status !== "closed" && (
             <span
@@ -189,28 +187,26 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
                 fontWeight: 700,
               }}
             >
-              ⬆ {ESCALATION_LABEL[Math.min(3, data.escalation_level ?? 0)]}
+              ⬆ {t(...ESCALATION_LABEL[Math.min(3, data.escalation_level ?? 0)])}
             </span>
           )}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
-          <Field k="विभाग · Department" v={data.department_name ?? "निर्धारण हो रहा है · Being assigned"} />
-          <Field k="ज़िला · District" v={data.district_name ?? "—"} />
-          <Field k="श्रेणी · Category" v={data.category ?? "—"} />
-          <Field k="दर्ज · Filed" v={`${fmtDate(data.filed_at)} (${data.days_open} दिन · days)`} />
-          <Field k="समय-सीमा · Due by" v={data.sla_due_at ? fmtDate(data.sla_due_at) : "—"} />
+          <Field k={t("विभाग", "Department")} v={data.department_name ?? t("निर्धारण हो रहा है", "Being assigned")} />
+          <Field k={t("ज़िला", "District")} v={data.district_name ?? "—"} />
+          <Field k={t("श्रेणी", "Category")} v={data.category ?? "—"} />
+          <Field k={t("दर्ज", "Filed")} v={`${fmtDate(data.filed_at)} (${t(`${data.days_open} दिन`, `${data.days_open} days`)})`} />
+          <Field k={t("समय-सीमा", "Due by")} v={data.sla_due_at ? fmtDate(data.sla_due_at) : "—"} />
         </div>
       </section>
 
       {data.timeline.some((e) => e.event === "safety_alert") && data.status !== "closed" && (
-        <div role="alert" data-testid="safety-alert" style={safetyBanner}>
-          🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
-        </div>
+        <div role="alert" data-testid="safety-alert" style={safetyBanner}>{t("🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें।", "If anyone is in danger, call 112 now.")}</div>
       )}
 
       {data.timeline.length > 0 && (
         <section style={card} aria-label="Timeline">
-          <span style={label}>क्या हुआ · What happened</span>
+          <span style={label}>{t("क्या हुआ", "What happened")}</span>
           <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
             {data.timeline.map((e, i) => (
               <li key={`${e.event}-${i}`} style={{ display: "grid", gridTemplateColumns: "14px 1fr", gap: 10 }}>
@@ -225,9 +221,9 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
                   }}
                 />
                 <div style={{ display: "grid" }}>
-                  <span style={{ fontSize: "0.9375rem" }}>{e.label_hi}</span>
+                  <span style={{ fontSize: "0.9375rem" }}>{t(e.label_hi, e.label_en)}</span>
                   <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                    {e.label_en} · {fmtDateTimeIN(e.at)}
+                    {fmtDateTimeIN(e.at)}
                   </span>
                 </div>
               </li>
@@ -242,20 +238,18 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "grid", gap: 2, flex: "1 1 260px" }}>
-            <strong style={{ fontSize: "0.9375rem" }}>सवाल है? SANKET सहायक से बात करें · 24×7</strong>
+            <strong style={{ fontSize: "0.9375rem" }}>{t("सहायक से पूछें", "Ask Sahayak")}</strong>
             <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-              AI voice assistant: what happens next, by when, what to do meanwhile, or add details for the officer.
+              {t("आगे क्या होगा और कब तक, जानें या अधिकारी के लिए जानकारी जोड़ें।", "Find out what happens next and when, or add details for the officer.")}
             </span>
           </div>
-          <Button onClick={() => navigate(`/sahayak/${data.ticket_id}`, { state: { autoStart: true } })}>
-            📞 बात करें · Talk to Sahayak
-          </Button>
+          <Button onClick={() => navigate(`/sahayak/${data.ticket_id}`, { state: { autoStart: true } })}>{t("📞 बात करें", "Talk to Sahayak")}</Button>
         </div>
       </section>
 
       {data.latest_reply && (
         <section style={card} aria-label="Department reply">
-          <span style={label}>विभाग का जवाब · Department's reply</span>
+          <span style={label}>{t("विभाग का जवाब", "Department's reply")}</span>
           <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>{data.latest_reply}</p>
         </section>
       )}
@@ -270,8 +264,8 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
         <section style={card}>
           <span style={{ fontSize: "0.9375rem" }}>
             {data.feedback.satisfied
-              ? "धन्यवाद। आपकी पुष्टि के बाद शिकायत बंद की गई। · Thank you. The complaint was closed after your confirmation."
-              : "आपकी शिकायत पुनः खोली गई और विभाग को वापस भेजी गई। · Your complaint was reopened and sent back to the department."}
+              ? t("धन्यवाद। आपकी पुष्टि के बाद शिकायत बंद की गई।", "Thank you. The complaint was closed after your confirmation.")
+              : t("आपकी शिकायत पुनः खोली गई और विभाग को वापस भेजी गई।", "Your complaint was reopened and sent back to the department.")}
           </span>
         </section>
       ) : null}
@@ -291,6 +285,7 @@ function MyNumberSection({
   verified: boolean;
   onErased: () => void;
 }) {
+  const { t } = useLocale();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
@@ -313,47 +308,33 @@ function MyNumberSection({
 
   return (
     <section style={{ ...card, gap: 8 }} aria-label="Your mobile number" data-testid="my-number">
-      <span style={label}>आपका नंबर · Your number</span>
+      <span style={label}>{t("आपका नंबर", "Your number")}</span>
       {done !== null ? (
         <span style={{ fontSize: "0.875rem" }} data-testid="number-erased">
-          आपका नंबर मिटा दिया गया ({done})। अब इस नंबर पर कोई संदेश या कॉल नहीं आएगी। · Your number was deleted
-          ({done}). You will get no more messages or calls on it.
+          {t(`आपका नंबर मिटा दिया गया (${done})। अब इस नंबर पर संदेश या कॉल नहीं आएगी।`,
+             `Your number was deleted (${done}). You will get no more messages or calls on it.`)}
         </span>
       ) : verified ? (
         confirming ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ fontSize: "0.875rem" }}>
-              पक्का? इसके बाद अपडेट और पुष्टि की कॉल नहीं आएगी। · Sure? You will stop getting updates and the
-              confirmation call.
-            </span>
-            <Button variant="destructive" onClick={erase} disabled={busy} data-testid="erase-confirm">
-              हाँ, मिटाएँ · Yes, delete
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>
-              रहने दें · Keep it
-            </Button>
+            <span style={{ fontSize: "0.875rem" }}>{t("पक्का? इसके बाद अपडेट और पुष्टि की कॉल नहीं आएगी।", "Sure? You will stop getting updates and the confirmation call.")}</span>
+            <Button variant="destructive" onClick={erase} disabled={busy} data-testid="erase-confirm">{t("हाँ, मिटाएँ", "Yes, delete")}</Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>{t("रहने दें", "Keep it")}</Button>
           </div>
         ) : (
           <div>
-            <Button variant="secondary" onClick={() => setConfirming(true)} data-testid="erase-number">
-              🗑 मेरा नंबर हटाएँ · Delete my number
-            </Button>
+            <Button variant="secondary" onClick={() => setConfirming(true)} data-testid="erase-number">{t("🗑 मेरा नंबर हटाएँ", "Delete my number")}</Button>
           </div>
         )
       ) : (
-        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-          नंबर हटाने के लिए ऊपर OTP से पुष्टि करें, या WhatsApp पर DELETE भेजें। · To delete your number, verify
-          it with the one-time code above, or send DELETE on WhatsApp.
-        </span>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("नंबर हटाने के लिए ऊपर OTP से पुष्टि करें, या WhatsApp पर DELETE भेजें।", "To delete your number, verify it with the one-time code above, or send DELETE on WhatsApp.")}</span>
       )}
       {error && (
         <span role="alert" style={{ fontSize: "0.8125rem", color: "var(--status-reopened)" }}>
           {error}
         </span>
       )}
-      <Link to="/privacy" style={{ fontSize: "0.8125rem" }}>
-        गोपनीयता सूचना · Privacy notice
-      </Link>
+      <Link to="/privacy" style={{ fontSize: "0.8125rem" }}>{t("गोपनीयता सूचना", "Privacy notice")}</Link>
     </section>
   );
 }
@@ -376,6 +357,7 @@ function FeedbackForm({
   onUpdated: (d: TrackResponse) => void;
   locked: boolean;
 }) {
+  const { t } = useLocale();
   const [unsolved, setUnsolved] = useState(false);
   const [reason, setReason] = useState<FeedbackReason | null>(null);
   const [comment, setComment] = useState("");
@@ -402,24 +384,17 @@ function FeedbackForm({
 
   return (
     <section style={card} aria-label="Confirm or reopen">
-      <strong style={{ fontSize: "1rem" }}>क्या आपकी समस्या हल हो गई? · Is your problem solved?</strong>
+      <strong style={{ fontSize: "1rem" }}>{t("क्या आपकी समस्या हल हो गई?", "Is your problem solved?")}</strong>
       {locked ? (
-        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">
-          🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp या SMS कोड से सत्यापित करें। · Verify your mobile number with the
-          WhatsApp or SMS code above first, so only you can close or reopen your complaint.
-        </p>
+        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">{t("🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp या SMS कोड से सत्यापित करें।", "Verify your mobile number with the WhatsApp or SMS code above first, so only you can close or reopen your complaint.")}</p>
       ) : !unsolved ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Button onClick={() => void send(true)} loading={sending}>
-            हाँ, हल हो गई · Yes, solved
-          </Button>
-          <Button variant="destructive" onClick={() => setUnsolved(true)} disabled={sending}>
-            नहीं · No, still a problem
-          </Button>
+          <Button onClick={() => void send(true)} loading={sending}>{t("हाँ, हल हो गई", "Yes, solved")}</Button>
+          <Button variant="destructive" onClick={() => setUnsolved(true)} disabled={sending}>{t("नहीं", "No, still a problem")}</Button>
         </div>
       ) : (
         <div style={{ display: "grid", gap: 10 }}>
-          <span style={{ fontSize: "0.875rem" }}>कारण चुनें · Tell us why</span>
+          <span style={{ fontSize: "0.875rem" }}>{t("कारण चुनें", "Tell us why")}</span>
           <div style={{ display: "grid", gap: 6 }}>
             {Object.entries(data.feedback_reasons).map(([code, [en, hi]]) => (
               <label key={code} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.875rem" }}>
@@ -429,7 +404,7 @@ function FeedbackForm({
                   checked={reason === code}
                   onChange={() => setReason(code as FeedbackReason)}
                 />
-                {hi} · {en}
+                {t(hi, en)}
               </label>
             ))}
           </div>
@@ -438,7 +413,7 @@ function FeedbackForm({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             maxLength={500}
-            placeholder="और कुछ बताना चाहें (वैकल्पिक) · Anything else (optional)"
+            placeholder={t("और कुछ बताना चाहें (वैकल्पिक)", "Anything else (optional)")}
             style={{
               backgroundColor: "var(--bg-canvas)",
               color: "var(--text-primary)",
@@ -450,16 +425,12 @@ function FeedbackForm({
             }}
           />
           <div style={{ display: "flex", gap: 10 }}>
-            <Button variant="destructive" onClick={() => void send(false)} disabled={!reason} loading={sending}>
-              शिकायत फिर से खोलें · Reopen complaint
-            </Button>
-            <Button variant="secondary" onClick={() => setUnsolved(false)} disabled={sending}>
-              वापस · Back
-            </Button>
+            <Button variant="destructive" onClick={() => void send(false)} disabled={!reason} loading={sending}>{t("शिकायत फिर से खोलें", "Reopen complaint")}</Button>
+            <Button variant="secondary" onClick={() => setUnsolved(false)} disabled={sending}>{t("वापस", "Back")}</Button>
           </div>
         </div>
       )}
-      {error && <p style={{ margin: 0, color: "var(--status-reopened)", fontSize: "0.8125rem" }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, color: "var(--status-reopened)", fontSize: "0.8125rem" }}>{error}</p>}
     </section>
   );
 }

@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useRef, useState } from "react";
 import { getRecognizerCtor, RECOGNITION_ERROR_TEXT, type Recognizer } from "@/lib/speech";
@@ -27,6 +29,7 @@ export function BrowserDictation({
   lang = "hi-IN",
   disabled = false,
 }: BrowserDictationProps) {
+  const { t } = useLocale();
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -137,7 +140,7 @@ export function BrowserDictation({
         aria-label="Dictated complaint"
         value={value.text}
         disabled={disabled}
-        placeholder="आप जो बोलेंगे, वह यहाँ लिखा दिखेगा · Your words appear here as you speak"
+        placeholder={t("आप जो बोलेंगे, वह यहाँ लिखा दिखेगा", "Your words appear here as you speak")}
         onChange={(e) =>
           onChange({ text: e.target.value, confidence: value.confidence, edited: true })
         }

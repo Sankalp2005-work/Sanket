@@ -1,4 +1,5 @@
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { useLocale } from "@/lib/locale";
 
 import type { GrievanceStatusValue } from "@/lib/api";
 
@@ -50,7 +51,18 @@ const STATUS_META: Record<
   },
 };
 
+const STATUS_HI: Record<GrievanceStatus, string> = {
+  pending: "प्रक्रिया जारी",
+  auto_routed: "विभाग को भेजी गई",
+  abstained: "अधिकारी समीक्षा",
+  overridden: "विभाग बदला गया",
+  resolved: "नागरिक की पुष्टि बाकी",
+  reopened: "फिर खुली",
+  closed: "बंद",
+};
+
 export function StatusChip({ status, loading = false }: StatusChipProps) {
+  const { t } = useLocale();
   if (loading) {
     return <LoadingSkeleton variant="block" lines={1} height={22} />;
   }
@@ -82,7 +94,7 @@ export function StatusChip({ status, loading = false }: StatusChipProps) {
           backgroundColor: meta.color,
         }}
       />
-      {meta.label}
+      {t(STATUS_HI[status], meta.label)}
     </span>
   );
 }

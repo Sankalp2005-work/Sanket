@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { useEffect, useState } from "react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -25,6 +27,7 @@ if (typeof window !== "undefined") {
  * Chrome, desktop Edge/Chrome); on iPhone it explains Share → Add to Home Screen instead.
  */
 export function InstallAppButton() {
+  const { t } = useLocale();
   const [, rerender] = useState(0);
   const [iosHint, setIosHint] = useState(false);
 
@@ -59,9 +62,7 @@ export function InstallAppButton() {
   if (!deferred) {
     return (
       <span style={{ display: "grid", gap: 4 }}>
-        <button type="button" style={style} onClick={() => setIosHint((v) => !v)}>
-          📲 फ़ोन पर ऐप की तरह जोड़ें · Add to home screen
-        </button>
+        <button type="button" style={style} onClick={() => setIosHint((v) => !v)}>{t("📲 फ़ोन पर ऐप की तरह जोड़ें", "Add to home screen")}</button>
         {iosHint && (
           <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
             Safari में Share ⬆️ दबाएँ, फिर “Add to Home Screen”.
@@ -83,8 +84,6 @@ export function InstallAppButton() {
           rerender((n) => n + 1);
         });
       }}
-    >
-      📲 फ़ोन पर ऐप की तरह जोड़ें · Add to home screen
-    </button>
+    >{t("📲 फ़ोन पर ऐप की तरह जोड़ें", "Add to home screen")}</button>
   );
 }

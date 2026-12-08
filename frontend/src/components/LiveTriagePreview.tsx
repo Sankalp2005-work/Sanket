@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ApiError, previewTriage, type TriagePreviewResponse } from "@/lib/api";
 import { UrgencyBadge, type UrgencyLevel } from "./UrgencyBadge";
@@ -81,6 +83,7 @@ export function LiveTriagePreview({
   subtitle = "Offline Sentinel model on this server · no LLM call · nothing stored until you submit",
   citizen = false,
 }: LiveTriagePreviewProps) {
+  const { t } = useLocale();
   const [result, setResult] = useState<TriagePreviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,16 +165,17 @@ export function LiveTriagePreview({
       {tooShort ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
           {citizen
-            ? "लिखना शुरू करें: यहाँ दिखेगा कि शिकायत किस विभाग और ज़िले को जाएगी। · Start typing to see which department and district it goes to."
+            ? t("लिखना शुरू करें: यहाँ दिखेगा कि शिकायत किस विभाग और ज़िले को जाएगी।", "Start typing to see which department and district it goes to.")
             : "Start typing. SANKET will show the department, district and urgency it would assign, and the words that drove the decision."}
         </p>
       ) : error ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
-          {citizen ? "अंदाज़ा अभी उपलब्ध नहीं, आप शिकायत फिर भी भेज सकते हैं। · " : ""}Preview unavailable: {error}. You can
-          still submit the complaint.
+          {citizen
+            ? t("अंदाज़ा अभी उपलब्ध नहीं है। आप फिर भी शिकायत भेज सकते हैं।", "The preview is unavailable. You can still submit your complaint.")
+            : `Preview unavailable: ${error}.`}
         </p>
       ) : !result ? (
-        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>Analysing…</p>
+        <p role="status" style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>{t("शिकायत देख रहे हैं…", "Checking the complaint…")}</p>
       ) : citizen ? (
         <CitizenSummary result={result} stale={loading} />
       ) : (
@@ -182,6 +186,7 @@ export function LiveTriagePreview({
 }
 
 function CitizenSummary({ result, stale }: { result: TriagePreviewResponse; stale: boolean }) {
+  const { t } = useLocale();
   const routed = result.decision === "auto_route";
   const hasSafety = (result.urgency.safety?.length ?? 0) > 0;
   const lead = result.has_signal ? result.ranking[0] : undefined;
@@ -192,53 +197,39 @@ function CitizenSummary({ result, stale }: { result: TriagePreviewResponse; stal
   return (
     <div style={{ display: "grid", gap: 10, opacity: stale ? 0.6 : 1, transition: "opacity 0.15s ease" }}>
       {hasSafety && (
-        <p role="alert" data-testid="live-safety-alert" style={{ ...line, color: "var(--status-reopened)", fontWeight: 700 }}>
-          🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
-        </p>
+        <p role="alert" data-testid="live-safety-alert" style={{ ...line, color: "var(--status-reopened)", fontWeight: 700 }}>{t("🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें।", "If anyone is in danger, call 112 now.")}</p>
       )}
-      <p style={line}>
-        🏢 विभाग · Department: <strong>{lead ? lead.name : "अभी तय नहीं · not clear yet"}</strong>
+      <p style={line}>{t("विभाग", "Department")}{" "}<strong>{lead ? lead.name : t("अभी तय नहीं", "not clear yet")}</strong>
       </p>
-      <p style={line}>
-        📍 ज़िला · District:{" "}
-        <strong>{district ?? "नहीं लिखा · not named"}</strong>
+      <p style={line}>{t("📍 ज़िला", "District:")}{" "}
+        <strong>{district ?? t("नहीं लिखा", "not named")}</strong>
         {!district && (
-          <span style={{ color: "var(--text-muted)" }}> (ज़िला और गाँव/वार्ड लिखें तो जल्दी पहुँचेगी · add your district)</span>
+          <span style={{ color: "var(--text-muted)" }}> {t("(ज़िला और गाँव या वार्ड लिखें)", "(add your district and village or ward)")}</span>
         )}
       </p>
       {lead && (
-        <p style={line}>
-          ⏱️ समय-सीमा · Due in: <strong>{result.urgency.sla_days} दिन · days</strong>
+        <p style={line}>{t("अनुमानित समय-सीमा", "Estimated deadline")}{" "}<strong>{result.urgency.sla_days} {t("दिन", "days")}</strong>
         </p>
       )}
       <p style={{ ...line, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
         {routed
-          ? "✓ सीधे विभाग को भेजी जाएगी। · It will go straight to the department."
-          : "👤 एक अधिकारी पढ़कर सही विभाग चुनेंगे। · An officer will read it and choose the department."}
+          ? t("✓ सीधे विभाग को भेजी जाएगी।", "It will go straight to the department.")
+          : t("👤 एक अधिकारी पढ़कर सही विभाग चुनेंगे।", "An officer will read it and choose the department.")}
       </p>
       {result.injection.suspected && (
         <p role="alert" style={{ ...line, fontSize: "0.8125rem", color: "var(--status-abstained)" }}>
-          Prompt-injection guard: an officer will confirm the department.
+          {t("शिकायत की विषयवस्तु की समीक्षा के बाद अधिकारी विभाग तय करेंगे।", "Prompt-injection guard: an officer will confirm the department.")}
         </p>
       )}
       {piiFound && (
-        <p style={{ ...line, fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-          🔒 आपका नंबर/नाम AI से छिपा दिया गया। · Your number/name is hidden from the AI.
-        </p>
+        <p style={{ ...line, fontSize: "0.8125rem", color: "var(--text-muted)" }}>{t("🔒 आपका नंबर/नाम AI से छिपा दिया गया।", "Your number/name is hidden from the AI.")}</p>
       )}
-      <details>
-        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--text-muted)", minHeight: 28 }}>
-          पूरा विश्लेषण · Full analysis
-        </summary>
-        <div style={{ marginTop: 10 }}>
-          <PreviewBody result={result} stale={false} />
-        </div>
-      </details>
     </div>
   );
 }
 
 function PreviewBody({ result, stale }: { result: TriagePreviewResponse; stale: boolean }) {
+  const { t } = useLocale();
   const routed = result.decision === "auto_route";
   const hasSafety = (result.urgency.safety?.length ?? 0) > 0;
   const piiEntries = Object.entries(result.pii_counts);
@@ -281,9 +272,7 @@ function PreviewBody({ result, stale }: { result: TriagePreviewResponse; stale: 
             role="alert"
             data-testid="live-safety-alert"
             style={{ fontSize: "0.8125rem", color: "var(--status-reopened)", fontWeight: 700 }}
-          >
-            🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
-          </span>
+          >{t("🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें।", "If anyone is in danger, call 112 now.")}</span>
         ) : null}
         {result.injection.suspected ? (
           <span

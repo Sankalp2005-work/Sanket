@@ -1,12 +1,12 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   BrowserDictation,
   Button,
-  ComplaintJourneyTracker,
-  ConfidenceBar,
   ErrorBanner,
   LiveTriagePreview,
   LoadingSkeleton,
@@ -35,9 +35,9 @@ import { displayDistrict } from "@/lib/districts";
 
 type InputTab = "text" | "voice" | "photo";
 const INTAKE_MODES = [
-  { id: "text", label: "लिखकर · Text" },
-  { id: "voice", label: "बोलकर · Voice Note" },
-  { id: "photo", label: "फ़ोटो · Photo" },
+  { id: "text", hi: "लिखकर", en: "Text" },
+  { id: "voice", hi: "बोलकर", en: "Voice note" },
+  { id: "photo", hi: "फ़ोटो", en: "Photo" },
 ] as const;
 
 // A QR poster or a link from a CSC/office can name the place: /intake?district=Lucknow&ward=12.
@@ -79,6 +79,7 @@ const safetyBanner = {
 } as const;
 
 export default function IntakePage() {
+  const { t } = useLocale();
   const [params] = useSearchParams();
   const prefix = placePrefix(params);
   const filingSource = detectFilingSource(params);
@@ -115,7 +116,6 @@ export default function IntakePage() {
   const navigate = useNavigate();
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [showTracker, setShowTracker] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const trimmedLength = text.trim().length;
@@ -124,26 +124,26 @@ export default function IntakePage() {
     if (err instanceof ApiError) {
       if (err.statusCode >= 500) {
         setErrorState({
-          title: `सर्वर में दिक्कत · Server error (${err.statusCode})`,
+          title: t(`सर्वर में दिक्कत`, `Server error (${err.statusCode})`),
           message:
-            "आपकी शिकायत अभी सेव नहीं हो पाई। थोड़ी देर बाद फिर भेजें या 1076 पर कॉल करें। · Your complaint could not be saved. Please try again in a moment or call 1076.",
+            t("आपकी शिकायत अभी सेव नहीं हो पाई। थोड़ी देर बाद फिर भेजें या 1076 पर कॉल करें।", "Your complaint could not be saved. Please try again in a moment or call 1076."),
         });
       } else if (err.statusCode === 429) {
         setErrorState({
-          title: "थोड़ी देर रुकें · Please slow down (429)",
+          title: t("थोड़ी देर रुकें", "Please slow down (429)"),
           message: err.message,
         });
       } else {
         setErrorState({
-          title: `कृपया जाँचें · Please check (${err.statusCode})`,
+          title: t(`कृपया जाँचें`, `Please check (${err.statusCode})`),
           message: err.message,
         });
       }
     } else {
       setErrorState({
-        title: "इंटरनेट से संपर्क नहीं · No connection",
+        title: t("इंटरनेट से संपर्क नहीं", "No connection"),
         message:
-          "SANKET तक नहीं पहुँच पाए। इंटरनेट जाँचकर फिर भेजें, या 1076 पर कॉल करें। · Could not reach SANKET. Check your internet and try again, or call 1076.",
+          t("SANKET तक नहीं पहुँच पाए। इंटरनेट जाँचकर फिर भेजें, या 1076 पर कॉल करें।", "Could not reach SANKET. Check your internet and try again, or call 1076."),
       });
     }
   };
@@ -167,7 +167,7 @@ export default function IntakePage() {
       setErrorState({
         title: "Consent needed",
         message:
-          "मोबाइल नंबर पर रसीद के लिए सहमति का बॉक्स चुनें, या नंबर हटा दें। Tick the consent box to get the receipt on this number, or clear the number.",
+          t("मोबाइल नंबर पर रसीद के लिए सहमति का बॉक्स चुनें, या नंबर हटा दें।", "Tick the consent box to get the receipt on this number, or clear the number."),
       });
       return;
     }
@@ -175,7 +175,7 @@ export default function IntakePage() {
     if (activeTab === "text") {
       if (trimmedLength === 0) {
         setErrorState({
-          title: "कृपया जाँचें · Please check",
+          title: t("कृपया जाँचें", "Please check"),
           message:
             "Please enter your grievance description before submitting (cannot be empty).",
         });
@@ -183,7 +183,7 @@ export default function IntakePage() {
       }
       if (trimmedLength > MAX_CHARS) {
         setErrorState({
-          title: "कृपया जाँचें · Please check",
+          title: t("कृपया जाँचें", "Please check"),
           message: `Grievance text is ${trimmedLength} characters. Maximum allowed is ${MAX_CHARS} characters.`,
         });
         return;
@@ -206,7 +206,7 @@ export default function IntakePage() {
     if (activeTab === "voice" && !voiceFile && dictation.text.trim()) {
       if (dictation.text.trim().length > MAX_CHARS) {
         setErrorState({
-          title: "कृपया जाँचें · Please check",
+          title: t("कृपया जाँचें", "Please check"),
           message: `Transcript is longer than ${MAX_CHARS} characters.`,
         });
         return;
@@ -223,7 +223,6 @@ export default function IntakePage() {
         });
         setReceipt(result);
         setDetail(null);
-    setShowTracker(false);
       } catch (err) {
         handleApiError(err);
       } finally {
@@ -236,7 +235,7 @@ export default function IntakePage() {
     if (activeTab === "voice") {
       if (!voiceFile || !voiceFilename) {
         setErrorState({
-          title: "कृपया जाँचें · Please check",
+          title: t("कृपया जाँचें", "Please check"),
           message: "Speak your complaint, or record / upload an audio file first.",
         });
         return;
@@ -263,7 +262,7 @@ export default function IntakePage() {
 
     if (!photoFile) {
       setErrorState({
-        title: "कृपया जाँचें · Please check",
+        title: t("कृपया जाँचें", "Please check"),
         message: "Please select a civic-issue photo before submitting.",
       });
       return;
@@ -352,12 +351,9 @@ export default function IntakePage() {
   return (
     <div className="sanket-journey">
       <header className="sanket-journey-heading">
-        <h1>
-          शिकायत दर्ज करें · File a complaint
-        </h1>
+        <h1>{t("शिकायत दर्ज करें", "File a complaint")}</h1>
         <p>
-          समस्या, जगह और कब से दिक्कत है, बताइए।{" "}
-          <span lang="en">Describe what happened, where it happened and when it started.</span>
+          {t("समस्या, जगह और कब से दिक्कत है, बताइए।", "Describe what happened, where it happened and when it started.")}
         </p>
       </header>
 
@@ -378,7 +374,7 @@ export default function IntakePage() {
           <div
             className="sanket-intake-modes"
             role="tablist"
-            aria-label="शिकायत का तरीका · Complaint format"
+            aria-label={t("शिकायत का तरीका", "Complaint format")}
             onKeyDown={(event) => {
               if (submitting) return;
               const index = INTAKE_MODES.findIndex((mode) => mode.id === activeTab);
@@ -415,7 +411,7 @@ export default function IntakePage() {
                   setErrorState(null);
                 }}
               >
-                {tab.label}
+                {t(tab.hi, tab.en)}
               </Button>
             ))}
           </div>
@@ -431,9 +427,7 @@ export default function IntakePage() {
                       fontWeight: 600,
                       color: "var(--text-secondary)",
                     }}
-                  >
-                    भाषा · Language
-                  </label>
+                  >{t("भाषा", "Language")}</label>
                   <select
                     id="grievance-language"
                     value={language}
@@ -451,7 +445,7 @@ export default function IntakePage() {
                       maxWidth: 280,
                     }}
                   >
-                    <option value="auto">अपने आप पहचानें · Auto-detect</option>
+                    <option value="auto">{t("अपने आप पहचानें", "Auto-detect")}</option>
                     <option value="hi">Hindi (हिन्दी)</option>
                     <option value="en">English</option>
                     <option value="ur">Urdu (اردو)</option>
@@ -475,9 +469,7 @@ export default function IntakePage() {
                         fontWeight: 600,
                         color: "var(--text-secondary)",
                       }}
-                    >
-                      आपकी समस्या क्या है? · Your complaint
-                    </label>
+                    >{t("आपकी समस्या क्या है?", "Your complaint")}</label>
                     <span
                       style={{
                         fontSize: "0.75rem",
@@ -498,7 +490,7 @@ export default function IntakePage() {
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     disabled={submitting}
-                    placeholder="अपनी शिकायत यहाँ लिखें (उदाहरण: वार्ड 12 का हैंडपंप 3 महीने से खराब है)..."
+                    placeholder={t("उदाहरण: वार्ड 12 का हैंडपंप तीन महीने से खराब है।", "Example: The hand pump in Ward 12 has been broken for three months.")}
                     style={{
                       width: "100%",
                       backgroundColor: "var(--bg-canvas)",
@@ -516,8 +508,8 @@ export default function IntakePage() {
                 <LiveTriagePreview
                   text={text}
                   citizen
-                  title="आपकी शिकायत कहाँ जाएगी · Where it will go"
-                  subtitle="लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता · Live preview; nothing is saved until you submit"
+                  title={t("आपकी शिकायत कहाँ जाएगी", "Where it will go")}
+                  subtitle={t("लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता", "Live preview; nothing is saved until you submit")}
                 />
               </>
             )}
@@ -532,9 +524,7 @@ export default function IntakePage() {
                       fontWeight: 600,
                       color: "var(--text-secondary)",
                     }}
-                  >
-                    आप किस भाषा में बोलेंगे? · Spoken language
-                  </label>
+                  >{t("आप किस भाषा में बोलेंगे?", "Spoken language")}</label>
                   <select
                     id="voice-dialect"
                     value={voiceDialect}
@@ -550,7 +540,7 @@ export default function IntakePage() {
                       maxWidth: 280,
                     }}
                   >
-                    <option value="auto">अपने आप पहचानें · Auto-detect</option>
+                    <option value="auto">{t("अपने आप पहचानें", "Auto-detect")}</option>
                     <option value="hi">Hindi (हिन्दी)</option>
                     <option value="awadhi">Awadhi (अवधी)</option>
                     <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
@@ -565,9 +555,7 @@ export default function IntakePage() {
                       fontWeight: 600,
                       color: "var(--text-secondary)",
                     }}
-                  >
-                    माइक दबाकर बोलें · Tap the mic and speak
-                  </span>
+                  >{t("माइक दबाकर बोलें", "Tap the mic and speak")}</span>
                   <BrowserDictation
                     value={dictation}
                     onChange={setDictation}
@@ -580,8 +568,8 @@ export default function IntakePage() {
                   <LiveTriagePreview
                     text={dictation.text}
                     citizen
-                    title="आपकी शिकायत कहाँ जाएगी · Where it will go"
-                    subtitle="भेजने तक कुछ सेव नहीं होता · Nothing is saved until you submit"
+                    title={t("आपकी शिकायत कहाँ जाएगी", "Where it will go")}
+                    subtitle={t("भेजने तक कुछ सेव नहीं होता", "Nothing is saved until you submit")}
                   />
                 )}
 
@@ -591,9 +579,7 @@ export default function IntakePage() {
                     fontWeight: 600,
                     color: "var(--text-secondary)",
                   }}
-                >
-                  या आवाज़ रिकॉर्ड करके भेजें · Or record a voice note
-                </span>
+                >{t("या आवाज़ रिकॉर्ड करके भेजें", "Or record a voice note")}</span>
                 <VoiceRecorder
                   disabled={submitting}
                   selectedFilename={voiceFilename}
@@ -641,11 +627,9 @@ export default function IntakePage() {
               variant="secondary"
               disabled={submitting}
               onClick={handleReset}
-            >
-              मिटाएँ · Clear
-            </Button>
+            >{t("मिटाएँ", "Clear")}</Button>
             <Button type="submit" variant="primary" size="lg" loading={submitting}>
-              {submitting ? "भेजी जा रही है… · Sending" : "शिकायत भेजें · Submit Grievance"}
+              {submitting ? t("भेजी जा रही है…", "Sending") : t("शिकायत भेजें", "Submit Grievance")}
             </Button>
           </div>
         </form>
@@ -677,9 +661,7 @@ export default function IntakePage() {
                   textTransform: "uppercase",
                   letterSpacing: "0.05em",
                 }}
-              >
-                शिकायत दर्ज हो गई · Complaint registered
-              </div>
+              >{t("शिकायत दर्ज हो गई", "Complaint registered")}</div>
               <div
                 style={{
                   fontSize: "1.375rem",
@@ -691,9 +673,7 @@ export default function IntakePage() {
               >
                 {receipt.ticket_id}
               </div>
-              <div style={{ fontSize: "0.875rem", color: "var(--text-secondary)", marginTop: 4 }}>
-                यह नंबर लिख लें या सेव करें: इसी से स्थिति देखें। · Save this number to check the status.
-              </div>
+              <div style={{ fontSize: "0.875rem", color: "var(--text-secondary)", marginTop: 4 }}>{t("यह नंबर लिख लें या सेव करें: इसी से स्थिति देखें।", "Save this number to check the status.")}</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                 <Button
                   size="sm"
@@ -705,7 +685,7 @@ export default function IntakePage() {
                       .catch(() => setCopied(false));
                   }}
                 >
-                  {copied ? "✓ कॉपी हो गया · Copied" : "📋 नंबर कॉपी करें · Copy"}
+                  {copied ? t("✓ कॉपी हो गया", "Copied") : t("📋 नंबर कॉपी करें", "Copy")}
                 </Button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(
@@ -715,28 +695,27 @@ export default function IntakePage() {
                   rel="noreferrer"
                   style={{ display: "inline-flex" }}
                 >
-                  <Button size="sm" variant="secondary">💬 WhatsApp पर सेव करें · Save on WhatsApp</Button>
+                  <Button size="sm" variant="secondary">{t("💬 WhatsApp पर सेव करें", "Save on WhatsApp")}</Button>
                 </a>
                 <Link to={`/track/${receipt.ticket_id}`} style={{ display: "inline-flex" }}>
-                  <Button size="sm" variant="secondary">🔎 स्थिति देखें · Track</Button>
+                  <Button size="sm" variant="secondary">{t("🔎 स्थिति देखें", "Track")}</Button>
                 </Link>
               </div>
               {receipt.safety_alert && (
                 <div role="alert" data-testid="safety-alert" style={{ ...safetyBanner, marginTop: 8 }}>
-                  🚨 {receipt.safety_alert}
+                  {t("आपात स्थिति में तुरंत 112 पर कॉल करें। अधिकारी आपकी शिकायत की समीक्षा करेंगे।",
+                     "If anyone is in danger, call 112 now. An officer will review this complaint.")}
                 </div>
               )}
               {receipt.phone_code && (
-                <div style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
-                  📞 फ़ोन कोड · Phone code (helpline keypad):{" "}
+                <div style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>{t("📞 फ़ोन कोड", "Phone code (helpline keypad):")}{" "}
                   <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.phone_code}</strong>
                 </div>
               )}
               {receipt.contact_linked && (
-                <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
-                  📱 रसीद आपके मोबाइल पर भेजी गई · Receipt sent to{" "}
+                <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>{t("📱 रसीद आपके मोबाइल पर भेजी गई", "Receipt sent to")}{" "}
                   <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.contact_linked}</strong>
-                  {" "}· उस नंबर से <code>START {receipt.ticket_id}</code> भेजकर या कॉल करके अपडेट चालू करें
+                  {" "}{t("। अपडेट के लिए उसी नंबर से भेजें", ". To get updates, send from that number")} <code>START {receipt.ticket_id}</code>
                 </div>
               )}
             </div>
@@ -744,115 +723,8 @@ export default function IntakePage() {
           </div>
 
           {receipt.abstention_reason && (
-            <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--text-secondary)" }}>
-              👤 एक अधिकारी आपकी शिकायत पढ़कर सही विभाग चुनेंगे। · An officer will read your complaint and pick
-              the right department.
-            </p>
+            <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--text-secondary)" }}>{t("👤 एक अधिकारी आपकी शिकायत पढ़कर सही विभाग चुनेंगे।", "An officer will read your complaint and pick the right department.")}</p>
           )}
-
-          <details>
-            <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--text-muted)", minHeight: 32 }}>
-              तकनीकी विवरण · Technical details
-            </summary>
-          <div style={{ display: "grid", gap: 12, marginTop: 10 }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 12,
-              padding: 12,
-              backgroundColor: "var(--bg-canvas)",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border-subtle)",
-              fontSize: "0.875rem",
-            }}
-          >
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>Database ID: </span>
-              <span style={{ fontFamily: "var(--font-mono)" }}>
-                #{receipt.grievance_id}
-              </span>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>
-                Detected Language:{" "}
-              </span>
-              <span style={{ fontFamily: "var(--font-mono)" }}>
-                {receipt.detected_language}
-              </span>
-            </div>
-            {receipt.transcription_confidence !== undefined &&
-              receipt.transcription_confidence !== null && (
-                <ConfidenceBar
-                  label="ASR Confidence"
-                  value={receipt.transcription_confidence * 100}
-                />
-              )}
-            {receipt.tag_confidence !== undefined &&
-              receipt.tag_confidence !== null && (
-                <ConfidenceBar
-                  label="Vision Tag Confidence"
-                  value={receipt.tag_confidence * 100}
-                />
-              )}
-          </div>
-
-          {receipt.redacted_text && (
-            <div
-              style={{
-                padding: 12,
-                backgroundColor: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                display: "grid",
-                gap: 4,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--text-muted)",
-                  textTransform: "uppercase",
-                }}
-              >
-                Post-Redaction Input / Transcript
-              </span>
-              <span style={{ fontSize: "0.9375rem" }}>
-                {receipt.redacted_text}
-              </span>
-            </div>
-          )}
-
-          {receipt.evidence_tags && receipt.evidence_tags.length > 0 && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {receipt.evidence_tags.map((tag) => (
-                <span
-                  key={tag}
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "0.75rem",
-                    padding: "3px 10px",
-                    borderRadius: "var(--radius-pill)",
-                    backgroundColor: "var(--bg-elevated)",
-                    border: "1px solid var(--border-strong)",
-                    color: "var(--accent-primary)",
-                  }}
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {receipt.abstention_reason && (
-            <ErrorBanner
-              title="Routed to Human Review"
-              message={receipt.abstention_reason}
-            />
-          )}
-
-          </div>
-          </details>
 
           {loadingDetail && <LoadingSkeleton variant="card" />}
 
@@ -877,9 +749,7 @@ export default function IntakePage() {
                   gap: 8,
                 }}
               >
-                <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
-                  कहाँ भेजी गई · Where it went
-                </span>
+                <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>{t("कहाँ भेजी गई", "Where it went")}</span>
                 {detail.urgency_score && (
                   <UrgencyBadge
                     level={
@@ -892,18 +762,13 @@ export default function IntakePage() {
                 )}
               </div>
               <div>
-                <strong>Department:</strong>{" "}
-                {detail.department_name ?? "अधिकारी तय करेंगे · Officer to assign"} |{" "}
-                <strong>District:</strong>{" "}
+                <strong>{t("विभाग", "Department")}</strong>{" "}
+                {detail.department_name ?? t("अधिकारी तय करेंगे", "Officer to assign")} |{" "}
+                <strong>{t("ज़िला", "District")}</strong>{" "}
                 {displayDistrict(detail.district_name) ?? "—"} |{" "}
-                <strong>समय-सीमा · Due in:</strong>{" "}
-                {detail.sla_days !== null ? `${detail.sla_days} दिन · days` : "—"}
+                <strong>{t("समय-सीमा", "Due in:")}</strong>{" "}
+                {detail.sla_days !== null ? t(`${detail.sla_days} दिन`, `${detail.sla_days} days`) : "—"}
               </div>
-              {detail.routing_reason && (
-                <div style={{ color: "var(--text-secondary)" }}>
-                  <strong>Reason:</strong> {detail.routing_reason}
-                </div>
-              )}
             </div>
           )}
 
@@ -922,21 +787,14 @@ export default function IntakePage() {
             }}
           >
             <div style={{ display: "grid", gap: 2, flex: "1 1 260px" }}>
-              <strong style={{ fontSize: "0.9375rem" }}>
-                SANKET सहायक · 24×7 AI helpline
-              </strong>
-              <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-                आगे क्या होगा, कब तक, और तब तक क्या करें: अपनी आवाज़ में पूछें। · Ask by voice what
-                happens next and by when, or add details for the officer.
-              </span>
+              <strong style={{ fontSize: "0.9375rem" }}>{t("SANKET सहायक", "24×7 AI helpline")}</strong>
+              <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("आगे क्या होगा, कब तक, और तब तक क्या करें: अपनी आवाज़ में पूछें।", "Ask by voice what happens next and by when, or add details for the officer.")}</span>
             </div>
             <Button
               onClick={() =>
                 navigate(`/sahayak/${receipt.ticket_id}`, { state: { autoStart: true } })
               }
-            >
-              📞 AI सहायक से बात करें · Talk to Sahayak
-            </Button>
+            >{t("📞 AI सहायक से बात करें", "Talk to Sahayak")}</Button>
           </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -945,33 +803,12 @@ export default function IntakePage() {
               size="sm"
               loading={loadingDetail}
               onClick={() => void handleLoadDetail()}
-            >
-              🔄 ताज़ा करें · Refresh
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setShowTracker(true)}
-            >
-              शिकायत का सफ़र देखें · Track journey
-            </Button>
-            <Button variant="secondary" size="sm" onClick={handleReset}>
-              नई शिकायत · File another
-            </Button>
+            >{t("🔄 ताज़ा करें", "Refresh")}</Button>
+            <Button variant="secondary" size="sm" onClick={handleReset}>{t("नई शिकायत", "File another")}</Button>
           </div>
         </section>
       )}
 
-      {showTracker && receipt && (
-        <ComplaintJourneyTracker
-          grievanceId={receipt.grievance_id}
-          receiptToken={receipt.receipt_token}
-          initialDetail={detail}
-          mode="modal"
-          onClose={() => setShowTracker(false)}
-          onUpdated={(updated) => setDetail(updated)}
-        />
-      )}
     </div>
   );
 }

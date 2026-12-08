@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Kpi } from "@/components/ResolutionQualityPanel";
@@ -61,6 +63,7 @@ function pct(v: number | null | undefined): string {
  * escalated, which citizens have not answered, and whom an agent must call today.
  */
 export default function LoopHealthPage() {
+  const { t } = useLocale();
   const [data, setData] = useState<LoopHealth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState(0);
@@ -92,11 +95,11 @@ export default function LoopHealthPage() {
     }
   };
 
-  const t = data?.totals;
+  const totals = data?.totals;
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 1100 }}>
       <header style={{ display: "grid", gap: 4 }}>
-        <h1 style={{ fontSize: "1.375rem", margin: 0 }}>Loop Health · हर शिकायत का लूप</h1>
+        <h1 style={{ fontSize: "1.375rem", margin: 0 }}>{t("अनुवर्ती कार्रवाई", "Follow-up operations")}</h1>
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
           A complaint closes only when the citizen says it is fixed. This page shows every loop that is
           still open: past the deadline, escalated, waiting for the citizen&apos;s answer, or waiting for a
@@ -110,10 +113,10 @@ export default function LoopHealthPage() {
         </div>
       )}
 
-      <section style={card} aria-label="Loop watchdog">
+      <section style={card} aria-label={t("समय-सीमा की निगरानी", "Loop watchdog")}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div style={{ display: "grid", gap: 3 }}>
-            <span style={eyebrow}>Loop watchdog</span>
+            <span style={eyebrow}>{t("समय-सीमा की निगरानी", "Loop watchdog")}</span>
             <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
               Escalates overdue complaints (L2 → L3 → L4), reminds silent citizens on WhatsApp or by a voice
               call, and lists whom an agent must call.{" "}
@@ -123,9 +126,7 @@ export default function LoopHealthPage() {
             </span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <label style={{ fontSize: "0.8125rem", display: "flex", gap: 6, alignItems: "center" }}>
-              Demo: days ahead
-              <select
+            <label style={{ fontSize: "0.8125rem", display: "flex", gap: 6, alignItems: "center" }}>{t("प्रदर्शन के लिए आगे के दिन", "Demo: days ahead")}<select
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
                 data-testid="loop-days"
@@ -179,26 +180,26 @@ export default function LoopHealthPage() {
       </section>
 
       {!data ? (
-        <div style={card}>Loading…</div>
+        <div style={card}>{t("लोड हो रहा है…", "Loading…")}</div>
       ) : (
         <>
-          <section style={card} aria-label="Loop totals">
+          <section style={card} aria-label={t("शिकायतों की कुल स्थिति", "Loop totals")}>
             <span style={eyebrow}>Where every complaint is</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
-              <Kpi label="Filed" value={fmtNumIN(t!.filed)} />
-              <Kpi label="With departments" value={fmtNumIN(t!.open)} note={`${t!.pending_triage} in triage`} />
-              <Kpi label="Past the deadline" value={fmtNumIN(t!.overdue)} tone="bad" />
-              <Kpi label="Escalated (open)" value={fmtNumIN(t!.escalated_open)} tone="warn" />
+              <Kpi label={t("दर्ज", "Filed")} value={fmtNumIN(totals!.filed)} />
+              <Kpi label="With departments" value={fmtNumIN(totals!.open)} note={`${totals!.pending_triage} in triage`} />
+              <Kpi label="Past the deadline" value={fmtNumIN(totals!.overdue)} tone="bad" />
+              <Kpi label="Escalated (open)" value={fmtNumIN(totals!.escalated_open)} tone="warn" />
               <Kpi
                 label="Awaiting citizen's answer"
-                value={fmtNumIN(t!.awaiting_citizen)}
-                note={`${t!.reminded} reminded`}
+                value={fmtNumIN(totals!.awaiting_citizen)}
+                note={`${totals!.reminded} reminded`}
                 tone="warn"
               />
-              <Kpi label="Helpline must call" value={fmtNumIN(t!.callback_needed)} tone="bad" />
+              <Kpi label="Helpline must call" value={fmtNumIN(totals!.callback_needed)} tone="bad" />
               <Kpi
                 label="Closed by the citizen"
-                value={fmtNumIN(t!.closed_by_citizen)}
+                value={fmtNumIN(totals!.closed_by_citizen)}
                 note={
                   data.median_days_to_close !== null ? `median ${data.median_days_to_close} days to close` : undefined
                 }
@@ -206,7 +207,7 @@ export default function LoopHealthPage() {
               <Kpi
                 label="Confirmed vs reopened"
                 value={pct(data.citizen_confirmed_rate)}
-                note={`${t!.reopened_ever} reopened at least once`}
+                note={`${totals!.reopened_ever} reopened at least once`}
               />
             </div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: "0.8125rem" }}>
@@ -218,16 +219,16 @@ export default function LoopHealthPage() {
             </div>
           </section>
 
-          <section style={card} aria-label="By channel">
+          <section style={card} aria-label={t("माध्यम के अनुसार", "By channel")}>
             <span style={eyebrow}>Every channel closes the same loop</span>
             <table style={{ borderCollapse: "collapse", width: "100%" }}>
               <thead>
                 <tr>
-                  <th style={th}>How the citizen came</th>
-                  <th style={th}>Filed</th>
-                  <th style={th}>Open</th>
-                  <th style={th}>Awaiting citizen</th>
-                  <th style={th}>Closed by citizen</th>
+                  <th style={th}>{t("शिकायत दर्ज करने का माध्यम", "How the citizen came")}</th>
+                  <th style={th}>{t("दर्ज", "Filed")}</th>
+                  <th style={th}>{t("खुली", "Open")}</th>
+                  <th style={th}>{t("नागरिक की पुष्टि बाकी", "Awaiting citizen")}</th>
+                  <th style={th}>{t("नागरिक ने बंद की", "Closed by citizen")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -276,18 +277,18 @@ export default function LoopHealthPage() {
           </section>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, alignItems: "start" }}>
-            <section style={card} aria-label="Callback list">
-              <span style={eyebrow}>Helpline callback list · आज इन्हें कॉल करें</span>
+            <section style={card} aria-label={t("वापस कॉल की सूची", "Callback list")}>
+              <span style={eyebrow}>{t("हेल्पलाइन से वापस कॉल की सूची", "Helpline callback list")}</span>
               {data.callback_list.length === 0 ? (
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>No one is waiting for a call.</span>
+                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{t("कोई कॉल बाकी नहीं है।", "No one is waiting for a call.")}</span>
               ) : (
                 <table style={{ borderCollapse: "collapse", width: "100%" }}>
                   <thead>
                     <tr>
-                      <th style={th}>Ticket</th>
-                      <th style={th}>Department</th>
-                      <th style={th}>Waiting</th>
-                      <th style={th}>Number</th>
+                      <th style={th}>{t("टिकट", "Ticket")}</th>
+                      <th style={th}>{t("विभाग", "Department")}</th>
+                      <th style={th}>{t("प्रतीक्षा", "Waiting")}</th>
+                      <th style={th}>{t("नंबर", "Number")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -306,18 +307,18 @@ export default function LoopHealthPage() {
               )}
             </section>
 
-            <section style={card} aria-label="Most overdue">
-              <span style={eyebrow}>Most overdue</span>
+            <section style={card} aria-label={t("सबसे अधिक देरी वाली शिकायतें", "Most overdue")}>
+              <span style={eyebrow}>{t("सबसे अधिक देरी वाली शिकायतें", "Most overdue")}</span>
               {data.overdue_list.length === 0 ? (
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>Nothing is past its deadline.</span>
+                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{t("किसी शिकायत की समय-सीमा नहीं बीती।", "Nothing is past its deadline.")}</span>
               ) : (
                 <table style={{ borderCollapse: "collapse", width: "100%" }}>
                   <thead>
                     <tr>
-                      <th style={th}>Ticket</th>
-                      <th style={th}>Department</th>
-                      <th style={th}>Late by</th>
-                      <th style={th}>Now with</th>
+                      <th style={th}>{t("टिकट", "Ticket")}</th>
+                      <th style={th}>{t("विभाग", "Department")}</th>
+                      <th style={th}>{t("देरी", "Late by")}</th>
+                      <th style={th}>{t("अभी जिसके पास", "Now with")}</th>
                     </tr>
                   </thead>
                   <tbody>

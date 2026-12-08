@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { OFFICER_KEY_REQUIRED_EVENT, getOfficerKey, setOfficerKey } from "@/lib/api";
@@ -13,6 +15,7 @@ const isCitizenPage = (path: string) => path === "/" || CITIZEN_PATHS.some((p) =
  * is a shared OFFICER_ACCESS_KEY or a personal OFFICER_ACCESS_KEYS entry from the administrator.
  */
 export function OfficerKeyDialog() {
+  const { t } = useLocale();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -65,14 +68,12 @@ export function OfficerKeyDialog() {
           border: "1px solid var(--border-strong)",
         }}
       >
-        <h2 id="officer-key-title" style={{ margin: 0, fontSize: "1.125rem" }}>
-          अधिकारी प्रवेश · Officer access
-        </h2>
+        <h2 id="officer-key-title" style={{ margin: 0, fontSize: "1.125rem" }}>{t("अधिकारी प्रवेश", "Officer access")}</h2>
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
           {hadKey
-            ? "The saved access key was not accepted. Enter the current key."
-            : "This page is for officers. Enter your shared or personal access key given by your administrator."}{" "}
-          Citizens can file and track complaints without it.
+            ? t("सहेजी गई प्रवेश कुंजी मान्य नहीं है। वर्तमान कुंजी डालें।", "The saved access key was not accepted. Enter the current key.")
+            : t("प्रशासक से मिली अधिकारी प्रवेश कुंजी डालें।", "Enter the officer access key issued by your administrator.")}{" "}
+          {t("शिकायत दर्ज करने या स्थिति देखने के लिए कुंजी की ज़रूरत नहीं है।", "Citizens can file and track complaints without a key.")}
         </p>
         <input
           type="password"
@@ -80,7 +81,7 @@ export function OfficerKeyDialog() {
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          aria-label="Officer access key"
+          aria-label={t("अधिकारी प्रवेश कुंजी", "Officer access key")}
           data-testid="officer-key-input"
           style={{
             padding: "9px 12px",
@@ -93,10 +94,10 @@ export function OfficerKeyDialog() {
         />
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button type="button" variant="secondary" onClick={() => (window.location.href = "/track")}>
-            I am a citizen
+            {t("नागरिक सेवा पर जाएँ", "Go to citizen services")}
           </Button>
           <Button type="submit" disabled={!value.trim()}>
-            Sign in
+            {t("प्रवेश करें", "Sign in")}
           </Button>
         </div>
       </form>

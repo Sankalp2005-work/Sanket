@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Button } from "@/components";
@@ -29,6 +31,7 @@ const input: CSSProperties = {
 };
 
 export default function PosterPage() {
+  const { t } = useLocale();
   const [districts, setDistricts] = useState<string[]>([]);
   const [district, setDistrict] = useState("Lucknow");
   const [ward, setWard] = useState("");
@@ -140,9 +143,7 @@ export default function PosterPage() {
           boxShadow: "var(--shadow-soft)",
         }}
       >
-        <div style={{ fontSize: "0.95rem", letterSpacing: "0.06em", color: "#6e0d25", fontWeight: 700 }}>
-          उत्तर प्रदेश जनसुनवाई · SANKET
-        </div>
+        <div style={{ fontSize: "0.95rem", letterSpacing: "0.06em", color: "#6e0d25", fontWeight: 700 }}>{t("उत्तर प्रदेश जनसुनवाई", "SANKET")}</div>
         <h2 style={{ margin: 0, fontSize: "2.1rem", lineHeight: 1.2 }}>
           कोई समस्या है? QR स्कैन करें और शिकायत दर्ज करें
         </h2>
@@ -173,9 +174,7 @@ export default function PosterPage() {
           <strong style={{ fontSize: "1.6rem" }}>📞 स्मार्टफ़ोन नहीं है? 1076 पर कॉल करें</strong>
           <span style={{ fontSize: "1rem" }}>किसी भी फ़ोन से, मुफ़्त। टिकट नंबर SMS पर मिलेगा।</span>
         </div>
-        <p style={{ margin: 0, fontSize: "0.95rem" }}>
-          आपकी “हाँ” के बिना शिकायत बंद नहीं होती। · Your complaint stays open until you confirm the fix.
-        </p>
+        <p style={{ margin: 0, fontSize: "0.95rem" }}>{t("आपकी “हाँ” के बिना शिकायत बंद नहीं होती।", "Your complaint stays open until you confirm the fix.")}</p>
         <p style={{ margin: 0, fontSize: "0.85rem", color: "#5a5455" }}>
           आपात स्थिति में 112 · {link.replace(/^https?:\/\//, "")}
         </p>

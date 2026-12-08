@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
@@ -15,6 +17,7 @@ import {
 } from "@/lib/api";
 
 export default function DomainAdminPage() {
+  const { t } = useLocale();
   const [configs, setConfigs] = useState<DomainConfigSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,12 +108,8 @@ export default function DomainAdminPage() {
             textTransform: "uppercase",
             letterSpacing: "0.05em",
           }}
-        >
-          Internal Operations Administration
-        </div>
-        <h1 style={{ margin: "4px 0 0", fontSize: "1.375rem" }}>
-          Zero-Code YAML Domain Adapter
-        </h1>
+        >{t("आंतरिक प्रशासन", "Internal Operations Administration")}</div>
+        <h1 style={{ margin: "4px 0 0", fontSize: "1.375rem" }}>{t("शिकायत वर्गीकरण की सेटिंग", "Zero-Code YAML Domain Adapter")}</h1>
         <p
           style={{
             margin: "4px 0 0",
@@ -127,7 +126,7 @@ export default function DomainAdminPage() {
 
       {error && (
         <ErrorBanner
-          title="Domain Adapter Error"
+          title={t("वर्गीकरण सेटिंग में समस्या", "Domain Adapter Error")}
           message={error}
           dismissible
           onDismiss={() => setError(null)}
@@ -155,7 +154,7 @@ export default function DomainAdminPage() {
       {confirmTarget && (
         <section
           role="dialog"
-          aria-label="Confirm Domain Switch"
+          aria-label={t("सेटिंग बदलने की पुष्टि", "Confirm Domain Switch")}
           style={{
             padding: 18,
             borderRadius: "var(--radius-md)",
@@ -165,8 +164,7 @@ export default function DomainAdminPage() {
             gap: 12,
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: "1rem" }}>
-            Confirm Live Domain Switch → {confirmTarget.domain_name}
+          <div style={{ fontWeight: 700, fontSize: "1rem" }}>{t("लागू सेटिंग बदलें →", "Confirm Live Domain Switch →")}{confirmTarget.domain_name}
           </div>
           <p style={{ margin: 0, fontSize: "0.875rem" }}>
             Activating <strong>{confirmTarget.display_name}</strong> will
@@ -181,17 +179,13 @@ export default function DomainAdminPage() {
               size="sm"
               loading={switchingId === confirmTarget.id}
               onClick={() => void handleConfirmActivate()}
-            >
-              Confirm & Switch Now
-            </Button>
+            >{t("पुष्टि कर लागू करें", "Confirm & Switch Now")}</Button>
             <Button
               variant="secondary"
               size="sm"
               disabled={switchingId !== null}
               onClick={() => setConfirmTarget(null)}
-            >
-              Cancel
-            </Button>
+            >{t("रद्द करें", "Cancel")}</Button>
           </div>
         </section>
       )}
@@ -200,8 +194,8 @@ export default function DomainAdminPage() {
 
       {!loading && configs.length === 0 && (
         <EmptyState
-          title="No domain configurations found"
-          description="Upload a valid domain YAML below to configure SANKET."
+          title={t("कोई वर्गीकरण सेटिंग नहीं मिली", "No domain configurations found")}
+          description={t("सेटिंग जोड़ने के लिए नीचे मान्य YAML फ़ाइल अपलोड करें।", "Upload a valid domain YAML below to configure SANKET.")}
         />
       )}
 
@@ -227,9 +221,7 @@ export default function DomainAdminPage() {
                 fontWeight: 700,
                 textTransform: "uppercase",
               }}
-            >
-              Currently Active Domain
-            </div>
+            >{t("लागू वर्गीकरण सेटिंग", "Currently Active Domain")}</div>
             <div style={{ fontSize: "1.125rem", fontWeight: 700, marginTop: 2 }}>
               {activeConfig.display_name}{" "}
               <span
@@ -249,11 +241,9 @@ export default function DomainAdminPage() {
               fontSize: "0.8125rem",
               color: "var(--text-secondary)",
             }}
-          >
-            Abstention Threshold:{" "}
+          >{t("मानव समीक्षा की सीमा", "Abstention Threshold:")}{" "}
             {Math.round(activeConfig.abstention_threshold * 100)}% |{" "}
-            {activeConfig.departments.length} Departments
-          </div>
+            {activeConfig.departments.length}{t("विभाग", "Departments")}</div>
         </div>
       )}
 
@@ -324,9 +314,7 @@ export default function DomainAdminPage() {
                     size="sm"
                     disabled={switchingId !== null}
                     onClick={() => setConfirmTarget(cfg)}
-                  >
-                    Activate Domain
-                  </Button>
+                  >{t("सेटिंग लागू करें", "Activate Domain")}</Button>
                 )}
               </div>
 
@@ -387,9 +375,7 @@ export default function DomainAdminPage() {
           gap: 12,
         }}
       >
-        <h2 style={{ margin: 0, fontSize: "1rem" }}>
-          Register New Domain YAML (Validated Before Storage)
-        </h2>
+        <h2 style={{ margin: 0, fontSize: "1rem" }}>{t("नई सेटिंग की YAML फ़ाइल जोड़ें", "Register New Domain YAML (Validated Before Storage)")}</h2>
         <textarea
           rows={6}
           value={yamlDraft}
@@ -430,7 +416,7 @@ export default function DomainAdminPage() {
               cursor: uploading ? "not-allowed" : "pointer",
             }}
           >
-            <span>Upload .yaml / .yml File</span>
+            <span>{t("YAML फ़ाइल अपलोड करें", "Upload .yaml / .yml File")}</span>
             <input
               type="file"
               accept=".yaml,.yml,text/yaml,application/x-yaml"
@@ -445,9 +431,7 @@ export default function DomainAdminPage() {
               }}
             />
           </label>
-          <Button type="submit" variant="secondary" size="sm" loading={uploading}>
-            Validate & Save YAML
-          </Button>
+          <Button type="submit" variant="secondary" size="sm" loading={uploading}>{t("YAML जाँचकर सहेजें", "Validate & Save YAML")}</Button>
         </div>
       </form>
     </div>

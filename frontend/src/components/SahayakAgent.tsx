@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
@@ -32,14 +34,14 @@ interface Bubble {
   noteAdded?: boolean;
 }
 
-const PHASE_TEXT: Record<Phase, string> = {
-  idle: "कॉल शुरू करें · Start a call",
-  connecting: "जुड़ रहे हैं… · Connecting…",
-  speaking: "सहायक बोल रहा है · Sahayak is speaking",
-  listening: "सुन रहे हैं, बोलिए… · Listening, please speak…",
-  thinking: "सोच रहे हैं… · Thinking…",
-  waiting: "माइक दबाकर बोलें या लिखें · Tap the mic or type",
-  ended: "कॉल समाप्त · Call ended",
+const PHASE_TEXT: Record<Phase, [string, string]> = {
+  idle: ["कॉल शुरू करें", "Start a call"],
+  connecting: ["जुड़ रहे हैं…", "Connecting…"],
+  speaking: ["सहायक बोल रहा है", "Sahayak is speaking"],
+  listening: ["सुन रहे हैं, बोलिए…", "Listening, please speak…"],
+  thinking: ["सोच रहे हैं…", "Thinking…"],
+  waiting: ["माइक दबाकर बोलें या लिखें", "Tap the mic or type"],
+  ended: ["कॉल समाप्त", "Call ended"],
 };
 
 const card: CSSProperties = {
@@ -64,11 +66,11 @@ function fmtTimer(s: number): string {
  * browsers without speech recognition.
  */
 export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps) {
+  const { t, locale: lang } = useLocale();
   const [phase, setPhase] = useState<Phase>("idle");
   const [info, setInfo] = useState<SahayakStartResponse | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [interim, setInterim] = useState("");
-  const [lang, setLang] = useState<Lang>("hi");
   const [voiceOn, setVoiceOn] = useState(true);
   const [handsFree, setHandsFree] = useState(true);
   const [typed, setTyped] = useState("");
@@ -239,21 +241,22 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
     setError(null);
     setPhaseBoth("connecting");
     try {
-      const data = await startSahayak(ticketId);
+      const selectedLanguage = settingsRef.current.lang;
+      const data = await startSahayak(ticketId, selectedLanguage);
       if (call !== callRef.current) return;
       setInfo(data);
       push({ role: "assistant", content: data.greeting });
-      await say(data.greeting, "hi", "listen");
+      await say(data.greeting, data.language === "en" ? "en" : "hi", "listen");
     } catch (err) {
       if (call !== callRef.current) return;
       setPhaseBoth("idle");
       setError(
         err instanceof ApiError && err.statusCode === 404
-          ? "इस नंबर की कोई शिकायत नहीं मिली · No complaint with this ticket number."
+          ? t("इस नंबर की कोई शिकायत नहीं मिली", "No complaint with this ticket number.")
           : "Sahayak is unreachable. Please try again."
       );
     }
-  }, [say, ticketId]);
+  }, [say, ticketId, t]);
 
   const endCall = () => {
     callRef.current += 1;
@@ -286,7 +289,8 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
 
   const inCall = phase !== "idle" && phase !== "ended";
   const notes = bubbles.filter((b) => b.noteAdded).length;
-  const engineLabel = info ? (info.engine === "offline" ? "Offline engine" : `AI · ${info.engine}`) : null;
+  const engineLabel = info ? (info.engine === "offline" ? t("ऑफ़लाइन सहायक", "Offline engine") : info.engine) : null;
+  const due = info && (lang === "hi" ? info.due_on_hi : info.due_on_en);
   const suggestions = info?.suggestions[lang] ?? [];
 
   return (
@@ -294,9 +298,9 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
       <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <VoiceOrb phase={phase} />
         <div style={{ display: "grid", gap: 2, flex: "1 1 200px" }}>
-          <strong style={{ fontSize: "1.0625rem" }}>SANKET सहायक · 24×7 AI helpline</strong>
+          <strong style={{ fontSize: "1.0625rem" }}>{t("SANKET सहायक", "24×7 AI helpline")}</strong>
           <span role="status" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-            {PHASE_TEXT[phase]}
+            {t(...PHASE_TEXT[phase])}
             {inCall || phase === "ended" ? ` · ${fmtTimer(seconds)}` : ""}
           </span>
         </div>
@@ -322,8 +326,8 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
           <span>{info.ticket_id}</span>
           {info.department_name && <span>· {info.department_name}</span>}
           {info.district && <span>· {info.district}</span>}
-          {info.due_on_hi && <span>· समय-सीमा {info.due_on_hi}</span>}
-          {info.overdue && <span style={{ color: "var(--status-reopened)", fontWeight: 700 }}>· समय-सीमा पार</span>}
+          {due && <span>{t("समय-सीमा", "Due by")} {due}</span>}
+          {info.overdue && <span style={{ color: "var(--status-reopened)", fontWeight: 700 }}>{t("समय-सीमा पार", "Past the deadline")}</span>}
         </div>
       )}
 
@@ -351,9 +355,7 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
             >
               {b.content}
               {b.noteAdded && (
-                <div style={{ marginTop: 4, fontSize: "0.75rem", color: "var(--status-resolved)", fontWeight: 600 }}>
-                  ✓ अधिकारी के लिए जोड़ा गया · Added for the officer
-                </div>
+                <div style={{ marginTop: 4, fontSize: "0.75rem", color: "var(--status-resolved)", fontWeight: 600 }}>{t("✓ अधिकारी के लिए जोड़ा गया", "Added for the officer")}</div>
               )}
             </div>
           ))}
@@ -374,11 +376,11 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
       {!inCall ? (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <Button onClick={() => void startCall()} size="lg">
-            📞 {phase === "ended" ? "फिर से कॉल करें · Call again" : "सहायक से बात करें · Talk to Sahayak"}
+            📞 {phase === "ended" ? t("फिर से कॉल करें", "Call again") : t("सहायक से बात करें", "Talk to Sahayak")}
           </Button>
           {phase === "ended" && (
             <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-              {fmtTimer(seconds)} · {notes > 0 ? `${notes} जानकारी अधिकारी तक पहुँची · ${notes} detail(s) sent to the officer` : "धन्यवाद · Thank you"}
+              {fmtTimer(seconds)} · {notes > 0 ? t(`${notes} जानकारी अधिकारी तक पहुँची`, `${notes} detail(s) sent to the officer`) : t("धन्यवाद", "Thank you")}
             </span>
           )}
         </div>
@@ -392,31 +394,16 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
                 disabled={phase === "connecting" || phase === "thinking"}
                 aria-label={phase === "listening" ? "Stop listening" : "Speak"}
               >
-                {phase === "listening" ? "■ बस · Done" : phase === "speaking" ? "✋ बीच में बोलें · Interrupt" : "🎙 बोलें · Speak"}
+                {phase === "listening" ? t("■ बस", "Done") : phase === "speaking" ? t("✋ बीच में बोलें", "Interrupt") : t("🎙 बोलें", "Speak")}
               </Button>
             )}
-            <Button variant="destructive" onClick={endCall}>
-              कॉल समाप्त · End call
-            </Button>
-            <div role="group" aria-label="Language" style={{ display: "inline-flex", gap: 4 }}>
-              {(["hi", "en"] as const).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setLang(l)}
-                  aria-pressed={lang === l}
-                  style={chip(lang === l)}
-                >
-                  {l === "hi" ? "हिंदी" : "English"}
-                </button>
-              ))}
-            </div>
+            <Button variant="destructive" onClick={endCall}>{t("कॉल समाप्त", "End call")}</Button>
             <button type="button" onClick={() => setVoiceOn((v) => !v)} aria-pressed={voiceOn} style={chip(voiceOn)}>
-              {voiceOn ? "🔊 आवाज़ · Voice on" : "🔇 Voice off"}
+              {voiceOn ? t("🔊 आवाज़ चालू", "Voice on") : t("🔇 आवाज़ बंद", "Voice off")}
             </button>
             {canListen && (
               <button type="button" onClick={() => setHandsFree((v) => !v)} aria-pressed={handsFree} style={chip(handsFree)}>
-                Hands-free
+                {t("बिना बटन दबाए सुनें", "Hands-free")}
               </button>
             )}
           </div>
@@ -456,18 +443,12 @@ export function SahayakAgent({ ticketId, autoStart = false }: SahayakAgentProps)
                 fontFamily: "inherit",
               }}
             />
-            <Button type="submit" variant="secondary" disabled={!typed.trim() || phase === "thinking"}>
-              भेजें · Send
-            </Button>
+            <Button type="submit" variant="secondary" disabled={!typed.trim() || phase === "thinking"}>{t("भेजें", "Send")}</Button>
           </form>
         </>
       )}
 
-      <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
-        यह एक AI सहायक है। आधार, फ़ोन नंबर या OTP न बताएँ। · This is an AI assistant that knows only your
-        complaint's public status. Do not share Aadhaar, phone numbers or OTPs. Speech is recognised by your
-        browser's speech service; anything you add is redacted before an officer sees it.
-        {!canListen && " Voice input is unavailable here (it needs Edge or Chrome and microphone permission); you can type instead."}
+      <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.5 }}>{t("यह एक AI सहायक है। आधार, फ़ोन नंबर या OTP न बताएँ।", "This is an AI assistant that knows only your complaint's public status. Do not share Aadhaar, phone numbers or OTPs. Speech is recognised by your browser's speech service; anything you add is redacted before an officer sees it.")}{!canListen && " Voice input is unavailable here (it needs Edge or Chrome and microphone permission); you can type instead."}
       </p>
     </section>
   );

@@ -46,6 +46,16 @@ def _grievance(status=GrievanceStatusEnum.auto_routed) -> tuple[int, str]:
         return g.id, g.ticket_id
 
 
+def test_sahayak_greeting_uses_the_requested_interface_language():
+    _, ticket = _grievance()
+    hindi = client.post(f"/sahayak/{ticket}/start")
+    english = client.post(f"/sahayak/{ticket}/start", params={"language": "en"})
+    assert hindi.status_code == english.status_code == 200
+    assert hindi.json()["language"] == "hi" and hindi.json()["greeting"].startswith("नमस्ते")
+    assert english.json()["language"] == "en" and english.json()["greeting"].startswith("Hello")
+    assert english.json()["due_on_en"]
+
+
 def _resolve(gid: int) -> None:
     r = client.post(
         f"/grievances/{gid}/resolve",

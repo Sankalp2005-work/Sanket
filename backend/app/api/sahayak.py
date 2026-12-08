@@ -32,6 +32,7 @@ class SahayakStart(BaseModel):
     district: Optional[str]
     category: Optional[str]
     due_on_hi: Optional[str]
+    due_on_en: Optional[str]
     overdue: bool
 
 
@@ -70,7 +71,9 @@ def _engine_label() -> str:
 
 
 @router.post("/{ticket_id}/start", response_model=SahayakStart)
-def start_call(ticket_id: str, db: Session = Depends(get_db)) -> SahayakStart:
+def start_call(
+    ticket_id: str, db: Session = Depends(get_db), language: Literal["hi", "en"] = "hi"
+) -> SahayakStart:
     """Open a conversation: the spoken greeting and what the assistant knows (no PII)."""
     grievance = _get_by_ticket(db, ticket_id)
     facts = sahayak.ticket_facts(db, grievance)
@@ -85,7 +88,8 @@ def start_call(ticket_id: str, db: Session = Depends(get_db)) -> SahayakStart:
     db.commit()
     return SahayakStart(
         ticket_id=facts["ticket_id"],
-        greeting=sahayak.greeting(facts),
+        greeting=sahayak.greeting(facts, language=language),
+        language=language,
         engine=_engine_label(),
         suggestions=sahayak.SUGGESTIONS,
         stage_hi=facts["stage_hi"],
@@ -94,6 +98,7 @@ def start_call(ticket_id: str, db: Session = Depends(get_db)) -> SahayakStart:
         district=facts["district"],
         category=facts["category"],
         due_on_hi=facts["due_on_hi"],
+        due_on_en=facts["due_on_en"],
         overdue=facts["overdue"],
     )
 

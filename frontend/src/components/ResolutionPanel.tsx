@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -58,6 +60,7 @@ export function ResolutionPanel({
   verifiedOfficer,
   onResolved,
 }: ResolutionPanelProps) {
+  const { t } = useLocale();
   const [history, setHistory] = useState<GrievanceResolution[]>([]);
   const [note, setNote] = useState("");
   const [report, setReport] = useState<IntegrityReport | null>(null);
@@ -121,7 +124,7 @@ export function ResolutionPanel({
 
   return (
     <section
-      aria-label="Resolution and citizen confirmation"
+      aria-label={t("समाधान और नागरिक की पुष्टि", "Resolution and citizen confirmation")}
       style={{
         backgroundColor: "var(--bg-surface)",
         border: "1px solid var(--border-subtle)",
@@ -132,14 +135,12 @@ export function ResolutionPanel({
       }}
     >
       <div style={{ display: "grid", gap: 3 }}>
-        <span style={eyebrow}>Close the loop</span>
+        <span style={eyebrow}>{t("समाधान दर्ज करें", "Close the loop")}</span>
         <span style={muted}>
           Your reply is checked for a concrete action, date and responsible official, for
           copy-paste across complaints, and for whether it addresses this complaint. The ticket
           closes only when the citizen confirms on{" "}
-          <Link to={`/track/${ticketId}`} style={{ color: "var(--accent-primary)" }}>
-            the public tracking page
-          </Link>
+          <Link to={`/track/${ticketId}`} style={{ color: "var(--accent-primary)" }}>{t("सार्वजनिक स्थिति पेज", "the public tracking page")}</Link>
           .
         </span>
       </div>
@@ -159,8 +160,7 @@ export function ResolutionPanel({
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <strong style={{ fontSize: "0.8125rem", color: scoreColor(r.integrity_score, r.integrity_verdict) }}>
-                  Integrity {r.integrity_score}/100 ·{" "}
+                <strong style={{ fontSize: "0.8125rem", color: scoreColor(r.integrity_score, r.integrity_verdict) }}>{t("जवाब की गुणवत्ता", "Integrity")}{r.integrity_score}/100 ·{" "}
                   {r.integrity_verdict === "specific" ? "specific reply" : "flagged"}
                   {r.flags_acknowledged ? " (sent despite flags)" : ""}
                 </strong>
@@ -237,22 +237,19 @@ export function ResolutionPanel({
           )}
           {error && <p style={{ ...muted, color: "var(--status-reopened)" }}>{error}</p>}
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <Button size="sm" onClick={submit} disabled={submitDisabled} loading={submitting}>
-              Send reply and ask citizen to confirm
-            </Button>
+            <Button size="sm" onClick={submit} disabled={submitDisabled} loading={submitting}>{t("जवाब भेजें और नागरिक से पुष्टि माँगें", "Send reply and ask citizen to confirm")}</Button>
             {verifiedOfficer && (
-              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                Recorded under verified key: <strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
+              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("सत्यापित अधिकारी के नाम पर दर्ज", "Recorded under verified key:")}<strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
               </span>
             )}
           </div>
         </div>
       ) : status === "resolved" ? (
-        <p style={muted}>Waiting for the citizen to confirm or reopen this ticket.</p>
+        <p style={muted}>{t("नागरिक की पुष्टि या शिकायत फिर खोलने की प्रतीक्षा है।", "Waiting for the citizen to confirm or reopen this ticket.")}</p>
       ) : status === "closed" ? (
-        <p style={muted}>Closed after the citizen confirmed the fix.</p>
+        <p style={muted}>{t("नागरिक की पुष्टि के बाद शिकायत बंद हुई।", "Closed after the citizen confirmed the fix.")}</p>
       ) : (
-        <p style={muted}>Confirm the department first (Override), then record what was done.</p>
+        <p style={muted}>{t("पहले सही विभाग चुनें, फिर की गई कार्रवाई दर्ज करें।", "Confirm the department first (Override), then record what was done.")}</p>
       )}
     </section>
   );

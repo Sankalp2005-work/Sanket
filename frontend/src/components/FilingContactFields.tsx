@@ -1,3 +1,5 @@
+
+import { useLocale } from "@/lib/locale";
 import { Link } from "react-router-dom";
 import type { FilingContact } from "../lib/api";
 
@@ -22,17 +24,13 @@ const box: React.CSSProperties = {
  * The number is stored encrypted and never enters the complaint text.
  */
 export default function FilingContactFields({ value, onChange, disabled }: Props) {
+  const { t } = useLocale();
   const phone = value.contact_phone ?? "";
   return (
     <fieldset style={{ ...box, margin: 0 }} data-testid="filing-contact">
-      <legend style={{ fontSize: "0.8125rem", fontWeight: 600, padding: "0 4px" }}>
-        📱 मोबाइल नंबर (वैकल्पिक) · Mobile number (optional)
-      </legend>
+      <legend style={{ fontSize: "0.8125rem", fontWeight: 600, padding: "0 4px" }}>{t("📱 मोबाइल नंबर (वैकल्पिक)", "Mobile number (optional)")}</legend>
       <label style={{ display: "grid", gap: 4, fontSize: "0.8125rem" }}>
-        <span style={{ color: "var(--text-secondary)" }}>
-          रसीद और हर अपडेट WhatsApp या SMS पर, और समाधान के बाद पुष्टि के लिए कॉल · Receipt and updates on
-          WhatsApp or SMS, and a call to confirm the fix
-        </span>
+        <span style={{ color: "var(--text-secondary)" }}>{t("रसीद और हर अपडेट WhatsApp या SMS पर, और समाधान के बाद पुष्टि के लिए कॉल", "Receipt and updates on WhatsApp or SMS, and a call to confirm the fix")}</span>
         <input
           type="tel"
           inputMode="numeric"
@@ -63,13 +61,8 @@ export default function FilingContactFields({ value, onChange, disabled }: Props
             onChange={(e) => onChange({ ...value, contact_consent: e.target.checked })}
             data-testid="contact-consent"
           />
-          <span>
-            मैं सहमत हूँ कि इस नंबर पर शिकायत की रसीद और अपडेट भेजे जाएँ। नंबर एन्क्रिप्ट करके रखा जाता
-            है, अधिकारियों को केवल आख़िरी 4 अंक दिखते हैं। · I agree to get the receipt and updates on
-            this number. It is stored encrypted; officers see only the last 4 digits.{" "}
-            <Link to="/privacy" target="_blank" rel="noreferrer" data-testid="privacy-link">
-              पूरी सूचना · Full privacy notice
-            </Link>
+          <span>{t("मैं सहमत हूँ कि इस नंबर पर शिकायत की रसीद और अपडेट भेजे जाएँ। नंबर एन्क्रिप्ट करके रखा जाता है, अधिकारियों को केवल आख़िरी 4 अंक दिखते हैं।", "I agree to get the receipt and updates on this number. It is stored encrypted; officers see only the last 4 digits.")}{" "}
+            <Link to="/privacy" target="_blank" rel="noreferrer" data-testid="privacy-link">{t("पूरी सूचना", "Full privacy notice")}</Link>
           </span>
         </label>
       )}
@@ -81,9 +74,7 @@ export default function FilingContactFields({ value, onChange, disabled }: Props
           onChange={(e) => onChange({ ...value, assisted: e.target.checked })}
           data-testid="contact-assisted"
         />
-        <span>
-          CSC / सहायक द्वारा भरी गई (नागरिक की ओर से) · Filed by a CSC operator or helper for the citizen
-        </span>
+        <span>{t("CSC / सहायक द्वारा भरी गई (नागरिक की ओर से)", "Filed by a CSC operator or helper for the citizen")}</span>
       </label>
     </fieldset>
   );

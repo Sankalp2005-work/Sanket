@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
+import { LocaleProvider, useLocale } from "@/lib/locale";
 
 // One chunk per page: a citizen filing a complaint on a slow mobile connection does not
 // download the officer dashboards, maps and charts.
 const AboutPage = lazy(() => import("./app/about/page"));
 const DomainAdminPage = lazy(() => import("./app/admin/domain/page"));
+const AdministrationPage = lazy(() => import("./app/admin/page"));
+const DemoToolsPage = lazy(() => import("./app/demo/page"));
 const BriefingPage = lazy(() => import("./app/briefing/page"));
 const DashboardPage = lazy(() => import("./app/dashboard/page"));
 const WhatsAppDemoPage = lazy(() => import("./app/demo/whatsapp/page"));
@@ -22,6 +25,7 @@ const HomePage = lazy(() => import("./app/page"));
 const TrackPage = lazy(() => import("./app/track/page"));
 
 function AppRoutes() {
+  const { t } = useLocale();
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const previousPath = useRef(pathname);
@@ -33,7 +37,7 @@ function AppRoutes() {
   }, [pathname, navigationType]);
 
   return (
-    <Suspense fallback={<p role="status">लोड हो रहा है · Loading…</p>}>
+    <Suspense fallback={<p role="status">{t("लोड हो रहा है…", "Loading…")}</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
@@ -44,21 +48,23 @@ function AppRoutes() {
           <Route path="/heatmap" element={<HeatmapPage />} />
           <Route path="/briefing" element={<BriefingPage />} />
           <Route path="/eval" element={<EvalPage />} />
+          <Route path="/admin" element={<AdministrationPage />} />
           <Route path="/admin/domain" element={<DomainAdminPage />} />
           <Route path="/track" element={<TrackPage />} />
           <Route path="/track/:ticketId" element={<TrackPage />} />
           <Route path="/sahayak" element={<SahayakPage />} />
           <Route path="/sahayak/:ticketId" element={<SahayakPage />} />
           <Route path="/demo/whatsapp" element={<WhatsAppDemoPage />} />
+          <Route path="/demo" element={<DemoToolsPage />} />
           <Route path="/loops" element={<LoopHealthPage />} />
           <Route path="/demo/phone" element={<PhoneDemoPage />} />
           <Route path="/privacy" element={<PrivacyNoticePage />} />
           <Route path="*" element={
             <section className="sanket-journey">
               <header className="sanket-journey-heading">
-                <h1>पेज नहीं मिला · Page not found</h1>
+                <h1>{t("पेज नहीं मिला", "Page not found")}</h1>
               </header>
-              <Link to="/">मुख्य पेज पर जाएँ · Go to the home page →</Link>
+              <Link to="/">{t("मुख्य पेज पर जाएँ", "Go to the home page")} →</Link>
             </section>
           } />
         </Routes>
@@ -68,10 +74,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppShell>
-        <AppRoutes />
-      </AppShell>
-    </BrowserRouter>
+    <LocaleProvider>
+      <BrowserRouter>
+        <AppShell>
+          <AppRoutes />
+        </AppShell>
+      </BrowserRouter>
+    </LocaleProvider>
   );
 }

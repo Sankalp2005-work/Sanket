@@ -173,6 +173,7 @@ def test_privacy_notice_is_itemised_and_bilingual():
     n = client.get("/privacy/notice").json()
     assert n["law"].startswith("Digital Personal Data Protection Act")
     assert n["items"][0]["data_en"].startswith("Mobile number") and n["items"][0]["kept_hi"]
+    assert n["processors_hi"] and n["processors_en"]
     assert any("DELETE" in r for r in n["rights_en"]) and n["rights_hi"]
 
 

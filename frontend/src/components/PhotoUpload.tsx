@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useState } from "react";
 
@@ -17,6 +19,7 @@ export function PhotoUpload({
   onSelectFile,
   onCaptionChange,
 }: PhotoUploadProps) {
+  const { t } = useLocale();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,13 +50,10 @@ export function PhotoUpload({
       >
         <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
           {selectedFile
-            ? `चुनी गई · Selected: ${selectedFile.name}`
-            : "📷 फ़ोटो खींचें या चुनें · Take or choose a photo"}
+            ? t(`चुनी गई`, `Selected: ${selectedFile.name}`)
+            : t("📷 फ़ोटो खींचें या चुनें", "Take or choose a photo")}
         </span>
-        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-          फ़ोटो से आपकी लोकेशन और फ़ोन की जानकारी हटा दी जाती है (10 MB तक)। · Location and phone details
-          are removed from the photo (max 10 MB).
-        </span>
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("फ़ोटो से आपकी लोकेशन और फ़ोन की जानकारी हटा दी जाती है (10 MB तक)।", "Location and phone details are removed from the photo (max 10 MB).")}</span>
         <input
           type="file"
           accept=".jpg,.jpeg,.png,.webp,image/*"
@@ -99,9 +99,7 @@ export function PhotoUpload({
             fontWeight: 600,
             color: "var(--text-secondary)",
           }}
-        >
-          दो शब्द लिखें (ज़रूरी नहीं) · Short caption (optional)
-        </label>
+        >{t("दो शब्द लिखें (ज़रूरी नहीं)", "Short caption (optional)")}</label>
         <input
           id="photo-caption"
           type="text"

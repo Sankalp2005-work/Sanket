@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -27,6 +29,7 @@ const step: CSSProperties = {
  * as on the public tracking page.
  */
 export default function SahayakPage() {
+  const { t } = useLocale();
   const params = useParams<{ ticketId?: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -49,16 +52,12 @@ export default function SahayakPage() {
   return (
     <div className="sanket-journey">
       <header className="sanket-journey-heading">
-        <h1>SANKET सहायक · Ask Sahayak</h1>
-        <p>
-          शिकायत दर्ज करने के बाद, किसी भी समय अपनी आवाज़ में पूछें: कब तक हल होगी, आगे क्या होगा, तब तक क्या
-          करें; और अधिकारी के लिए नई जानकारी जोड़ें। · After filing, ask by voice at any hour what happens next,
-          by when, and what you can do meanwhile, or add details for the officer.
-        </p>
+        <h1>{t("SANKET सहायक", "Ask Sahayak")}</h1>
+        <p>{t("शिकायत दर्ज करने के बाद, किसी भी समय अपनी आवाज़ में पूछें: कब तक हल होगी, आगे क्या होगा, तब तक क्या करें; और अधिकारी के लिए नई जानकारी जोड़ें।", "After filing, ask by voice at any hour what happens next, by when, and what you can do meanwhile, or add details for the officer.")}</p>
       </header>
 
       <form className="sanket-track-form" onSubmit={onOpen}>
-        <label htmlFor="sahayak-ticket">टिकट नंबर · <span lang="en">Ticket number</span></label>
+        <label htmlFor="sahayak-ticket">{t("टिकट नंबर", "Ticket number")}</label>
         <div className="sanket-track-fields">
           <input
             className="citizen-ticket-input"
@@ -71,9 +70,7 @@ export default function SahayakPage() {
             spellCheck={false}
             required
           />
-          <Button type="submit" variant={ticket ? "secondary" : "primary"} disabled={!query.trim()}>
-            कॉल करें · Call
-          </Button>
+          <Button type="submit" variant={ticket ? "secondary" : "primary"} disabled={!query.trim()}>{t("कॉल करें", "Call")}</Button>
         </div>
       </form>
 
@@ -81,25 +78,23 @@ export default function SahayakPage() {
         <>
           <SahayakAgent key={ticket} ticketId={ticket} autoStart={autoStart} />
           <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-            पूरी स्थिति और पुष्टि/दोबारा खोलने के लिए:{" "}
-            <Link to={`/track/${encodeURIComponent(ticket)}`} style={{ color: "var(--accent-primary)" }}>
-              ट्रैकिंग पेज · Tracking page
-            </Link>
+            {t("स्थिति देखने, पुष्टि करने या शिकायत फिर खोलने के लिए", "To check status, confirm or reopen, visit")}{" "}
+            <Link to={`/track/${encodeURIComponent(ticket)}`} style={{ color: "var(--accent-primary)" }}>{t("ट्रैकिंग पेज", "Tracking page")}</Link>
           </p>
         </>
       ) : (
-        <section style={how} aria-label="How it works">
+        <section style={how} aria-label={t("कैसे काम करता है", "How it works")}>
           <div style={step}>
-            <strong style={{ color: "var(--text-primary)" }}>1 · टिकट नंबर</strong>
-            Enter the ticket number from your receipt. No login, no phone number.
+            <strong style={{ color: "var(--text-primary)" }}>{t("टिकट नंबर", "Ticket number")}</strong>
+            {t("रसीद पर दिया नंबर डालें। लॉगिन या मोबाइल नंबर की ज़रूरत नहीं है।", "Enter the number from your receipt. You do not need a login or mobile number.")}
           </div>
           <div style={step}>
-            <strong style={{ color: "var(--text-primary)" }}>2 · बोलें या लिखें</strong>
-            Speak in Hindi or English (Edge or Chrome), or type. The assistant answers aloud.
+            <strong style={{ color: "var(--text-primary)" }}>{t("बोलें या लिखें", "Speak or type")}</strong>
+            {t("अपना सवाल बोलें या लिखें। सहायक बोलकर जवाब दे सकता है।", "Speak or type your question. Sahayak can read the answer aloud.")}
           </div>
           <div style={step}>
-            <strong style={{ color: "var(--text-primary)" }}>3 · जानकारी जोड़ें</strong>
-            New details (landmark, since when, how many affected) are redacted and added for the officer.
+            <strong style={{ color: "var(--text-primary)" }}>{t("जानकारी जोड़ें", "Add details")}</strong>
+            {t("ज़गह की पहचान जैसी अतिरिक्त जानकारी निजी विवरण हटाकर अधिकारी को भेजी जाती है।", "Extra details such as a landmark reach the officer after personal details are removed.")}
           </div>
         </section>
       )}

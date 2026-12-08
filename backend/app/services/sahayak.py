@@ -200,7 +200,14 @@ def detect_intent(message: str) -> str:
 # --------------------------------------------------------------------------- offline engine
 
 
-def greeting(facts: dict[str, Any]) -> str:
+def greeting(facts: dict[str, Any], language: str = "hi") -> str:
+    if language == "en":
+        department = facts["department_name"] or "the relevant department"
+        return (
+            f"Hello, I’m SANKET Sahayak. Your complaint ending in {facts['ticket_tail']} "
+            f"is with {department}. Its status is {facts['stage_en']}. "
+            "You can ask what happens next, when it is due, or add a detail for the officer."
+        )
     dept = facts["department_name"] or "संबंधित विभाग"
     return (
         f"नमस्ते, मैं SANKET सहायक हूँ, उत्तर प्रदेश शिकायत हेल्पलाइन का AI सहायक। "
