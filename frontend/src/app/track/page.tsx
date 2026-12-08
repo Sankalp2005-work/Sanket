@@ -334,7 +334,7 @@ function MyNumberSection({
           {error}
         </span>
       )}
-      <Link to="/privacy" style={{ fontSize: "0.8125rem" }}>{t("गोपनीयता सूचना", "Privacy notice")}</Link>
+      <Link className="sanket-tap-link" to="/privacy" style={{ fontSize: "0.8125rem" }}>{t("गोपनीयता सूचना", "Privacy notice")}</Link>
     </section>
   );
 }

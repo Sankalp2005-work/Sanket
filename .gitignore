@@ -24,3 +24,6 @@ frontend/build/
 .DS_Store
 *.log
 .sanket/
+
+# Database dumps written by the backup service (docker-compose.prod.yml)
+backups/

@@ -94,6 +94,9 @@ jobs:
           curl -fsS $base/track | grep -q '<div id="root">'
           curl -fsS $base/manifest.webmanifest | grep -q '"start_url"'
           curl -fsS $base/sw.js | grep -q 'offline.html'
+          # Security headers on every page, and the public-route rate limit is active.
+          curl -fsSI $base/ | grep -qi "content-security-policy: default-src 'self'"
+          curl -fsSI $base/ | grep -qi 'x-frame-options: DENY'
           curl -fsS $base/api/health | grep -q '"database":{"status":"healthy"'
           curl -fsS $base/api/privacy/notice | grep -q 'Digital Personal Data Protection Act'
           # Officer routes are closed without the key, open with it.
@@ -113,6 +116,11 @@ jobs:
           curl -fsS $base/api/track/$tid | grep -q "$tid"
           # The developer outbox is off in production.
           test "$(curl -s -o /dev/null -w '%{http_code}' $base/api/dev/outbox)" != 200
+          # Public routes are rate-limited per client (10 one-time-code requests a minute).
+          # (The OTP cooldown also answers 429; only the limiter says "rate_limited".)
+          bodies=$(for i in $(seq 1 12); do curl -s -H 'Content-Type: application/json' -d '{"phone":"9876543210","consent":true}' $base/api/track/$tid/otp; echo; done)
+          echo "$bodies" | tail -3
+          echo "$bodies" | grep -q '"code":"rate_limited"'
       - name: Logs on failure
         if: failure()
         run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200

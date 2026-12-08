@@ -95,7 +95,7 @@ export default function HomePage() {
       </section>
 
       <div className="citizen-home-links">
-        <Link to="/privacy">{t("गोपनीयता और आपके अधिकार", "Privacy and your rights")}</Link>
+        <Link className="sanket-tap-link" to="/privacy">{t("गोपनीयता और आपके अधिकार", "Privacy and your rights")}</Link>
         <InstallAppButton />
       </div>
     </div>

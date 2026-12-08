@@ -105,7 +105,7 @@ export function CitizenChannels({
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <strong style={{ fontSize: "0.9375rem" }}>{t("💬 मोबाइल नंबर सत्यापन (WhatsApp या SMS)", "Verify your mobile")}</strong>
         {ch?.phone_code && (
-          <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("📞 फ़ोन कोड", "Phone code:")}<strong style={{ fontFamily: "var(--font-mono)" }}>{ch.phone_code}</strong>
+          <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("📞 फ़ोन कोड:", "Phone code:")}{" "}<strong style={{ fontFamily: "var(--font-mono)" }}>{ch.phone_code}</strong>
           </span>
         )}
       </div>
@@ -180,14 +180,14 @@ export function CitizenChannels({
       {error && <p style={{ ...small, color: "var(--status-reopened)" }}>{error}</p>}
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--border-subtle)", paddingTop: 10 }}>
-        <span style={small}>{t("या WhatsApp पर भेजें", "Or send on WhatsApp:")}<code>START {ticketId}</code>
+        <span style={small}>{t("या WhatsApp पर भेजें:", "Or send on WhatsApp:")}{" "}<code>START {ticketId}</code>
           {ch?.whatsapp_number ? ` → ${ch.whatsapp_number}` : ""}
         </span>
         {ch?.whatsapp_link && (
-          <a href={ch.whatsapp_link} target="_blank" rel="noreferrer" style={{ fontSize: "0.8125rem" }}>{t("WhatsApp खोलें", "Open WhatsApp ↗")}</a>
+          <a className="sanket-tap-link" href={ch.whatsapp_link} target="_blank" rel="noreferrer" style={{ fontSize: "0.8125rem" }}>{t("WhatsApp खोलें", "Open WhatsApp ↗")}</a>
         )}
         {ch?.demo_outbox && (
-          <Link to={`/demo/whatsapp?ticket=${encodeURIComponent(ticketId)}`} style={{ fontSize: "0.8125rem" }}>
+          <Link className="sanket-tap-link" to={`/demo/whatsapp?ticket=${encodeURIComponent(ticketId)}`} style={{ fontSize: "0.8125rem" }}>
             {ch.whatsapp_live ? t("परीक्षण संदेश", "Developer outbox") : t("व्हाट्सऐप अभ्यास", "WhatsApp demo")} →
           </Link>
         )}

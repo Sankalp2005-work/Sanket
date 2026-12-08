@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     app_name: str = "SANKET API"
     app_version: str = "0.1.0"
     database_url: str = ""
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    log_level: str = "INFO"
     redis_url: str = ""
     frontend_origin: str = "http://localhost:3000"
     # "production" turns on the start-up safety check (app/core/deploy_check.py): the API

@@ -1,4 +1,6 @@
+import time
 from typing import Optional
+
 import redis
 
 from app.core.config import get_settings
@@ -15,15 +17,31 @@ def get_redis_client() -> Optional[redis.Redis]:
     if _redis_client is None:
         _redis_client = redis.Redis.from_url(
             settings.redis_url,
-            socket_connect_timeout=3,
-            socket_timeout=3,
+            socket_connect_timeout=1,
+            socket_timeout=1,
             decode_responses=True,
         )
     return _redis_client
 
 
+# Redis is optional (nothing depends on it), so its status is cached: an unreachable Redis
+# must not make every /health call (load balancers, the web app's banner check) wait.
+_HEALTH_TTL_SECONDS = 30.0
+_health_cache: tuple[float, dict[str, str]] | None = None
+
+
 def check_redis_health() -> dict[str, str]:
-    """Send a PING command to Redis and return component status."""
+    """PING Redis (result cached for 30 s) and return the component status."""
+    global _health_cache
+    now = time.monotonic()
+    if _health_cache is not None and now - _health_cache[0] < _HEALTH_TTL_SECONDS:
+        return _health_cache[1]
+    result = _ping()
+    _health_cache = (now, result)
+    return result
+
+
+def _ping() -> dict[str, str]:
     settings = get_settings()
     if not settings.redis_url:
         return {"status": "not_configured", "detail": "REDIS_URL is not set"}

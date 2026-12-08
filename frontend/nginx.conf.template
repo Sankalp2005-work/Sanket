@@ -26,6 +26,10 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     # Microphone: voice complaints and the Sahayak call; nothing else.
     add_header Permissions-Policy "microphone=(self), camera=(), geolocation=()" always;
+    # Scripts only from this site; styles inline (React style props, Leaflet) plus Google
+    # Fonts; data:/blob: for the QR poster, photo previews and voice playback; the API is
+    # same-origin (/api). Nothing may frame the site.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
     gzip on;
     gzip_types text/css application/javascript application/json application/manifest+json image/svg+xml;

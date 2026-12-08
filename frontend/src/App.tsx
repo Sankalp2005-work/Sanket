@@ -64,7 +64,7 @@ function AppRoutes() {
               <header className="sanket-journey-heading">
                 <h1>{t("पेज नहीं मिला", "Page not found")}</h1>
               </header>
-              <Link to="/">{t("मुख्य पेज पर जाएँ", "Go to the home page")} →</Link>
+              <Link className="sanket-tap-link" to="/">{t("मुख्य पेज पर जाएँ", "Go to the home page")} →</Link>
             </section>
           } />
         </Routes>

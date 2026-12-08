@@ -27,6 +27,16 @@ from app.core.rate_limit import rate_limit
 
 settings = get_settings()
 
+# One readable line per event on stdout (collected by `docker compose logs`). Without this,
+# the app's INFO logs (loop sweeps, provider fallbacks) would be dropped.
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+# Provider calls (LLM, WhatsApp, SMS) are not logged one by one.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
 
 def _warm_sentinel() -> None:
     try:

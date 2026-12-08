@@ -111,6 +111,7 @@ export default function GrievanceDetailPage() {
         }}
       >
         <Link
+          className="sanket-tap-link"
           to="/dashboard"
           style={{
             fontSize: "0.875rem",

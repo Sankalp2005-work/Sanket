@@ -10,10 +10,18 @@
 #   SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --profile https up -d
 name: sanket
 
+# Every container keeps at most 5 x 10 MB of logs, so a busy server never fills its disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: sanket
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in ./.env}
@@ -33,6 +41,7 @@ services:
       dockerfile: backend/Dockerfile
     image: sanket-api:latest
     restart: unless-stopped
+    logging: *logging
     env_file: backend/.env.production
     environment:
       DATABASE_URL: postgresql+psycopg://sanket:${POSTGRES_PASSWORD}@db:5432/sanket_db
@@ -47,10 +56,14 @@ services:
       context: frontend
     image: sanket-web:latest
     restart: unless-stopped
+    logging: *logging
     environment:
       API_UPSTREAM: http://api:8001
     ports:
-      - "${WEB_PORT:-8080}:80"
+      # Plain HTTP on this machine only: put HTTPS in front (the caddy profile below, your
+      # own proxy, or a Cloudflare Tunnel). WEB_BIND=0.0.0.0 exposes it on the network,
+      # which sends officer keys unencrypted: only for a closed test network.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy
@@ -59,6 +72,7 @@ services:
     profiles: ["https"]
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       SANKET_DOMAIN: ${SANKET_DOMAIN:-localhost}
     ports:
@@ -70,6 +84,36 @@ services:
       - caddy_config:/config
     depends_on:
       - web
+
+  # Nightly compressed database dump into ./backups, keeping 14 days. Start with
+  #   docker compose -f docker-compose.prod.yml --profile backup up -d
+  # and copy ./backups off the server (back up CONTACT_ENCRYPTION_KEY separately).
+  backup:
+    profiles: ["backup"]
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/sanket-$$(date +%Y%m%d-%H%M).sql.gz
+          if pg_dump -h db -U sanket -d sanket_db -Z 6 -f "$$f.part"; then
+            mv "$$f.part" "$$f" && echo "backup written: $$f"
+          else
+            echo "backup FAILED" >&2
+          fi
+          find /backups -name 'sanket-*.part' -mmin +60 -delete
+          find /backups -name 'sanket-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

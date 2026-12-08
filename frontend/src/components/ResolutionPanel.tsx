@@ -239,7 +239,7 @@ export function ResolutionPanel({
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <Button size="sm" onClick={submit} disabled={submitDisabled} loading={submitting}>{t("जवाब भेजें और नागरिक से पुष्टि माँगें", "Send reply and ask citizen to confirm")}</Button>
             {verifiedOfficer && (
-              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("सत्यापित अधिकारी के नाम पर दर्ज", "Recorded under verified key:")}<strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
+              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("सत्यापित अधिकारी के नाम पर दर्ज:", "Recorded under verified key:")}{" "}<strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
               </span>
             )}
           </div>
