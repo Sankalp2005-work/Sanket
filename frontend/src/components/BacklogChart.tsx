@@ -56,6 +56,9 @@ export function BacklogChart({ items }: BacklogChartProps) {
               val.length > 12 ? `${val.slice(0, 11)}…` : val
             }
             tick={{ fill: "var(--text-muted)", fontSize: 10 }}
+            angle={-35}
+            textAnchor="end"
+            height={70}
           />
           <YAxis
             allowDecimals={false}

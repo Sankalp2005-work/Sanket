@@ -1,3 +1,4 @@
+import { useLocale } from "@/lib/locale";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { fetchResolutionQuality, type ResolutionQualityResponse } from "@/lib/api";
 
@@ -19,6 +20,7 @@ function pct(v: number | null | undefined): string {
  * citizens reopened tickets, per department.
  */
 export function ResolutionQualityPanel() {
+  const { t } = useLocale();
   const [data, setData] = useState<ResolutionQualityResponse | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -44,9 +46,9 @@ export function ResolutionQualityPanel() {
     >
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <div style={{ display: "grid", gap: 3 }}>
-          <span style={eyebrow}>Disposal quality · is "resolved" really resolved?</span>
+          <span style={eyebrow}>{t("निस्तारण की गुणवत्ता · क्या “हल” सच में हल है?", "Disposal quality · is \"resolved\" really resolved?")}</span>
           <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-            Every officer reply is graded before the citizen sees it; citizens confirm or reopen.
+            {t("नागरिक तक पहुँचने से पहले हर जवाब जाँचा जाता है; नागरिक पुष्टि करते हैं या फिर खोलते हैं।", "Every officer reply is graded before the citizen sees it; citizens confirm or reopen.")}
           </span>
         </div>
         {data && (
@@ -57,7 +59,7 @@ export function ResolutionQualityPanel() {
       </div>
 
       {!data ? (
-        <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>Loading…</span>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{t("लोड हो रहा है…", "Loading…")}</span>
       ) : (
         <>
           <div
@@ -67,26 +69,26 @@ export function ResolutionQualityPanel() {
               gap: 10,
             }}
           >
-            <Kpi label="Replies graded" value={String(data.total_resolutions)} />
+            <Kpi label={t("जाँचे गए जवाब", "Replies graded")} value={String(data.total_resolutions)} />
             <Kpi
-              label="Flagged replies"
+              label={t("चिह्नित जवाब", "Flagged replies")}
               value={pct(data.flagged_rate)}
               note={`${data.flagged} of ${data.total_resolutions}`}
               tone="warn"
             />
-            <Kpi label="Copy-paste stock replies" value={String(data.copy_paste)} tone="warn" />
+            <Kpi label={t("कॉपी-पेस्ट जवाब", "Copy-paste stock replies")} value={String(data.copy_paste)} tone="warn" />
             <Kpi
-              label="Reopened by citizens"
+              label={t("नागरिकों ने फिर खोलीं", "Reopened by citizens")}
               value={pct(data.reopen_rate)}
               note={`${data.citizen_reopened} reopened · ${data.citizen_confirmed} confirmed`}
               tone="bad"
             />
-            <Kpi label="Avg integrity" value={data.avg_score === null ? "—" : `${data.avg_score}/100`} />
+            <Kpi label={t("औसत गुणवत्ता", "Avg integrity")} value={data.avg_score === null ? "—" : `${data.avg_score}/100`} />
           </div>
 
           <details>
             <summary style={{ cursor: "pointer", fontSize: "0.8125rem", fontWeight: 600 }}>
-              By department and most repeated replies
+              {t("विभाग-वार और सबसे ज़्यादा दोहराए गए जवाब", "By department and most repeated replies")}
             </summary>
             <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
               {data.by_department.map((d) => (

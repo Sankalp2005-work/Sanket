@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/lib/locale";
 import { useCallback, useEffect, useState } from "react";
 import { Button, HindiBriefingPanel } from "@/components";
 import { fetchHindiBriefing, type BriefingResponse } from "@/lib/api";
@@ -7,6 +8,7 @@ import { fetchHindiBriefing, type BriefingResponse } from "@/lib/api";
 const WINDOW_OPTIONS = [3, 7, 14, 30] as const;
 
 export default function BriefingPage() {
+  const { t } = useLocale();
   const [days, setDays] = useState<number>(7);
   const [briefing, setBriefing] = useState<BriefingResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,8 +47,8 @@ export default function BriefingPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-            Hindi Daily Briefing (दैनिक समीक्षा)
+          <h1 style={{ margin: 0, fontSize: "var(--fs-2xl)" }}>
+            {t("दैनिक समीक्षा", "Hindi Daily Briefing (दैनिक समीक्षा)")}
           </h1>
           <p
             style={{
@@ -55,9 +57,8 @@ export default function BriefingPage() {
               color: "var(--text-muted)",
             }}
           >
-            Auto-generated administrative summary strictly grounded in live
-            department backlog, category trends, district counts, and active
-            spikes.
+            {t("विभागों के लंबित मामलों, श्रेणी के रुझान, ज़िलों की गिनती और अचानक बढ़ी शिकायतों से अपने आप बना सारांश। हर संख्या स्रोत से जाँची जा सकती है।",
+               "Auto-generated administrative summary strictly grounded in live department backlog, category trends, district counts, and active spikes.")}
           </p>
         </div>
 

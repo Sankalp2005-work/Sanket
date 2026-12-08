@@ -77,6 +77,16 @@ export default function SahayakPage() {
       {ticket ? (
         <>
           <SahayakAgent key={ticket} ticketId={ticket} autoStart={autoStart} />
+          <section className="sahayak-ideas" aria-labelledby="sahayak-ideas-title">
+            <h2 id="sahayak-ideas-title">{t("आप ऐसे पूछ सकते हैं", "Things you can ask")}</h2>
+            <ul>
+              <li>“{t("मेरी शिकायत कब तक हल होगी?", "When will my complaint be fixed?")}”</li>
+              <li>“{t("अभी शिकायत किसके पास है?", "Who has my complaint now?")}”</li>
+              <li>“{t("तब तक मैं क्या करूँ?", "What should I do meanwhile?")}”</li>
+              <li>“{t("हैंडपंप स्कूल के पीछे वाला है", "The hand pump is the one behind the school")}”</li>
+            </ul>
+            <p>{t("आधार, बैंक जानकारी या OTP कभी न बताएँ।", "Never share Aadhaar, bank details or an OTP.")}</p>
+          </section>
           <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--text-muted)" }}>
             {t("स्थिति देखने, पुष्टि करने या शिकायत फिर खोलने के लिए", "To check status, confirm or reopen, visit")}{" "}
             <Link to={`/track/${encodeURIComponent(ticket)}`} style={{ color: "var(--accent-primary)" }}>{t("ट्रैकिंग पेज", "Tracking page")}</Link>
@@ -94,7 +104,7 @@ export default function SahayakPage() {
           </div>
           <div style={step}>
             <strong style={{ color: "var(--text-primary)" }}>{t("जानकारी जोड़ें", "Add details")}</strong>
-            {t("ज़गह की पहचान जैसी अतिरिक्त जानकारी निजी विवरण हटाकर अधिकारी को भेजी जाती है।", "Extra details such as a landmark reach the officer after personal details are removed.")}
+            {t("जगह की पहचान जैसी अतिरिक्त जानकारी निजी विवरण हटाकर अधिकारी को भेजी जाती है।", "Extra details such as a landmark reach the officer after personal details are removed.")}
           </div>
         </section>
       )}

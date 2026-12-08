@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/lib/locale";
 import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -32,6 +33,7 @@ import { displayDistrict } from "@/lib/districts";
 import TranslateComplaint from "@/components/TranslateComplaint";
 
 export default function GrievanceDetailPage() {
+  const { t } = useLocale();
   const params = useParams<{ id: string }>();
   const grievanceId = Number(params.id);
 
@@ -100,7 +102,7 @@ export default function GrievanceDetailPage() {
   };
 
   return (
-    <div style={{ display: "grid", gap: 20, maxWidth: 960 }}>
+    <div style={{ display: "grid", gap: 20, maxWidth: 1040, width: "100%", marginInline: "auto" }}>
       <div
         style={{
           display: "flex",
@@ -125,7 +127,7 @@ export default function GrievanceDetailPage() {
 
       {error && (
         <ErrorBanner
-          title="Unable to Load Ticket"
+          title={t("शिकायत लोड नहीं हुई", "Unable to Load Ticket")}
           message={error}
           onRetry={() => void loadAll()}
         />
@@ -135,7 +137,7 @@ export default function GrievanceDetailPage() {
 
       {!loading && !detail && !error && (
         <EmptyState
-          title="Grievance not found"
+          title={t("शिकायत नहीं मिली", "Grievance not found")}
           description="No grievance exists for this ID."
         />
       )}
@@ -187,7 +189,7 @@ export default function GrievanceDetailPage() {
                     textTransform: "uppercase",
                   }}
                 >
-                  Grievance Ticket #{detail.id}
+                  {t("शिकायत", "Grievance Ticket")} #{detail.id}
                 </div>
                 <h1
                   style={{
@@ -241,7 +243,7 @@ export default function GrievanceDetailPage() {
                   variant="secondary"
                   onClick={() => setShowTracker(true)}
                 >
-                  Track Live Journey
+                  {t("शिकायत का सफ़र देखें", "Track Live Journey")}
                 </Button>
                 <StatusChip status={detail.status} />
               </div>
@@ -279,7 +281,7 @@ export default function GrievanceDetailPage() {
                   textTransform: "uppercase",
                 }}
               >
-                Routing / Abstention Explanation
+                {t("विभाग चुनने का कारण", "Routing / Abstention Explanation")}
               </div>
               <div style={{ fontSize: "0.875rem", lineHeight: 1.45 }}>
                 {detail.routing_reason ?? "Pending AI routing decision."}
@@ -295,29 +297,29 @@ export default function GrievanceDetailPage() {
               }}
             >
               <div>
-                <span style={{ color: "var(--text-muted)" }}>Department: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("विभाग", "Department")}: </span>
                 <strong>{detail.department_name ?? "Unassigned"}</strong>
               </div>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>Category: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("श्रेणी", "Category")}: </span>
                 <strong>{detail.category ?? "—"}</strong>
               </div>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>District: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("ज़िला", "District")}: </span>
                 <strong>{displayDistrict(detail.district_name) ?? "Unassigned"}</strong>
               </div>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>Block: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("ब्लॉक", "Block")}: </span>
                 <strong>{detail.block_name ?? "—"}</strong>
               </div>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>SLA: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("समय-सीमा", "SLA")}: </span>
                 <strong>
                   {detail.sla_days !== null ? `${detail.sla_days} days` : "—"}
                 </strong>
               </div>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>Mode / Lang: </span>
+                <span style={{ color: "var(--text-muted)" }}>{t("माध्यम / भाषा", "Mode / Lang")}: </span>
                 <strong style={{ fontFamily: "var(--font-mono)" }}>
                   {detail.input_mode} / {detail.language}
                 </strong>
@@ -334,7 +336,7 @@ export default function GrievanceDetailPage() {
                       color: "var(--text-secondary)",
                     }}
                   >
-                    Per-Field Confidence Scores
+                    {t("हर फ़ील्ड का भरोसा", "Per-Field Confidence Scores")}
                   </div>
                   <div
                     style={{
@@ -382,7 +384,7 @@ export default function GrievanceDetailPage() {
             text={detail.raw_text_redacted}
             debounceMs={0}
             minChars={3}
-            title="Second key · independent explanation"
+            title={t("दूसरी कुंजी · स्वतंत्र विश्लेषण", "Second key · independent explanation")}
             subtitle="How the offline Sentinel model reads the stored (redacted) text, and which words drive it. Use it to sanity-check the routing or an override."
           />
 
@@ -417,7 +419,7 @@ export default function GrievanceDetailPage() {
             }}
           >
             <h2 style={{ margin: 0, fontSize: "1rem" }}>
-              Immutable Audit History
+              {t("कार्रवाई का स्थायी रिकॉर्ड", "Immutable Audit History")}
             </h2>
             <AuditTimeline entries={auditEntries} />
           </section>

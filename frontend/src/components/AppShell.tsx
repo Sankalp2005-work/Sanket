@@ -4,13 +4,14 @@ import { fetchHealth, fetchWhoAmI, getOfficerKey, setOfficerKey, type WhoAmIResp
 import { useLocale } from "@/lib/locale";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import { OfficerKeyDialog } from "./OfficerKeyDialog";
+import { Icon } from "./Icon";
 import { SanketLogo } from "./SanketLogo";
 
 const CITIZEN_LINKS = [
   ["/", "मुखपृष्ठ", "Home"],
-  ["/intake", "शिकायत दर्ज करें", "File a complaint"],
   ["/track", "स्थिति देखें", "Track"],
   ["/sahayak", "सहायक", "Sahayak"],
+  ["/help", "उपयोग पुस्तिका", "User guide"],
 ] as const;
 
 const OFFICER_LINKS = [
@@ -90,9 +91,13 @@ export function AppShell({ children }: AppShellProps) {
             {renderNavigation()}
           </nav>
           <div className="workspace-header-actions">
-            <Link className="sanket-header-action workspace-secondary-action" to={adminMode ? "/dashboard" : staffMode ? "/admin" : "/dashboard"}>
-              {adminMode ? t("अधिकारी", "Officer workspace") : staffMode ? t("प्रशासन", "Administration") : t("अधिकारी प्रवेश", "Officer access")}
-            </Link>
+            {staffMode ? (
+              <Link className="sanket-header-action workspace-secondary-action" to={adminMode ? "/dashboard" : "/admin"}>
+                {adminMode ? t("अधिकारी", "Officer workspace") : t("प्रशासन", "Administration")}
+              </Link>
+            ) : (
+              <Link className="sanket-header-officer" to="/dashboard">{t("अधिकारी प्रवेश", "Officer access")}</Link>
+            )}
             <button
               type="button"
               className="sanket-header-action"
@@ -112,10 +117,20 @@ export function AppShell({ children }: AppShellProps) {
             >
               {menuOpen ? t("बंद करें", "Close") : t("मेनू", "Menu")}
             </button>
+            {!staffMode && pathname !== "/intake" && (
+              <Link className="ui-btn ui-btn--sm sanket-header-cta" to="/intake">
+                <Icon name="pen" size={16} /> {t("शिकायत दर्ज करें", "File a complaint")}
+              </Link>
+            )}
           </div>
         </div>
         <nav id="sanket-navigation-drawer" className="sanket-mobile-drawer workspace-navigation" data-open={menuOpen}
           aria-label={t("नेविगेशन मेनू", "Navigation menu")}>
+          {!staffMode && (
+            <Link className="ui-btn sanket-drawer-cta" to="/intake" onClick={() => setMenuOpen(false)}>
+              <Icon name="pen" size={18} /> {t("शिकायत दर्ज करें", "File a complaint")}
+            </Link>
+          )}
           {renderNavigation()}
           <Link to={staffMode ? "/" : "/dashboard"}>{staffMode ? t("नागरिक सेवा", "Citizen site") : t("अधिकारी प्रवेश", "Officer access")}</Link>
           {staffMode && <Link to={adminMode ? "/dashboard" : "/admin"}>
@@ -132,15 +147,42 @@ export function AppShell({ children }: AppShellProps) {
         )}
         <main id="sanket-main" className="sanket-content" tabIndex={-1}>{children}</main>
         <OfficerKeyDialog />
-        <footer className="workspace-footer">
-          <div>
-            <SanketLogo size="sm" />
-            <nav aria-label={t("अतिरिक्त लिंक", "Additional links")}>
-              <Link to="/">{t("नागरिक सेवा", "Citizen site")}</Link>
-              <Link to="/privacy">{t("गोपनीयता सूचना", "Privacy notice")}</Link>
-              <Link to="/dashboard">{t("अधिकारी कार्यक्षेत्र", "Officer workspace")}</Link>
-              <Link to="/admin">{t("प्रशासन", "Administration")}</Link>
+        <footer className="site-footer ui-on-dark">
+          <div className="site-footer-inner">
+            <div className="site-footer-brand">
+              <SanketLogo size="sm" inverted />
+              <p>{t("उत्तर प्रदेश के नागरिकों के लिए शिकायत सहायता: लिखकर, बोलकर या फ़ोटो से शिकायत करें और समाधान की पुष्टि खुद करें।",
+                    "Grievance assistance for Uttar Pradesh: file by text, voice or photo, and confirm the fix yourself.")}</p>
+            </div>
+            <nav aria-labelledby="footer-citizen">
+              <h2 id="footer-citizen">{t("नागरिक", "Citizens")}</h2>
+              <ul>
+                <li><Link to="/intake">{t("शिकायत दर्ज करें", "File a complaint")}</Link></li>
+                <li><Link to="/track">{t("स्थिति देखें", "Track a complaint")}</Link></li>
+                <li><Link to="/sahayak">{t("सहायक", "Sahayak")}</Link></li>
+                <li><Link to="/help">{t("उपयोग पुस्तिका", "User guide")}</Link></li>
+              </ul>
             </nav>
+            <nav aria-labelledby="footer-help">
+              <h2 id="footer-help">{t("हेल्पलाइन", "Helplines")}</h2>
+              <ul>
+                <li><a className="site-footer-helpline" href="tel:1076"><strong>1076</strong><span>{t("जनसुनवाई हेल्पलाइन", "Public grievance helpline")}</span></a></li>
+                <li><a className="site-footer-helpline" href="tel:112"><strong>112</strong><span>{t("आपात स्थिति", "Emergency")}</span></a></li>
+              </ul>
+            </nav>
+            <nav aria-labelledby="footer-more">
+              <h2 id="footer-more">{t("अन्य", "More")}</h2>
+              <ul>
+                <li><Link to="/privacy">{t("गोपनीयता सूचना", "Privacy notice")}</Link></li>
+                <li><Link to="/about">{t("SANKET के बारे में", "About SANKET")}</Link></li>
+                <li><Link to="/dashboard">{t("अधिकारी कार्यक्षेत्र", "Officer workspace")}</Link></li>
+                <li><Link to="/admin">{t("प्रशासन", "Administration")}</Link></li>
+              </ul>
+            </nav>
+          </div>
+          <div className="site-footer-bottom">
+            <span>{t("आपकी पुष्टि के बिना कोई शिकायत बंद नहीं होती।", "No complaint closes without your confirmation.")}</span>
+            <span>SANKET · {t("उत्तर प्रदेश जनसुनवाई सहायता", "Uttar Pradesh grievance assistance")}</span>
           </div>
         </footer>
       </div>

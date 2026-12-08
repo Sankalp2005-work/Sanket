@@ -39,6 +39,7 @@ import { displayDistrict } from "@/lib/districts";
 
 export default function HeatmapPage() {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
+  const [showAllDistricts, setShowAllDistricts] = useState(false);
   const [trends, setTrends] = useState<CategoryTrendItem[]>([]);
   const [backlog, setBacklog] = useState<DepartmentBacklogItem[]>([]);
   const [spikes, setSpikes] = useState<SpikeAlertItem[]>([]);
@@ -327,7 +328,7 @@ export default function HeatmapPage() {
                   gap: 8,
                 }}
               >
-                {heatmap.districts.map((d) => {
+                {(showAllDistricts ? heatmap.districts : heatmap.districts.slice(0, 12)).map((d) => {
                   const isSel =
                     selectedFeature?.name.toLowerCase() ===
                     d.district_name.toLowerCase();
@@ -373,6 +374,19 @@ export default function HeatmapPage() {
                   );
                 })}
               </div>
+              {heatmap.districts.length > 12 && (
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  style={{ justifySelf: "start" }}
+                  aria-expanded={showAllDistricts}
+                  onClick={() => setShowAllDistricts((open) => !open)}
+                >
+                  {showAllDistricts
+                    ? "Show the 12 busiest districts"
+                    : `Show all ${heatmap.districts.length} districts`}
+                </button>
+              )}
             </section>
 
             {/* Right: Instant Present Issues for Clicked District */}

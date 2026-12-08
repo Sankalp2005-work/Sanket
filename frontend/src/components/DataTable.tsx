@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useLocale } from "@/lib/locale";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { ErrorBanner } from "./ErrorBanner";
@@ -37,17 +38,18 @@ export function DataTable<T>({
   loading = false,
   error = null,
   onRetry,
-  emptyTitle = "No records found",
-  emptyDescription = "Records will appear here once data is available.",
+  emptyTitle,
+  emptyDescription,
   page = 1,
   pageSize = 10,
   totalItems,
   onPageChange,
 }: DataTableProps<T>) {
+  const { t } = useLocale();
   if (error) {
     return (
       <ErrorBanner
-        title="Unable to load table"
+        title={t("सूची लोड नहीं हुई", "Unable to load table")}
         message={error}
         onRetry={onRetry}
       />
@@ -72,7 +74,7 @@ export function DataTable<T>({
   }
 
   if (rows.length === 0) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+    return <EmptyState title={emptyTitle ?? t("कोई रिकॉर्ड नहीं मिला", "No records found")} description={emptyDescription ?? t("डेटा आने पर रिकॉर्ड यहाँ दिखेंगे।", "Records will appear here once data is available.")} />;
   }
 
   const total = totalItems ?? rows.length;
@@ -86,7 +88,7 @@ export function DataTable<T>({
         aria-label={caption}
         className="sanket-table-wrapper"
       >
-        <table className="sanket-table">
+        <table className="sanket-table sanket-table--stack">
           <caption
             style={{
               textAlign: "left",
@@ -111,7 +113,7 @@ export function DataTable<T>({
             {rows.map((row) => (
               <tr key={rowKey(row)}>
                 {columns.map((col) => (
-                  <td key={col.key}>{col.render(row)}</td>
+                  <td key={col.key} data-label={col.header}>{col.render(row)}</td>
                 ))}
               </tr>
             ))}
@@ -130,7 +132,7 @@ export function DataTable<T>({
           }}
         >
           <span>
-            Page {page} of {totalPages} ({total} total)
+            {t(`पेज ${page} / ${totalPages} (कुल ${total})`, `Page ${page} of ${totalPages} (${total} total)`)}
           </span>
           <div style={{ display: "flex", gap: 8 }}>
             <Button
@@ -139,7 +141,7 @@ export function DataTable<T>({
               disabled={page <= 1}
               onClick={() => onPageChange(page - 1)}
             >
-              Previous
+              {t("पिछला", "Previous")}
             </Button>
             <Button
               variant="secondary"
@@ -147,7 +149,7 @@ export function DataTable<T>({
               disabled={page >= totalPages}
               onClick={() => onPageChange(page + 1)}
             >
-              Next
+              {t("अगला", "Next")}
             </Button>
           </div>
         </div>

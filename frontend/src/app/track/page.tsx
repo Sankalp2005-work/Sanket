@@ -5,6 +5,7 @@ import { useLocale } from "@/lib/locale";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, CitizenChannels } from "@/components";
+import { Icon } from "@/components/Icon";
 import {
   ApiError,
   eraseMyNumber,
@@ -142,8 +143,56 @@ export default function TrackPage() {
         </p>
       )}
 
+      {!params.ticketId && !data && !loading && (
+        <section className="track-empty" aria-labelledby="track-empty-title">
+          <h2 id="track-empty-title">{t("टिकट नंबर कहाँ मिलेगा?", "Where is my ticket number?")}</h2>
+          <ul>
+            <li><Icon name="ticket" size={20} /><span><strong>{t("रसीद पर", "On the receipt")}</strong>{t("शिकायत भेजते ही स्क्रीन पर दिखी रसीद, जैसे SANKET-2026-A3F9C1।", "The receipt shown right after you submitted, like SANKET-2026-A3F9C1.")}</span></li>
+            <li><Icon name="message" size={20} /><span><strong>{t("SMS या WhatsApp पर", "By SMS or WhatsApp")}</strong>{t("नंबर दिया था तो रसीद संदेश में भी है।", "If you gave a number, the receipt message has it too.")}</span></li>
+            <li><Icon name="phone" size={20} /><span><strong>{t("1076 पर", "On 1076")}</strong>{t("नंबर खो गया हो तो हेल्पलाइन से पूछें।", "Lost it? Ask the helpline.")}</span></li>
+          </ul>
+          <div className="track-empty-actions">
+            <Link className="ui-btn ui-btn--secondary ui-btn--sm" to="/intake"><Icon name="pen" size={16} /> {t("नई शिकायत दर्ज करें", "File a new complaint")}</Link>
+            <Link className="ui-link-arrow" to="/help#track">{t("स्थिति देखने की पूरी जानकारी", "How tracking works")} <Icon name="arrow" size={16} /></Link>
+          </div>
+        </section>
+      )}
+
       {data && <TrackDetails data={data} onUpdated={setData} />}
     </div>
+  );
+}
+
+const PROGRESS_STEPS: [string, string][] = [
+  ["दर्ज हुई", "Filed"],
+  ["विभाग के पास", "With the department"],
+  ["समाधान की सूचना", "Fix reported"],
+  ["बंद", "Closed"],
+];
+
+function progressIndex(status: string): number {
+  if (status === "pending") return 0;
+  if (status === "resolved") return 2;
+  if (status === "closed") return 3;
+  return 1;
+}
+
+/** Where the complaint is, as four steps a citizen can read at a glance. */
+function TrackProgress({ status }: { status: string }) {
+  const { t } = useLocale();
+  const current = progressIndex(status);
+  return (
+    <ol className="track-progress" aria-label={t("शिकायत की प्रगति", "Complaint progress")}>
+      {PROGRESS_STEPS.map(([hi, en], index) => {
+        const state = index < current || status === "closed" ? "done" : index === current ? "current" : "todo";
+        return (
+          <li key={en} data-state={state} aria-current={state === "current" ? "step" : undefined}>
+            <span className="track-progress-dot" aria-hidden="true">{state === "done" ? "✓" : index + 1}</span>
+            <span>{t(hi, en)}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -191,6 +240,7 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
             </span>
           )}
         </div>
+        <TrackProgress status={data.status} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           <Field k={t("विभाग", "Department")} v={data.department_name ?? t("निर्धारण हो रहा है", "Being assigned")} />
           <Field k={t("ज़िला", "District")} v={data.district_name ?? "—"} />

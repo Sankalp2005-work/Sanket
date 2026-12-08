@@ -2,8 +2,10 @@
 import { useLocale } from "@/lib/locale";
 
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Icon } from "@/components/Icon";
+import { BLANK_PATTERN, COMPLAINT_TEMPLATES, countBlanks, findTemplate } from "@/content/templates";
 import {
   BrowserDictation,
   Button,
@@ -79,9 +81,10 @@ const safetyBanner = {
 } as const;
 
 export default function IntakePage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [params] = useSearchParams();
   const prefix = placePrefix(params);
+  const startTemplate = findTemplate(params.get("template"));
   const filingSource = detectFilingSource(params);
   const [activeTab, setActiveTab] = useState<InputTab>(() => {
     const mode = params.get("mode");
@@ -89,7 +92,36 @@ export default function IntakePage() {
   });
 
   // Text state
-  const [text, setText] = useState(prefix);
+  const [text, setText] = useState(() =>
+    startTemplate ? prefix + startTemplate.text[locale === "hi" ? 0 : 1] : prefix);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const blanks = countBlanks(text);
+  const textIsEmpty = text.trim() === prefix.trim();
+
+  // Select the next "[...]" blank after the cursor (wrapping to the first), so filling a
+  // template is: tap the button, type, repeat.
+  const selectNextBlank = () => {
+    const area = textArea.current;
+    if (!area) return;
+    const matches = [...text.matchAll(BLANK_PATTERN)];
+    if (matches.length === 0) return;
+    const next = matches.find((match) => (match.index ?? 0) >= area.selectionEnd) ?? matches[0];
+    const start = next.index ?? 0;
+    area.focus();
+    area.setSelectionRange(start, start + next[0].length);
+  };
+  const applyTemplate = (id: string) => {
+    const template = findTemplate(id);
+    if (!template) return;
+    setText(prefix + template.text[locale === "hi" ? 0 : 1]);
+    requestAnimationFrame(() => {
+      const area = textArea.current;
+      if (!area) return;
+      const first = area.value.search(BLANK_PATTERN);
+      area.focus();
+      if (first >= 0) area.setSelectionRange(first, first + (area.value.slice(first).match(BLANK_PATTERN)?.[0].length ?? 0));
+    });
+  };
   const [language, setLanguage] = useState<IntakeLanguage>("auto");
 
   // Voice state
@@ -176,15 +208,23 @@ export default function IntakePage() {
       if (trimmedLength === 0) {
         setErrorState({
           title: t("कृपया जाँचें", "Please check"),
-          message:
-            "Please enter your grievance description before submitting (cannot be empty).",
+          message: t("भेजने से पहले अपनी समस्या लिखें।", "Please describe your complaint before submitting."),
         });
+        return;
+      }
+      if (blanks > 0) {
+        setErrorState({
+          title: t("कुछ जगहें खाली हैं", "Some blanks are still empty"),
+          message: t(`[ ] वाली ${blanks} जगह${blanks > 1 ? "ें" : ""} अपनी जानकारी से भरें, फिर भेजें।`,
+                     `Fill the ${blanks} [ ] blank${blanks > 1 ? "s" : ""} with your details, then submit.`),
+        });
+        selectNextBlank();
         return;
       }
       if (trimmedLength > MAX_CHARS) {
         setErrorState({
           title: t("कृपया जाँचें", "Please check"),
-          message: `Grievance text is ${trimmedLength} characters. Maximum allowed is ${MAX_CHARS} characters.`,
+          message: t(`शिकायत ${trimmedLength} अक्षरों की है। अधिकतम ${MAX_CHARS} अक्षर लिख सकते हैं।`, `The complaint is ${trimmedLength} characters long. The maximum is ${MAX_CHARS}.`),
         });
         return;
       }
@@ -420,41 +460,6 @@ export default function IntakePage() {
             {activeTab === "text" && (
               <>
                 <div style={{ display: "grid", gap: 6 }}>
-                  <label
-                    htmlFor="grievance-language"
-                    style={{
-                      fontSize: "0.875rem",
-                      fontWeight: 600,
-                      color: "var(--text-secondary)",
-                    }}
-                  >{t("भाषा", "Language")}</label>
-                  <select
-                    id="grievance-language"
-                    value={language}
-                    onChange={(e) =>
-                      setLanguage(e.target.value as IntakeLanguage)
-                    }
-                    disabled={submitting}
-                    style={{
-                      backgroundColor: "var(--bg-canvas)",
-                      color: "var(--text-primary)",
-                      border: "1px solid var(--border-strong)",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "9px 12px",
-                      fontSize: "0.875rem",
-                      maxWidth: 280,
-                    }}
-                  >
-                    <option value="auto">{t("अपने आप पहचानें", "Auto-detect")}</option>
-                    <option value="hi">Hindi (हिन्दी)</option>
-                    <option value="en">English</option>
-                    <option value="ur">Urdu (اردو)</option>
-                    <option value="awadhi">Awadhi (अवधी)</option>
-                    <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
-                  </select>
-                </div>
-
-                <div style={{ display: "grid", gap: 6 }}>
                   <div
                     style={{
                       display: "flex",
@@ -485,6 +490,7 @@ export default function IntakePage() {
                   </div>
 
                   <textarea
+                    ref={textArea}
                     id="grievance-text"
                     rows={6}
                     value={text}
@@ -503,13 +509,70 @@ export default function IntakePage() {
                       resize: "vertical",
                     }}
                   />
+                  {blanks > 0 && (
+                    <div className="intake-blanks" role="status">
+                      <span>{t(`[ ] वाली ${blanks} जगह${blanks > 1 ? "ें" : ""} अपनी जानकारी से भरें।`, `Fill ${blanks} [ ] blank${blanks > 1 ? "s" : ""} with your details.`)}</span>
+                      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={selectNextBlank}>
+                        {t("अगली खाली जगह", "Next blank")} <Icon name="arrow" size={16} />
+                      </button>
+                    </div>
+                  )}
+                  {textIsEmpty && (
+                    <div className="intake-quickstart">
+                      <span>{t("जल्दी शुरू करें:", "Quick start:")}</span>
+                      <ul>
+                        {COMPLAINT_TEMPLATES.map((template) => (
+                          <li key={template.id}>
+                            <button type="button" onClick={() => applyTemplate(template.id)} style={{ ["--badge" as string]: template.tint }}>
+                              <Icon name={template.icon} size={16} /> {t(template.title[0], template.title[1])}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: "grid", gap: 6 }}>
+                  <label
+                    htmlFor="grievance-language"
+                    style={{
+                      fontSize: "0.875rem",
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                    }}
+                  >{t("भाषा (अपने आप पहचानी जाती है)", "Language (detected automatically)")}</label>
+                  <select
+                    id="grievance-language"
+                    value={language}
+                    onChange={(e) =>
+                      setLanguage(e.target.value as IntakeLanguage)
+                    }
+                    disabled={submitting}
+                    style={{
+                      backgroundColor: "var(--bg-canvas)",
+                      color: "var(--text-primary)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: "9px 12px",
+                      fontSize: "0.875rem",
+                      maxWidth: 280,
+                    }}
+                  >
+                    <option value="auto">{t("अपने आप पहचानें", "Auto-detect")}</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="en">English</option>
+                    <option value="ur">Urdu (اردو)</option>
+                    <option value="awadhi">Awadhi (अवधी)</option>
+                    <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
+                  </select>
                 </div>
 
                 <LiveTriagePreview
                   text={text}
                   citizen
                   title={t("आपकी शिकायत कहाँ जाएगी", "Where it will go")}
-                  subtitle={t("लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता", "Live preview; nothing is saved until you submit")}
+                  subtitle={t("लिखते समय अनुमान · भेजने से पहले कुछ भी सेव नहीं होता", "Live preview · nothing is saved until you submit")}
                 />
               </>
             )}
