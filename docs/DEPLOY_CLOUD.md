@@ -115,3 +115,45 @@ Security notes:
 
 Push to the branch: Render rebuilds the API (migrations run on start) and Vercel rebuilds the
 web app. To reset the demo data, re-run the seed commands from §1 against Neon.
+
+## 8. Option B: deploy without installing the Render or Vercel GitHub apps
+
+Use this when you cannot install apps on the GitHub repository (for example, you have write
+access but are not an admin). Nothing on the repository changes, and the API image comes
+from GitHub's own registry:
+
+1. `.github/workflows/api-image.yml` builds the API and pushes
+   `ghcr.io/sankalp2005-work/sanket-api:latest` on every push that touches the backend.
+2. `scripts/deploy/cloud_deploy.py` (run on your laptop) migrates and seeds Neon, creates a
+   Render **image** service through the Render API, uploads the web app with the Vercel CLI,
+   connects the two, and checks everything.
+
+Put one value per file in `C:\Users\<you>\.sanket-deploy\` (outside the repository; never commit
+these):
+
+| File | Where to get it |
+|---|---|
+| `neon_database_url.txt` | Neon console → new project, region **AWS Asia Pacific (Singapore)** → Connect → turn **off** "Connection pooling" → copy the string |
+| `render_api_key.txt` | Render dashboard → Account settings → API keys → Create |
+| `vercel_token.txt` | vercel.com/account/tokens → Create (scope: your account) |
+| `ghcr_username.txt` | your GitHub username |
+| `ghcr_token.txt` | github.com/settings/tokens → **classic** token, only `read:packages` (Render pulls the private image with it) |
+| `groq_api_key.txt` | optional; a **new** Groq key (console.groq.com/keys). Without it the offline Sentinel model routes complaints |
+| `env_<NAME>.txt` | optional; any extra API setting, e.g. `env_SMS_PROVIDER.txt` = `httpsms`, `env_HTTPSMS_API_KEY.txt`, `env_TWILIO_AUTH_TOKEN.txt` |
+
+Then, from the repository root:
+
+```
+backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py check   # tests every token, prints no secrets
+backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py all     # db → render → vercel → wire → verify
+```
+
+The script creates `officer_access_key.txt` (the officer sign-in key) and
+`contact_encryption_key.txt` (back it up: it decrypts stored phone numbers) in the same folder,
+and remembers the service and URLs in `state.json`. Re-run single steps when needed, e.g.
+`... cloud_deploy.py render` after a new image is built. If the rewrite target in
+`frontend/vercel.json` changes, the script edits it; commit that change.
+
+Keep-alive: scheduled workflows only run on the default branch, so instead create a free
+monitor at cron-job.org or UptimeRobot that opens `https://<api>.onrender.com/health/live` every
+10 minutes. That route never touches the database, so Neon still sleeps.
