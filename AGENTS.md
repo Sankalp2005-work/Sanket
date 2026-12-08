@@ -75,3 +75,8 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   CI green on all three jobs. **For both agents:** any new public route must be added to
   `_PUBLIC` in `access.py`, or it returns 401 on Render.
   Deployment is waiting on accounts (Neon, Render, Vercel) and on access to the private repo.
+- Claude, 9 Dec: deploy route that needs no GitHub app on the repo. `api-image.yml` pushes
+  `ghcr.io/sankalp2005-work/sanket-api` (built green at `d3bc2f5`);
+  `scripts/deploy/cloud_deploy.py` does Neon migrate/seed → Render image service (API) →
+  Vercel CLI upload → wiring → checks (`7864ebc`, docs/DEPLOY_CLOUD.md §8). It waits on the
+  owner's token files in `~/.sanket-deploy`; agents must not create logins or tokens.
