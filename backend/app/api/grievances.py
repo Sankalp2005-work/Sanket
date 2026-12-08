@@ -274,6 +274,29 @@ def list_grievances(
     return GrievanceListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/by-ticket/{ticket_id}", response_model=GrievanceDetailResponse)
+def get_grievance_by_ticket(
+    ticket_id: str,
+    db: Session = Depends(get_db),
+) -> GrievanceDetailResponse:
+    """Retrieve a stored grievance by its public ticket_id (case-insensitive)."""
+    cleaned = ticket_id.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ticket ID cannot be empty.",
+        )
+    grievance = db.execute(
+        select(Grievance).where(func.lower(Grievance.ticket_id) == cleaned.lower())
+    ).scalar_one_or_none()
+    if grievance is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Ticket '{cleaned}' not found",
+        )
+    return _build_detail_response(grievance, db)
+
+
 @router.get("/{grievance_id}", response_model=GrievanceDetailResponse)
 def get_grievance(
     grievance_id: int,

@@ -10,6 +10,12 @@ class Settings(BaseSettings):
     database_url: str = ""
     redis_url: str = ""
     frontend_origin: str = "http://localhost:3000"
+    # "production" turns on the start-up safety check (app/core/deploy_check.py): the API
+    # refuses to start with demo settings, a missing encryption key or open officer routes.
+    app_env: str = "development"
+    # Officers' shared access key (X-Officer-Key). Empty: officer routes are open, which is
+    # only acceptable on a developer machine. Make one: python -c "import secrets; print(secrets.token_urlsafe(32))"
+    officer_access_key: str = ""
 
     llm_api_key: str = ""
     llm_base_url: str = "https://api.openai.com/v1"
@@ -42,6 +48,8 @@ class Settings(BaseSettings):
     # Offline Sentinel model: dual-key verification of LLM decisions and local
     # fallback when the LLM is unreachable. Set SENTINEL_ENABLED=false to disable both.
     sentinel_enabled: bool = True
+    # Minimum seconds between two POST /eval/run calls (one run at a time regardless).
+    eval_run_cooldown_seconds: float = 15.0
 
     # --- Citizen channels: WhatsApp, phone line, OTP (see docs/DEMO_SETUP_WHATSAPP_PHONE.md)
     # Key for encrypting citizens' phone numbers at rest (Fernet). Empty: a development key

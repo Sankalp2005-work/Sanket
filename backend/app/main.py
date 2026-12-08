@@ -20,7 +20,9 @@ from app.api.sahayak import router as sahayak_router
 from app.api.triage import router as triage_router
 from app.api.triage import warm_up as warm_up_sentinel
 from app.api.voice import router as voice_router
+from app.core.access import officer_gate
 from app.core.config import get_settings
+from app.core.deploy_check import enforce_or_raise
 
 settings = get_settings()
 
@@ -34,6 +36,10 @@ def _warm_sentinel() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # APP_ENV=production: refuse to start with demo settings or missing keys.
+    report = enforce_or_raise(settings)
+    for warning in report.warnings if settings.app_env.lower() == "production" else []:
+        logging.getLogger(__name__).warning("Deployment: %s", warning)
     if settings.sentinel_enabled:
         # Train the offline model in the background so the first complaint is not slowed down.
         threading.Thread(target=_warm_sentinel, name="sentinel-warmup", daemon=True).start()
@@ -43,20 +49,27 @@ async def lifespan(_: FastAPI):
     yield
 
 
+_production = settings.app_env.strip().lower() == "production"
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Structured AI for Natural-language Knowledge Extraction & Triage",
     lifespan=lifespan,
+    # The interactive API docs list every officer route; keep them off a public server.
+    docs_url=None if _production else "/docs",
+    redoc_url=None if _production else "/redoc",
+    openapi_url=None if _production else "/openapi.json",
 )
 
-cors_origins = list(
-    {
-        settings.frontend_origin,
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    }
+cors_origins = (
+    [settings.frontend_origin]
+    if _production
+    else list({settings.frontend_origin, "http://localhost:3000", "http://127.0.0.1:3000"})
 )
+
+# Officer routes need OFFICER_ACCESS_KEY once it is set. Added before CORS so that CORS
+# (the outer middleware) also decorates the 401 answers.
+app.middleware("http")(officer_gate)
 
 app.add_middleware(
     CORSMiddleware,

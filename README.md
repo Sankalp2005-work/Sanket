@@ -150,6 +150,21 @@ DLT or a telecom operator is needed for the demo.
 > [!WARNING]
 > Never commit `.env` files, and never put provider API keys in `frontend/`.
 
+## Deploy
+
+Three containers (PostgreSQL + pgvector, the API, nginx serving the app and proxying `/api`):
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+cp backend/.env.production.example backend/.env.production    # fill in domain + keys
+SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --profile https up -d --build
+```
+
+With `APP_ENV=production` the API refuses to start with demo settings, a missing encryption
+key or open officer routes. Officers enter a shared access key once; citizens never need one.
+CI builds both images and smoke-tests the production stack on every push. Full guide:
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Documentation
 
 | Read this | For |
@@ -163,6 +178,7 @@ DLT or a telecom operator is needed for the demo.
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | What to build next, in order, with effort and dependencies |
 | [`docs/END_TO_END_LOOPS.md`](docs/END_TO_END_LOOPS.md) | Every citizen type and channel, the 16 loops and how each closes, competitors and USP, UP integration path, 6-minute pitch |
 | [`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md) | Free demo setup: Meta WhatsApp test number, Twilio trial line, tunnel; what is protected and how |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Production deployment: containers, required keys, what production mode enforces, officer access, webhooks, demo server, backups, CI verification |
 | [`docs/INDIA_STACK.md`](docs/INDIA_STACK.md) | India set-up: Bhashini / Sarvam, SMS under TRAI's DLT rules, DPDP Act mapping, IST, Indian phone providers, where the AI runs, Colab AI server status |
 | [`docs/PLAN_PHONE_MESSAGING_INDIA.md`](docs/PLAN_PHONE_MESSAGING_INDIA.md) | Plan for the phone line, OTP, WhatsApp/SMS updates, AI queue and retraining, with Indian regulatory requirements |
 

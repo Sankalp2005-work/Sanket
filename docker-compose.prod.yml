@@ -1,0 +1,77 @@
+# SANKET production stack: PostgreSQL + pgvector, the API, and the web app (nginx, which
+# proxies /api to the API). See docs/DEPLOYMENT.md.
+#
+#   cp backend/.env.production.example backend/.env.production   # then fill it in
+#   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env      # read by compose only
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# HTTPS: put the web service behind your own TLS proxy or Cloudflare Tunnel, or run the
+# bundled Caddy (automatic Let's Encrypt certificates) with:
+#   SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --profile https up -d
+name: sanket
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sanket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in ./.env}
+      POSTGRES_DB: sanket_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanket -d sanket_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # No published port: only the API reaches the database.
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: sanket-api:latest
+    restart: unless-stopped
+    env_file: backend/.env.production
+    environment:
+      DATABASE_URL: postgresql+psycopg://sanket:${POSTGRES_PASSWORD}@db:5432/sanket_db
+      APP_ENV: ${APP_ENV:-production}
+      SEED_DEMO: ${SEED_DEMO:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: frontend
+    image: sanket-web:latest
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://api:8001
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SANKET_DOMAIN: ${SANKET_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

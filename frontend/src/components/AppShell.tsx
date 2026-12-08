@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { fetchDomainConfigs } from "@/lib/api";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import { Button } from "./Button";
+import { OfficerKeyDialog } from "./OfficerKeyDialog";
 import { SanketLogo } from "./SanketLogo";
 import { SplashScreen } from "./SplashScreen";
 
@@ -14,12 +15,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/intake", label: "Intake" },
+  { href: "/track", label: "Track" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/loops", label: "Loops" },
   { href: "/heatmap", label: "Heatmap" },
   { href: "/briefing", label: "Briefing" },
   { href: "/eval", label: "Eval" },
-  { href: "/track", label: "Track" },
   { href: "/sahayak", label: "Sahayak 24×7" },
   { href: "/demo/whatsapp", label: "WhatsApp" },
   { href: "/demo/phone", label: "Phone" },
@@ -203,6 +204,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <div className="sanket-main-wrap">
         <main className="sanket-content">{children}</main>
+        <OfficerKeyDialog />
 
         <footer
           style={{

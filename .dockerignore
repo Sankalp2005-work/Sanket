@@ -1,0 +1,17 @@
+# Build context is the repository root (the API reads config/ and eval/ next to backend/).
+.git
+.github
+.sanket
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+backend/.venv
+frontend/node_modules
+frontend/dist
+Google Colab
+docs/screenshots
+*.log

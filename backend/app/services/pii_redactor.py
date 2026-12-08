@@ -2,7 +2,15 @@ import re
 from typing import Literal
 from pydantic import BaseModel, Field
 
-EntityType = Literal["aadhaar", "phone", "name"]
+EntityType = Literal[
+    "aadhaar",
+    "phone",
+    "pan",
+    "email",
+    "voter_id",
+    "bank_account",
+    "name",
+]
 
 
 class DetectedEntity(BaseModel):
@@ -20,14 +28,38 @@ class RedactionResult(BaseModel):
 _PLACEHOLDERS: dict[EntityType, str] = {
     "aadhaar": "[AADHAAR_REDACTED]",
     "phone": "[PHONE_REDACTED]",
+    "pan": "[PAN_REDACTED]",
+    "email": "[EMAIL_REDACTED]",
+    "voter_id": "[VOTER_ID_REDACTED]",
+    "bank_account": "[BANK_ACCOUNT_REDACTED]",
     "name": "[NAME_REDACTED]",
 }
 
 _PRIORITY: dict[EntityType, int] = {
-    "aadhaar": 3,
+    "bank_account": 7,
+    "aadhaar": 6,
+    "pan": 5,
+    "email": 4,
+    "voter_id": 3,
+
     "phone": 2,
     "name": 1,
 }
+
+# Indian PAN (5 uppercase letters + 4 digits + 1 uppercase letter)
+_PAN_RE = re.compile(r"\b([A-Z]{5}\d{4}[A-Z])\b")
+
+# Email address
+_EMAIL_RE = re.compile(r"\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
+
+# Indian Voter ID / EPIC (3 uppercase letters + 7 digits)
+_VOTER_ID_RE = re.compile(r"\b([A-Z]{3}\d{7})\b")
+
+# Contextual Bank Account (9-18 digits) and IFSC code
+_BANK_ACC_RE = re.compile(
+    r"(?i)\b(?:a/c|acct|account|khata|खाता)\s*(?:no\.?|number|नंबर|संख्या)?\s*[:#-]?\s*(\d{9,18})\b"
+)
+_IFSC_RE = re.compile(r"\b([A-Z]{4}0[A-Z0-9]{6})\b")
 
 # 12-digit Aadhaar (4-4-4 with optional space/hyphen, or continuous 12 digits)
 _AADHAAR_RE = re.compile(r"(?<!\d)(\d{4}[\s-]?\d{4}[\s-]?\d{4})(?!\d)")
@@ -116,6 +148,34 @@ def redact(text: str) -> RedactionResult:
             DetectedEntity(entity_type="phone", start=match.start(), end=match.end())
         )
 
+    # 2b. PAN Card
+    for match in _PAN_RE.finditer(text):
+        candidates.append(
+            DetectedEntity(entity_type="pan", start=match.start(1), end=match.end(1))
+        )
+
+    # 2c. Email address
+    for match in _EMAIL_RE.finditer(text):
+        candidates.append(
+            DetectedEntity(entity_type="email", start=match.start(1), end=match.end(1))
+        )
+
+    # 2d. Voter ID (EPIC)
+    for match in _VOTER_ID_RE.finditer(text):
+        candidates.append(
+            DetectedEntity(entity_type="voter_id", start=match.start(1), end=match.end(1))
+        )
+
+    # 2e. Contextual Bank Account & IFSC
+    for match in _BANK_ACC_RE.finditer(text):
+        candidates.append(
+            DetectedEntity(entity_type="bank_account", start=match.start(1), end=match.end(1))
+        )
+    for match in _IFSC_RE.finditer(text):
+        candidates.append(
+            DetectedEntity(entity_type="bank_account", start=match.start(1), end=match.end(1))
+        )
+
     # 3. Contextual Hindi names
     for match in _HI_NAME_CONTEXT_RE.finditer(text):
         trimmed = _trim_context_phrase(match.group(1), _HI_STOP_WORDS)
@@ -153,7 +213,7 @@ def redact(text: str) -> RedactionResult:
     # Build redacted text
     parts: list[str] = []
     cursor = 0
-    counts: dict[str, int] = {"aadhaar": 0, "phone": 0, "name": 0}
+    counts: dict[str, int] = {"aadhaar": 0, "phone": 0, "pan": 0, "email": 0, "voter_id": 0, "bank_account": 0, "name": 0}
     for ent in accepted:
         parts.append(text[cursor : ent.start])
         parts.append(_PLACEHOLDERS[ent.entity_type])

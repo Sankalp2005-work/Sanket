@@ -94,3 +94,12 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
 11. **Development machine set-up (Windows 11, 7 Dec 2026):**
    - Docker Desktop could not start (WSL had no distribution; fixing it needs admin rights and a reboot), so Redis is absent (item 1) and PostgreSQL ran from the `pgserver` pip package's bundled binaries (with pgvector) on port 5433. `pgserver` is not in `requirements.txt`; install it into the venv and put `.venv/Lib/site-packages/pgserver/pginstall/bin` on `PATH` so `scripts/run.mjs` finds `pg_ctl`.
    - Windows Smart App Control blocks unsigned native files. Workarounds used: SQLAlchemy installed without its C extension (`DISABLE_SQLALCHEMY_CEXT=1 pip install --no-binary sqlalchemy …`); psycopg's pure-Python mode with pgserver's `libpq` on `PATH`; and `run.mjs` now runs `python -m alembic|pytest|uvicorn` instead of the venv's `.exe` launchers. On Linux, macOS or a machine without Smart App Control none of this is needed.
+
+18. **Deployment and officer access (added 2026-12-08, see `docs/DEPLOYMENT.md`):**
+   - Officers share one access key (`OFFICER_ACCESS_KEY`); there are no per-officer accounts or roles, and the `officer_id` on overrides and replies is typed in, not verified. A state rollout needs SSO / per-officer login in front of the officer workspace.
+   - The key is kept in the officer's browser storage; anyone using that browser profile has officer access until it is cleared.
+   - No rate limiting on public routes (filing, live triage preview, OTP requests beyond the per-number daily cap). Add it at the proxy (nginx `limit_req` or the CDN) before going public.
+   - The Docker images and the production compose file are built and smoke-tested in CI; they could not be run on the Windows development machine (no Docker).
+   - The API runs one worker (the loop watchdog and Sentinel model live in-process); scaling out needs the watchdog moved to a single scheduler.
+   - The 14-step journey tracker (officer view) shows field steps (site visit, repair approval, crew) that SANKET does not record: they stay "upcoming" until the department reports the work done.
+

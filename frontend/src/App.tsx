@@ -1,20 +1,24 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AppShell } from "@/components";
-import DomainAdminPage from "./app/admin/domain/page";
-import BriefingPage from "./app/briefing/page";
-import DashboardPage from "./app/dashboard/page";
-import WhatsAppDemoPage from "./app/demo/whatsapp/page";
-import PhoneDemoPage from "./app/demo/phone/page";
-import GrievanceDetailPage from "./app/dashboard/[id]/page";
-import EvalPage from "./app/eval/page";
-import HeatmapPage from "./app/heatmap/page";
-import IntakePage from "./app/intake/page";
-import LoopHealthPage from "./app/loops/page";
-import PrivacyNoticePage from "./app/privacy/page";
-import SahayakPage from "./app/sahayak/page";
-import HomePage from "./app/page";
-import TrackPage from "./app/track/page";
+import { AppShell } from "@/components/AppShell";
+
+// One chunk per page: a citizen filing a complaint on a slow mobile connection does not
+// download the officer dashboards, maps and charts.
+const DomainAdminPage = lazy(() => import("./app/admin/domain/page"));
+const BriefingPage = lazy(() => import("./app/briefing/page"));
+const DashboardPage = lazy(() => import("./app/dashboard/page"));
+const WhatsAppDemoPage = lazy(() => import("./app/demo/whatsapp/page"));
+const PhoneDemoPage = lazy(() => import("./app/demo/phone/page"));
+const GrievanceDetailPage = lazy(() => import("./app/dashboard/[id]/page"));
+const EvalPage = lazy(() => import("./app/eval/page"));
+const HeatmapPage = lazy(() => import("./app/heatmap/page"));
+const IntakePage = lazy(() => import("./app/intake/page"));
+const LoopHealthPage = lazy(() => import("./app/loops/page"));
+const PrivacyNoticePage = lazy(() => import("./app/privacy/page"));
+const SahayakPage = lazy(() => import("./app/sahayak/page"));
+const HomePage = lazy(() => import("./app/page"));
+const TrackPage = lazy(() => import("./app/track/page"));
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -28,6 +32,7 @@ function AnimatedRoutes() {
         exit={{ opacity: 0, y: -6 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       >
+        <Suspense fallback={<div aria-busy="true" style={{ minHeight: "40vh" }} />}>
         <Routes location={location}>
           <Route path="/" element={<HomePage />} />
           <Route path="/intake" element={<IntakePage />} />
@@ -47,6 +52,7 @@ function AnimatedRoutes() {
           <Route path="/privacy" element={<PrivacyNoticePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </motion.div>
     </AnimatePresence>
   );

@@ -4,7 +4,9 @@ import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import {
   AuditTimeline,
+  Button,
   ClusterDetailModal,
+  ComplaintJourneyTracker,
   ConfidenceBar,
   EmptyState,
   ErrorBanner,
@@ -34,6 +36,7 @@ export default function GrievanceDetailPage() {
 
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
+  const [showTracker, setShowTracker] = useState(false);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [meta, setMeta] = useState<FilterMetaResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,6 +230,14 @@ export default function GrievanceDetailPage() {
                     }
                   />
                 )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowTracker(true)}
+                >
+                  Track Live Journey
+                </Button>
                 <StatusChip status={detail.status} />
               </div>
             </div>
@@ -410,6 +421,19 @@ export default function GrievanceDetailPage() {
         clusterId={activeClusterId}
         onClose={() => setActiveClusterId(null)}
       />
+
+      {showTracker && detail && (
+        <ComplaintJourneyTracker
+          grievanceId={detail.id}
+          initialDetail={detail}
+          mode="modal"
+          onClose={() => setShowTracker(false)}
+          onUpdated={(updated) => {
+            setDetail(updated);
+            void loadAll();
+          }}
+        />
+      )}
     </div>
   );
 }

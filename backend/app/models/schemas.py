@@ -96,6 +96,8 @@ class GrievanceCreateResponse(BaseModel):
     # Set when the complaint mentions a threat to someone's safety: show the 112 advice.
     safety_alert: Optional[str] = None
     contact_linked: Optional[str] = None  # masked number the receipt went to
+    # Lets the filer read this one complaint back (X-Receipt-Token), see app/core/access.py.
+    receipt_token: Optional[str] = None
 
     @model_validator(mode="after")
     def _fill_derived(self) -> "GrievanceCreateResponse":
@@ -103,6 +105,10 @@ class GrievanceCreateResponse(BaseModel):
             from app.services.phone_code import phone_code
 
             self.phone_code = phone_code(self.ticket_id)
+        if self.receipt_token is None:
+            from app.core.access import receipt_token
+
+            self.receipt_token = receipt_token(self.grievance_id)
         if self.safety_alert is None and self.redacted_text:
             from app.services.urgency_model import SAFETY_ADVICE_EN, SAFETY_ADVICE_HI, safety_signals
 

@@ -64,6 +64,8 @@ export interface GrievanceCreateResponse {
   safety_alert?: string | null;
   /** Masked number the receipt was sent to, when one was given at filing. */
   contact_linked?: string | null;
+  /** Lets this browser read the complaint back while the AI triages it. */
+  receipt_token?: string | null;
 }
 
 export interface GrievanceDetail {
@@ -492,12 +494,37 @@ const API_BASE_URL =
   import.meta.env.NEXT_PUBLIC_API_BASE_URL ??
   "http://localhost:8001";
 
+// ----------------------------------------------------------------------------- officer access
+// When the server sets OFFICER_ACCESS_KEY, officer pages send it as X-Officer-Key. It is kept
+// in this browser's localStorage after the officer enters it once.
+const OFFICER_KEY_STORAGE = "sanket-officer-key";
+export const OFFICER_KEY_REQUIRED_EVENT = "sanket:officer-key-required";
+
+export function getOfficerKey(): string | null {
+  try {
+    return localStorage.getItem(OFFICER_KEY_STORAGE);
+  } catch {
+    return null;
+  }
+}
+
+export function setOfficerKey(key: string | null): void {
+  try {
+    if (key && key.trim()) localStorage.setItem(OFFICER_KEY_STORAGE, key.trim());
+    else localStorage.removeItem(OFFICER_KEY_STORAGE);
+  } catch {
+    // storage unavailable: the officer is asked again next time
+  }
+}
+
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+  const officerKey = getOfficerKey();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...(officerKey ? { "X-Officer-Key": officerKey } : {}),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -506,7 +533,10 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     let detail = response.statusText;
     try {
-      const body = (await response.json()) as { detail?: unknown };
+      const body = (await response.json()) as { detail?: unknown; code?: string };
+      if (response.status === 401 && body.code === "officer_key_required" && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(OFFICER_KEY_REQUIRED_EVENT));
+      }
       if (typeof body.detail === "string") {
         detail = body.detail;
       } else if (Array.isArray(body.detail) && body.detail.length > 0) {
@@ -593,8 +623,11 @@ export function submitPhotoGrievance(
   });
 }
 
-export function fetchGrievanceById(id: number): Promise<GrievanceDetail> {
-  return apiRequest<GrievanceDetail>(`/grievances/${id}`);
+/** One complaint. A citizen who just filed it passes the receipt token from the filing response. */
+export function fetchGrievanceById(id: number, receiptToken?: string | null): Promise<GrievanceDetail> {
+  return apiRequest<GrievanceDetail>(`/grievances/${id}`, {
+    headers: receiptToken ? { "X-Receipt-Token": receiptToken } : {},
+  });
 }
 
 export function fetchFilterMeta(): Promise<FilterMetaResponse> {
@@ -1245,4 +1278,9 @@ export function translateGrievance(grievanceId: number, target: "en" | "hi" = "e
     method: "POST",
     body: JSON.stringify({ target }),
   });
+}
+
+/** Officer lookup by public ticket number (case-insensitive). */
+export function fetchGrievanceByTicketId(ticketId: string): Promise<GrievanceDetail> {
+  return apiRequest<GrievanceDetail>(`/grievances/by-ticket/${encodeURIComponent(ticketId.trim())}`);
 }

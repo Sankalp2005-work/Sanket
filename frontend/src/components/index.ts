@@ -9,6 +9,10 @@ export {
 } from "./BrowserDictation";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { ClusterDetailModal, type ClusterDetailModalProps } from "./ClusterDetailModal";
+export {
+  ComplaintJourneyTracker,
+  type ComplaintJourneyTrackerProps,
+} from "./ComplaintJourneyTracker";
 export { ConfidenceBar, type ConfidenceBarProps } from "./ConfidenceBar";
 export { CostMeterWidget, type CostMeterWidgetProps } from "./CostMeterWidget";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./DataTable";

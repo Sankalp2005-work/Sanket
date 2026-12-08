@@ -3,6 +3,7 @@ key-free voice (browser dictation) and photo-caption paths."""
 
 import io
 import json
+import uuid
 
 import httpx
 import pytest
@@ -160,7 +161,7 @@ def test_without_a_key_the_sentinel_decides_and_no_failed_call_is_traced():
     session_factory = get_session_factory()
     with session_factory() as db:
         g = Grievance(
-            ticket_id="SANKET-PRV-0001X",
+            ticket_id=f"SANKET-PRV-{uuid.uuid4().hex[:6].upper()}",
             raw_text_redacted="Chinhat Lucknow mein handpump teen din se kharab hai, paani nahi aa raha",
             input_mode=InputModeEnum.text,
             language="hi",

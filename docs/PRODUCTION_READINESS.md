@@ -1,5 +1,7 @@
 # SANKET — Production Readiness Assessment (Phase 19)
 
+> **Update 8 Dec 2026:** this assessment predates the deployment work. For how to deploy now (containers, production start-up check, officer access key, CI smoke test) see [`DEPLOYMENT.md`](DEPLOYMENT.md); for what is still missing see [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) item 18. Rows below about 5 districts, IVR and authentication are out of date: all 75 districts are loaded, the IVR phone line exists, and officer routes are behind an access key.
+
 **Confirmed Judging-Day Format:** Local full-stack demo (React + Vite on `http://localhost:3000` + `FastAPI` on `http://localhost:8001` + `PostgreSQL 16 + pgvector` on `127.0.0.1:5433`). CORS is explicitly scoped to `FRONTEND_ORIGIN=http://localhost:3000` (no wildcard `*`).
 
 ---

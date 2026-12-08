@@ -1,0 +1,50 @@
+# Rendered by the nginx image at start-up (envsubst): ${API_UPSTREAM} is the API address.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # Voice notes and photos are uploaded through /api.
+    client_max_body_size 25m;
+
+    server_tokens off;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # Microphone: voice complaints and the Sahayak call; nothing else.
+    add_header Permissions-Policy "microphone=(self), camera=(), geolocation=()" always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # API, WhatsApp and Twilio webhooks: /api/x -> API /x.
+    location /api/ {
+        proxy_pass ${API_UPSTREAM}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # AI triage of a long voice note can take a while.
+        proxy_read_timeout 120s;
+    }
+
+    # Hashed build assets never change: cache them for a year. ("expires", not add_header:
+    # an add_header here would drop the security headers above for this location.)
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # Single-page app: every other path is a client-side route; always revalidate index.html.
+    location / {
+        expires -1;
+        try_files $uri /index.html;
+    }
+}
