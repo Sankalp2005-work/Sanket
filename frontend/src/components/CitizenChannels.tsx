@@ -72,7 +72,13 @@ export function CitizenChannels({
       setSentTo({ to: r.sent_to, transport: r.transport });
       setCode("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not send the code.");
+      const status = err instanceof ApiError ? err.statusCode : 0;
+      const messages: Record<number, [string, string]> = {
+        403: ["इस शिकायत से जुड़ा मोबाइल नंबर डालें।", "Use the mobile number linked to this complaint."],
+        422: ["सही भारतीय मोबाइल नंबर डालें और संदेश पाने की सहमति दें।", "Enter a valid Indian mobile number and agree to receive messages."],
+        429: ["अभी नया कोड नहीं भेज सकते। कुछ देर बाद फिर कोशिश करें।", "A new code can't be sent yet. Wait and try again."],
+      };
+      setError(t(...(messages[status] ?? ["कोड नहीं भेजा जा सका। फिर कोशिश करें या दूसरा माध्यम चुनें।", "Couldn't send the code. Retry or choose a different channel."])));
     } finally {
       setBusy(false);
     }
@@ -86,13 +92,19 @@ export function CitizenChannels({
       setVerified(r.phone);
       onVerified(r.phone);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not verify the code.");
+      const status = err instanceof ApiError ? err.statusCode : 0;
+      setError(status === 429
+        ? t("बहुत बार कोशिश हुई। नया कोड माँगें।", "Too many attempts. Request a new code.")
+        : status === 400
+          ? t("कोड गलत है या उसकी समय-सीमा खत्म हो गई। सबसे नया कोड डालें।", "The code is incorrect or expired. Enter the most recent code.")
+          : t("मोबाइल सत्यापित नहीं हो सका। फिर कोशिश करें।", "Couldn't verify your mobile. Please try again."));
     } finally {
       setBusy(false);
     }
   };
 
   const bySms = sentTo?.transport.startsWith("sms") ?? false;
+  const canSendCode = !ch || ch.whatsapp_live || ch.sms_live || ch.demo_outbox;
   const choice = (value: OtpVia, label: string) => (
     <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: "0.875rem", minHeight: 32 }}>
       <input type="radio" name={`otp-via-${ticketId}`} checked={via === value} onChange={() => setVia(value)} />
@@ -101,35 +113,47 @@ export function CitizenChannels({
   );
 
   return (
-    <section style={card} aria-label="WhatsApp / SMS updates and verification">
+    <section id="verify-mobile" tabIndex={-1} style={card} aria-label={t("मोबाइल नंबर सत्यापन", "Mobile verification")}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <strong style={{ fontSize: "0.9375rem" }}>{t("💬 मोबाइल नंबर सत्यापन (WhatsApp या SMS)", "Verify your mobile")}</strong>
         {ch?.phone_code && (
-          <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("📞 फ़ोन कोड", "Phone code:")}<strong style={{ fontFamily: "var(--font-mono)" }}>{ch.phone_code}</strong>
+          <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>{t("📞 फ़ोन कोड:", "Phone code:")}{" "}<strong style={{ fontFamily: "var(--font-mono)" }}>{ch.phone_code}</strong>
           </span>
         )}
       </div>
 
       {verified ? (
-        <p style={{ ...small, color: "var(--status-closed)" }} data-testid="otp-verified">
-          ✓ {t(`सत्यापित नंबर ${verified}। सूचनाएँ बंद करने के लिए STOP भेजें।`, `Verified number ${verified}. Send STOP to stop receiving updates.`)}
-        </p>
+        <div className="citizen-account-inline">
+          <p style={{ ...small, color: "var(--status-closed)" }} data-testid="otp-verified">
+            ✓ {t(`सत्यापित नंबर ${verified}। सूचनाएँ बंद करने के लिए STOP भेजें।`, `Verified number ${verified}. Send STOP to stop receiving updates.`)}
+          </p>
+          <Link className="ui-btn ui-btn--secondary ui-btn--sm" to="/my-complaints">{t("मेरी शिकायतें देखें", "View my complaints")}</Link>
+        </div>
+      ) : !canSendCode ? (
+        <p role="status" style={small}>{t("अभी मोबाइल सत्यापन उपलब्ध नहीं है। टिकट नंबर से स्थिति देख सकते हैं। सहायता के लिए 1076 पर कॉल करें।",
+          "Mobile verification is currently unavailable. You can still track by ticket number or get help on 1076.")}</p>
       ) : (
         <>
           <p style={small}>
             {ch?.otp_required
               ? t("पुष्टि करने, शिकायत दोबारा खोलने या जानकारी जोड़ने से पहले अपना मोबाइल नंबर सत्यापित करें।", "Verify your mobile number before confirming, reopening or adding details.")
-              : t("अपना नंबर सत्यापित करें और हर बदलाव की सूचना पाएँ।", "Verify your number to get every status change.")}
+              : t("मोबाइल सत्यापित करें और उससे जुड़ी शिकायतें एक जगह देखें।", "Verify your number to see its linked complaints in one place.")}
           </p>
-          <div role="radiogroup" aria-label="Where to send the code" style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+          <div role="radiogroup" aria-label={t("कोड भेजने का माध्यम", "Where to send the code")} style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <span style={small}>{t("कोड कहाँ भेजें?", "Send code by:")}</span>
             {choice("auto", t("व्हाट्सऐप, उपलब्ध न हो तो एसएमएस", "WhatsApp, or SMS if unavailable"))}
-            {choice("sms", t("केवल एसएमएस", "SMS only"))}
+            {(!ch || ch.sms_live || ch.demo_outbox) && choice("sms", t("केवल एसएमएस", "SMS only"))}
           </div>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "0.8125rem" }}>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>{t("मैं सहमत हूँ कि संकेत इस शिकायत के बारे में मुझे व्हाट्सऐप या एसएमएस पर संदेश भेज सकता है। संदेश बंद करने के लिए STOP भेजें।", "I agree to receive WhatsApp or SMS messages about this complaint. Send STOP any time to opt out.")}</span>
+          </label>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <input
-              aria-label="Mobile number"
+              id="citizen-verification-phone"
+              aria-label={t("मोबाइल नंबर", "Mobile number")}
               inputMode="tel"
+              autoComplete="tel"
               placeholder="+91 98XXXXXXXX"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -139,10 +163,6 @@ export function CitizenChannels({
               {sentTo ? t("कोड फिर भेजें", "Resend") : t("कोड भेजें", "Send code")}
             </Button>
           </div>
-          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "0.8125rem" }}>
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>{t("मैं सहमत हूँ कि SANKET इस शिकायत के बारे में मुझे WhatsApp या SMS पर संदेश भेज सकता है (STOP भेजकर कभी भी बंद)।", "I agree to receive WhatsApp or SMS messages about this complaint (send STOP any time).")}</span>
-          </label>
           {sentTo && (
             <div style={{ display: "grid", gap: 8 }}>
               <p style={small}>
@@ -160,6 +180,7 @@ export function CitizenChannels({
                 <input
                   aria-label={t("एक बार उपयोग होने वाला कोड", "One-time code")}
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   placeholder={t("छह अंकों का कोड", "6-digit code")}
                   value={code}
@@ -177,21 +198,18 @@ export function CitizenChannels({
         </>
       )}
 
-      {error && <p style={{ ...small, color: "var(--status-reopened)" }}>{error}</p>}
+      {error && <p role="alert" style={{ ...small, color: "var(--status-reopened)" }}>{error}</p>}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--border-subtle)", paddingTop: 10 }}>
-        <span style={small}>{t("या WhatsApp पर भेजें", "Or send on WhatsApp:")}<code>START {ticketId}</code>
-          {ch?.whatsapp_number ? ` → ${ch.whatsapp_number}` : ""}
-        </span>
+      {(ch?.whatsapp_link || ch?.demo_outbox) && <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--border-subtle)", paddingTop: 10 }}>
         {ch?.whatsapp_link && (
-          <a href={ch.whatsapp_link} target="_blank" rel="noreferrer" style={{ fontSize: "0.8125rem" }}>{t("WhatsApp खोलें", "Open WhatsApp ↗")}</a>
+          <a className="sanket-tap-link" href={ch.whatsapp_link} target="_blank" rel="noreferrer" style={{ fontSize: "0.8125rem" }}>{t("व्हाट्सऐप में इस टिकट को खोलें", "Open this ticket in WhatsApp")}</a>
         )}
         {ch?.demo_outbox && (
-          <Link to={`/demo/whatsapp?ticket=${encodeURIComponent(ticketId)}`} style={{ fontSize: "0.8125rem" }}>
+          <Link className="sanket-tap-link" to={`/demo/whatsapp?ticket=${encodeURIComponent(ticketId)}`} style={{ fontSize: "0.8125rem" }}>
             {ch.whatsapp_live ? t("परीक्षण संदेश", "Developer outbox") : t("व्हाट्सऐप अभ्यास", "WhatsApp demo")} →
           </Link>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

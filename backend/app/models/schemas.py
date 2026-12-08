@@ -19,6 +19,7 @@ class ContactFields(BaseModel):
     contact_consent: bool = Field(
         default=False, description="Citizen agrees to receive the receipt and updates on this number"
     )
+    callback_consent: bool = Field(default=False, description="Consent to one call after filing")
     assisted: bool = Field(default=False, description="Filed by a CSC operator or helper for the citizen")
     source: Optional[FilingSource] = Field(
         default=None, description="Where the filer came from: a QR poster, the installed app, or the web site"
@@ -40,6 +41,8 @@ class ContactFields(BaseModel):
     def _consent_needed(self) -> "ContactFields":
         if self.contact_phone and not self.contact_consent:
             raise ValueError("Tick the consent box to get the receipt and updates on this number.")
+        if self.callback_consent and not self.contact_phone:
+            raise ValueError("Enter a mobile number to request a filing call.")
         return self
 
 
@@ -102,6 +105,7 @@ class GrievanceCreateResponse(BaseModel):
     # Set when the complaint mentions a threat to someone's safety: show the 112 advice.
     safety_alert: Optional[str] = None
     contact_linked: Optional[str] = None  # masked number the receipt went to
+    callback_status: Optional[str] = None
     # Lets the filer read this one complaint back (X-Receipt-Token), see app/core/access.py.
     receipt_token: Optional[str] = None
 

@@ -266,6 +266,7 @@ export default function PhoneDemoPage() {
           </div>
           <div style={{ display: "grid", gap: 6 }}>
             <textarea
+              aria-label="What the caller says"
               rows={3}
               style={{ ...input, resize: "vertical" }}
               placeholder={pending?.kind.includes("speech") ? "बोलिए… (type what the caller says)" : "—"}

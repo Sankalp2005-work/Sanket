@@ -30,10 +30,12 @@ const VARIANT_STYLES: Record<ButtonVariant, React.CSSProperties> = {
   },
 };
 
+// Minimum heights keep every button an easy thumb target on a phone (WCAG 2.5.8 asks
+// for 24 px; 36-48 px is what people with work-worn hands can actually hit).
 const SIZE_STYLES: Record<ButtonSize, React.CSSProperties> = {
-  sm: { padding: "6px 14px", fontSize: "0.8125rem" },
-  md: { padding: "9px 18px", fontSize: "0.875rem" },
-  lg: { padding: "12px 24px", fontSize: "0.9375rem" },
+  sm: { padding: "6px 14px", fontSize: "0.8125rem", minHeight: 36 },
+  md: { padding: "9px 18px", fontSize: "0.875rem", minHeight: 42 },
+  lg: { padding: "12px 24px", fontSize: "0.9375rem", minHeight: 48 },
 };
 
 export function Button({

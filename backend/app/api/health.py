@@ -9,6 +9,13 @@ from app.core.redis_client import check_redis_health
 router = APIRouter(tags=["health"])
 
 
+@router.get("/health/live")
+def get_liveness() -> dict:
+    """Process is up. Never touches the database, so platform health checks and keep-alive
+    pings do not keep a scale-to-zero database (Neon) awake and use up its compute hours."""
+    return {"status": "alive", "timestamp": datetime.now(timezone.utc).isoformat()}
+
+
 @router.get("/health")
 def get_health() -> dict:
     """Report health of the API and database; Redis is reported but optional."""

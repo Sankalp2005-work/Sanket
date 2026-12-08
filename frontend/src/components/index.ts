@@ -35,7 +35,6 @@ export { ResolutionQualityPanel } from "./ResolutionQualityPanel";
 export { PhotoUpload, type PhotoUploadProps } from "./PhotoUpload";
 export { SanketLogo, type SanketLogoProps } from "./SanketLogo";
 export { SpikeAlert, type SpikeAlertProps } from "./SpikeAlert";
-export { SplashScreen } from "./SplashScreen";
 export { StatusChip, type GrievanceStatus, type StatusChipProps } from "./StatusChip";
 export { UrgencyBadge, type UrgencyBadgeProps, type UrgencyLevel } from "./UrgencyBadge";
 export { VoiceRecorder, type VoiceRecorderProps } from "./VoiceRecorder";

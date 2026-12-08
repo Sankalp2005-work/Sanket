@@ -150,6 +150,37 @@ def test_otp_flow_sends_on_whatsapp_verifies_and_never_logs_the_number():
     assert "citizen_contact_verified" in [e["action"] for e in _audit(gid)]
 
 
+def test_linked_complaints_require_current_verified_ownership():
+    anchor_id, anchor_ticket = _grievance()
+    linked_id, linked_ticket = _grievance(GrievanceStatusEnum.resolved)
+    unverified_id, _ = _grievance()
+    other_id, other_ticket = _grievance()
+    phone = contact_vault.normalise_indian_mobile(_phone())
+    other = contact_vault.normalise_indian_mobile(_phone())
+    with get_session_factory()() as db:
+        for gid, number, verified in (
+            (anchor_id, phone, True), (linked_id, phone, True), (unverified_id, phone, False),
+            (other_id, other, True), (other_id, phone, True),
+        ):
+            contact_vault.link_contact(db, db.get(Grievance, gid), number, channel="web", verified=verified, opt_in=False)
+
+    path = f"/track/{anchor_ticket}/linked"
+    phash = contact_vault.phone_hash(phone)
+    for token in (None, otp.make_token(linked_id, phash), otp.make_token(anchor_id, phash, ttl=-1),
+                  otp.make_token(anchor_id, contact_vault.phone_hash(other))):
+        headers = {"X-Citizen-Token": token} if token else {}
+        assert client.get(path, headers=headers).status_code == 401
+
+    headers = {"X-Citizen-Token": otp.make_token(anchor_id, phash)}
+    result = client.get(path, headers=headers)
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "private, no-store"
+    assert result.json()["phone"] == contact_vault.mask(phone)
+    assert [item["ticket_id"] for item in result.json()["items"]] == [linked_ticket, anchor_ticket]
+    assert client.get(f"/track/{other_ticket}/linked", headers=headers).status_code == 401
+    assert [item["ticket_id"] for item in client.get(path, headers=headers, params={"before": linked_id}).json()["items"]] == [anchor_ticket]
+
+
 def test_otp_by_sms_on_request_and_as_fallback_when_whatsapp_fails(monkeypatch):
     # Citizen asks for SMS: the code goes out on the DLT OTP template (demo outbox here).
     _, ticket = _grievance()
@@ -405,32 +436,38 @@ def _fresh_sessions():
 
 
 def test_call_me_places_an_outbound_twilio_call(monkeypatch):
-    for k, v in {"TWILIO_ACCOUNT_SID": "AC123", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM_NUMBER": "+15005550006",
-                 "PUBLIC_BASE_URL": "https://demo.trycloudflare.com"}.items():
+    account = "AC" + "a" * 32
+    call_sid = "CA" + "b" * 32
+    officer_key = "synthetic-officer-access-key"
+    for k, v in {"TWILIO_ACCOUNT_SID": account, "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM_NUMBER": "+15005550006",
+                 "PUBLIC_BASE_URL": "https://demo.example.org", "TWILIO_VALIDATE_SIGNATURE": "true",
+                 "INTAKE_CALLBACK_ENABLED": "true", "INTAKE_CALLBACK_ALLOWED_NUMBERS": "9876543210",
+                 "OFFICER_ACCESS_KEY": officer_key}.items():
         monkeypatch.setenv(k, v)
     get_settings.cache_clear()
     sent = {}
 
     class Resp:
         status_code = 201
+        is_success = True
 
         def json(self):
-            return {"sid": "CA999"}
+            return {"sid": call_sid}
 
     def fake_post(url, data=None, auth=None, timeout=None):
         sent.update(url=url, data=data, auth=auth)
         return Resp()
 
-    import app.api.voice as voice
-
-    monkeypatch.setattr(voice.httpx, "post", fake_post)
+    monkeypatch.setattr(messaging.httpx, "post", fake_post)
     try:
-        r = client.post("/voice/twilio/call-me", json={"phone": "98765 43210"})
-        assert r.status_code == 200 and r.json()["call_sid"] == "CA999"
+        assert client.post("/voice/twilio/call-me", json={"phone": "98765 43210"}).status_code == 401
+        r = client.post("/voice/twilio/call-me", json={"phone": "98765 43210"}, headers={"X-Officer-Key": officer_key})
+        assert r.status_code == 200 and r.json()["call_sid"] == call_sid
         assert sent["data"]["To"] == "+919876543210"
-        assert sent["data"]["Url"] == "https://demo.trycloudflare.com/voice/twilio/incoming"
-        assert sent["url"].endswith("/Accounts/AC123/Calls.json") and sent["auth"] == ("AC123", "tok")
+        assert sent["data"]["Url"] == "https://demo.example.org/voice/twilio/incoming"
+        assert sent["url"].endswith(f"/Accounts/{account}/Calls.json") and sent["auth"] == (account, "tok")
     finally:
+        monkeypatch.undo()
         get_settings.cache_clear()
 
 

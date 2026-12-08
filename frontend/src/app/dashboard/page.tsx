@@ -178,7 +178,7 @@ export default function DashboardPage() {
   const columns: DataTableColumn<GrievanceListItem>[] = [
     {
       key: "ticket",
-      header: "Ticket & Summary",
+      header: t("टिकट और सारांश", "Ticket & Summary"),
       render: (row) => <GrievanceQueueRow item={row} />,
     },
     {
@@ -187,17 +187,17 @@ export default function DashboardPage() {
       render: (row) => (
         <div style={{ display: "grid", gap: 2 }}>
           <span style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-            {row.department_name ?? "Unassigned"}
+            {row.department_name ?? t("विभाग तय नहीं", "Unassigned")}
           </span>
           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            {displayDistrict(row.district_name) ?? "District unassigned"}
+            {displayDistrict(row.district_name) ?? t("ज़िला तय नहीं", "District unassigned")}
           </span>
         </div>
       ),
     },
     {
       key: "urgency",
-      header: "Urgency",
+      header: t("तात्कालिकता", "Urgency"),
       render: (row) =>
         row.urgency_score ? (
           <UrgencyBadge
@@ -212,7 +212,7 @@ export default function DashboardPage() {
     },
     {
       key: "confidence",
-      header: "Confidence",
+      header: t("भरोसा", "Confidence"),
       render: (row) =>
         row.overall_confidence !== null ? (
           <ConfidenceBar value={row.overall_confidence * 100} />
@@ -227,14 +227,14 @@ export default function DashboardPage() {
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("कार्रवाई", "Actions"),
       render: (row) => (
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Button
             size="sm"
             variant={selectedId === row.id ? "primary" : "secondary"}
             onClick={() => void loadDetail(row.id)}
-          >{t("देखें", "Inspect")}</Button>
+          >{t("झलक", "Inspect")}</Button>
           <Link
             to={`/dashboard/${row.id}`}
             style={{
@@ -319,7 +319,7 @@ export default function DashboardPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
             gap: 10,
           }}
         >
@@ -550,14 +550,14 @@ export default function DashboardPage() {
                 setAbstainedFirst(e.target.checked);
                 setPage(1);
               }}
-            />{t("अधिकारी समीक्षा वाली शिकायतें पहले दिखाएँ", "Show Abstained (Needs Human Review) First")}</label>
+            />{t("अधिकारी समीक्षा वाली शिकायतें पहले दिखाएँ", "Show review cases first")}</label>
           <Button variant="secondary" size="sm" onClick={resetFilters}>{t("छँटाई हटाएँ", "Clear Filters")}</Button>
         </div>
       </section>
 
       {/* Queue Table */}
       <DataTable
-        caption={`Grievance Queue (${total} matching records)`}
+        caption={t(`शिकायत सूची (${total} मिलती शिकायतें)`, `Grievance Queue (${total} matching records)`)}
         columns={columns}
         rows={items}
         rowKey={(row) => String(row.id)}

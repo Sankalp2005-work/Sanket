@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Grievance
-from app.services import contact_vault, indic_stack, otp, sms
+from app.services import contact_vault, indic_stack, intake_callback, otp, sms
 
 router = APIRouter(tags=["india"])
 
@@ -28,6 +28,7 @@ def india_status() -> dict:
     return {
         **indic_stack.status(),
         "sms": {"provider": s.sms_provider if sms.sms_configured() else "demo_outbox", "dlt_templates": sms.TEMPLATES},
+        "intake_callback_available": intake_callback.ready(),
         "helpline_number": s.helpline_number,
         "timezone": "Asia/Kolkata (IST)",
         "notice_version": NOTICE_VERSION,
@@ -47,12 +48,22 @@ def privacy_notice() -> dict:
             {
                 "data_hi": "मोबाइल नंबर (वैकल्पिक)",
                 "data_en": "Mobile number (optional)",
-                "purpose_hi": "रसीद, स्थिति की सूचना, और समाधान की पुष्टि के लिए कॉल/संदेश",
-                "purpose_en": "Receipt, status updates, and the call or message asking if the problem is fixed",
+                "purpose_hi": "मोबाइल सत्यापन, उससे जुड़ी शिकायतें, रसीद, स्थिति की सूचना और आपकी सहमति से शिकायत दर्ज होने पर एक कॉल",
+                "purpose_en": "Mobile verification, linked complaints, receipts, status updates and one filing call with your consent",
                 "kept_hi": f"शिकायत बंद होने के {days} दिन बाद अपने-आप मिटा दिया जाता है",
                 "kept_en": f"Deleted automatically {days} days after the complaint is closed",
                 "how_hi": "एन्क्रिप्ट करके रखा जाता है; अधिकारियों को केवल आख़िरी 4 अंक दिखते हैं",
                 "how_en": "Stored encrypted; officers see only the last 4 digits; never written in logs",
+            },
+            {
+                "data_hi": "इस डिवाइस पर सेव टिकट नंबर (वैकल्पिक)",
+                "data_en": "Ticket numbers saved on this device (optional)",
+                "purpose_hi": "‘मेरी शिकायतें’ से टिकट दोबारा खोलना",
+                "purpose_en": "Reopening a ticket from My complaints",
+                "kept_hi": "हटाने या ब्राउज़र का डेटा साफ़ करने तक",
+                "kept_en": "Until removed or browser data is cleared",
+                "how_hi": "टिकट नंबर केवल इस ब्राउज़र में सेव होता है। साझा फ़ोन पर उसे हटा दें।",
+                "how_en": "The ticket number is saved in this browser. Remove it after use on a shared phone.",
             },
             {
                 "data_hi": "शिकायत का विवरण (लिखा, बोला या फ़ोटो)",

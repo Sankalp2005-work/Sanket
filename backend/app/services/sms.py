@@ -14,9 +14,15 @@ registered on DLT, and fills in their variables:
 Provider: MSG91 (``POST /api/v5/flow/`` with an ``authkey`` header and the template ID);
 any other DLT-compliant gateway can replace ``_send_msg91``. With ``SMS_PROVIDER=off`` the
 messages only go to the developer outbox (demo mode), so the flow can be shown for free.
+
+``SMS_PROVIDER=httpsms`` sends the same texts from a linked Android phone (the open-source
+httpSMS app on an ordinary SIM): person-to-person SMS, so no DLT header is needed, and the
+phone also receives citizens' SMS and missed calls (``app/services/linked_phone.py``). It is
+meant for pilots and demos; a statewide service needs the DLT route above.
 """
 
 import logging
+import threading
 from typing import Optional
 
 import httpx
@@ -62,18 +68,79 @@ def render(kind: str, values: list[str]) -> str:
     return text
 
 
+def provider() -> str:
+    return get_settings().sms_provider.strip().lower()
+
+
+def linked_phone_configured() -> bool:
+    """An Android phone running httpSMS is SANKET's SMS number (no DLT: person-to-person SMS)."""
+    s = get_settings()
+    return provider() == "httpsms" and is_configured_key(s.httpsms_api_key) and bool(s.httpsms_from.strip())
+
+
 def sms_configured() -> bool:
     s = get_settings()
+    if provider() == "httpsms":
+        return linked_phone_configured()
     return (
-        s.sms_provider.strip().lower() == "msg91"
+        provider() == "msg91"
         and is_configured_key(s.msg91_auth_key)
         and bool(s.sms_sender_id.strip())
     )
 
 
 def sms_otp_ready() -> bool:
-    """A real SMS can carry the one-time code (gateway and the OTP template are set)."""
+    """A real SMS can carry the one-time code (gateway and, for MSG91, the OTP template are set)."""
+    if provider() == "httpsms":
+        return linked_phone_configured()
     return sms_configured() and bool(get_settings().sms_template_otp.strip())
+
+
+# Outgoing SMS per number per day from the linked phone (the SIM's allowance is shared).
+_daily: dict[str, tuple[str, int]] = {}
+_daily_lock = threading.Lock()
+
+
+def _within_daily_cap(phone: str) -> bool:
+    from datetime import date
+
+    today = date.today().isoformat()
+    cap = get_settings().sms_daily_cap_per_number
+    with _daily_lock:
+        day, count = _daily.get(phone, (today, 0))
+        if day != today:
+            count = 0
+        if cap > 0 and count >= cap:
+            return False
+        _daily[phone] = (today, count + 1)
+        return True
+
+
+def reset_daily_caps() -> None:
+    with _daily_lock:
+        _daily.clear()
+
+
+def _send_httpsms(phone: str, text: str) -> SendResult:
+    s = get_settings()
+    if not _within_daily_cap(phone):
+        return SendResult(False, "sms_linked_phone", error="Daily SMS cap for this number reached")
+    try:
+        resp = httpx.post(
+            s.httpsms_base_url.rstrip("/") + "/v1/messages/send",
+            json={"from": s.httpsms_from.strip(), "to": f"+{phone}", "content": text},
+            headers={"x-api-key": s.httpsms_api_key.strip(), "accept": "application/json"},
+            timeout=10.0,
+        )
+    except httpx.HTTPError as exc:
+        return SendResult(False, "sms_linked_phone", error=f"httpSMS unreachable: {type(exc).__name__}")
+    if resp.status_code >= 400:
+        return SendResult(False, "sms_linked_phone", error=f"httpSMS refused ({resp.status_code}): {resp.text[:160]}")
+    try:
+        message_id = (resp.json().get("data") or {}).get("id")
+    except (ValueError, AttributeError):
+        message_id = None
+    return SendResult(True, "sms_linked_phone", message_id=message_id)
 
 
 def _send_msg91(phone: str, template_id: str, values: list[str]) -> SendResult:
@@ -107,7 +174,11 @@ def send_sms(phone: str, kind: str, values: list[str]) -> SendResult:
     s = get_settings()
     text = render(kind, values)
     template_id = getattr(s, _TEMPLATE_SETTING[kind], "").strip()
-    if sms_configured() and template_id and not force_demo.get():
+    if force_demo.get():
+        result = SendResult(True, "sms_demo")
+    elif linked_phone_configured():
+        result = _send_httpsms(phone, text)
+    elif sms_configured() and template_id:
         result = _send_msg91(phone, template_id, values)
     else:
         result = SendResult(True, "sms_demo")
@@ -138,6 +209,30 @@ def send_otp(phone: str, ticket_id: str, code: str) -> SendResult:
     return send_sms(phone, "otp", [ticket_id, code])
 
 
+def send_plain(phone: str, text: str) -> SendResult:
+    """A free-text SMS reply (two-way SMS on the linked phone). Never raises.
+
+    Only the linked phone can send free text: DLT gateways accept registered templates only.
+    Anything else goes to the developer outbox.
+    """
+    from app.services.contact_vault import mask, phone_hash
+
+    limit = max(70, get_settings().sms_reply_max_chars)
+    text = text.strip()
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    if linked_phone_configured() and not force_demo.get():
+        result = _send_httpsms(phone, text)
+    else:
+        result = SendResult(True, "sms_demo")
+    record("out", phone_hash(phone)[:16], mask(phone), f"[SMS] {text}", result.transport,
+           "failed" if not result.ok else ("demo" if result.transport == "sms_demo" else "sent"),
+           result.message_id, result.error)
+    if not result.ok:
+        logger.warning("SMS reply failed: %s", result.error)
+    return result
+
+
 def wants_sms(channel: str) -> bool:
-    """Citizens who filed by phone or through a form/CSC may not have WhatsApp: SMS them too."""
-    return channel in {"phone", "intake", "csc"}
+    """Citizens who filed by phone, SMS or through a form/CSC may not have WhatsApp: SMS them too."""
+    return channel in {"phone", "intake", "csc", "sms"}

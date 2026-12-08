@@ -19,7 +19,14 @@ def get_engine() -> Optional[Engine]:
         _engine = create_engine(
             settings.database_url,
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 3},
+            # FastAPI runs sync endpoints on up to 40 threads; the default pool of 5 would
+            # make requests queue for a connection under a burst of filings.
+            pool_size=settings.db_pool_size,
+            max_overflow=settings.db_max_overflow,
+            pool_timeout=10,
+            pool_recycle=1800,
+            # Serverless Postgres (e.g. Neon) needs a second or two to wake from scale-to-zero.
+            connect_args={"connect_timeout": max(1, int(settings.db_connect_timeout))},
         )
     return _engine
 

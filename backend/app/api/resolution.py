@@ -344,6 +344,7 @@ _TIMELINE = {
     "escalated": ("Deadline passed: escalated to a senior officer", "समय-सीमा निकलने पर वरिष्ठ अधिकारी को भेजी गई"),
     "citizen_reminder": ("We asked you again: is it fixed?", "आपसे फिर पूछा गया: क्या समस्या हल हुई?"),
     "citizen_callback_needed": ("A helpline agent will call you to confirm", "हेल्पलाइन से आपको पुष्टि के लिए कॉल आएगी"),
+    "filing_call_verified": ("Mobile verified using the call keypad", "कॉल के दौरान कीपैड से मोबाइल सत्यापित हुआ"),
 }
 
 

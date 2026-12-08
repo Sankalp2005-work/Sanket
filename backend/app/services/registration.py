@@ -34,6 +34,7 @@ CHANNEL_LABELS = {
     "intake": "web portal (with mobile number)",
     "csc": "CSC / helper-assisted filing",
     "whatsapp": "WhatsApp chat",
+    "sms": "SMS to the SANKET number (linked phone)",
     "phone": "phone call (IVR)",
 }
 
@@ -161,11 +162,14 @@ def send_receipt(phone: str, reg: Registered, verified: bool, channel: str = "wh
     from app.services import sms
 
     try:
-        messaging.send_text(
-            phone, receipt_text(reg.grievance.ticket_id, reg.phone_code, reg.safety, verified)
+        s = get_settings()
+        ticket = reg.grievance.ticket_id
+        result = messaging.send_utility(
+            phone, receipt_text(ticket, reg.phone_code, reg.safety, verified), s.whatsapp_receipt_template,
+            [ticket, reg.phone_code or "–", f"{s.public_web_url.rstrip('/')}/track/{ticket}"],
         )
-        if sms.wants_sms(channel):
-            sms.send_receipt(phone, reg.grievance.ticket_id, reg.phone_code)
+        if sms.wants_sms(channel) or (sms.sms_configured() and (not result.ok or result.transport == "demo")):
+            sms.send_receipt(phone, ticket, reg.phone_code)
     except Exception:  # noqa: BLE001
         logger.warning("Receipt could not be sent for %s", reg.grievance.ticket_id, exc_info=True)
 

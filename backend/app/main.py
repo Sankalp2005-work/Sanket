@@ -1,6 +1,7 @@
+import asyncio
 import logging
 import threading
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin import router as admin_router
 from app.api.analytics import router as analytics_router
 from app.api.channels import router as channels_router
+from app.api.linked_phone import router as linked_phone_router
 from app.api.dedup import router as dedup_router
 from app.api.eval import router as eval_router
 from app.api.grievances import router as grievances_router
@@ -24,8 +26,19 @@ from app.core.access import officer_gate
 from app.core.config import get_settings
 from app.core.deploy_check import HOSTED_ENVS, app_env, enforce_or_raise
 from app.core.rate_limit import rate_limit
+from app.services import intake_callback
 
 settings = get_settings()
+
+# One readable line per event on stdout (collected by `docker compose logs`). Without this,
+# the app's INFO logs (loop sweeps, provider fallbacks) would be dropped.
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+# Provider calls (LLM, WhatsApp, SMS) are not logged one by one.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 def _warm_sentinel() -> None:
@@ -47,7 +60,14 @@ async def lifespan(_: FastAPI):
     from app.services.loop_watchdog import start_background_sweeps
 
     start_background_sweeps()
-    yield
+    callback_worker = asyncio.create_task(intake_callback.run()) if intake_callback.ready() else None
+    try:
+        yield
+    finally:
+        if callback_worker:
+            callback_worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await callback_worker
 
 
 # A hosted server (production or public demo): API docs off, CORS only for the web app.
@@ -95,5 +115,6 @@ app.include_router(resolution_router)
 app.include_router(sahayak_router)
 app.include_router(channels_router)
 app.include_router(voice_router)
+app.include_router(linked_phone_router)
 app.include_router(ops_router)
 app.include_router(india_router)

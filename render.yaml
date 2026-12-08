@@ -1,0 +1,122 @@
+# Render Blueprint for the SANKET API (docs/DEPLOY_CLOUD.md).
+# Render dashboard → New → Blueprint → pick this repository. Values marked "sync: false" are
+# asked for once in the dashboard and never stored in git.
+#
+# Layout: Vercel (web app, proxies /api) → Render (this API) → Neon (PostgreSQL + pgvector).
+# Webhooks (Twilio, WhatsApp, httpSMS) call this service's onrender.com URL directly.
+services:
+  - type: web
+    name: sanket-api
+    runtime: docker
+    plan: free            # 512 MB, sleeps after 15 idle minutes; "starter" never sleeps
+    region: singapore     # closest Render region to India; Neon project in aws-ap-southeast-1 too
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    # Database-free check: Render polls it constantly, and a check that touched Neon would
+    # keep the database awake and use up its free compute hours.
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      # --- mode -----------------------------------------------------------------------
+      # "demo": public demo with synthetic data, simulators and the developer outbox on,
+      # red "demo data" banner. Never put real citizens' numbers on a demo server.
+      - key: APP_ENV
+        value: demo
+      - key: DEMO_OUTBOX
+        value: "true"
+      - key: CITIZEN_OTP_REQUIRED
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      # --- database (Neon: use the direct, non-pooled connection string) -----------------
+      # postgresql+psycopg://USER:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: DB_CONNECT_TIMEOUT
+        value: "15"
+      # --- secrets -------------------------------------------------------------------
+      # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      - key: CONTACT_ENCRYPTION_KEY
+        sync: false
+      # Optional on a demo server (empty = officer console open to anyone with the link).
+      # python -c "import secrets; print(secrets.token_urlsafe(32))"
+      - key: OFFICER_ACCESS_KEY
+        sync: false
+      # --- public addresses -----------------------------------------------------------
+      - key: FRONTEND_ORIGIN       # https://<your-project>.vercel.app
+        sync: false
+      - key: PUBLIC_WEB_URL        # same as FRONTEND_ORIGIN
+        sync: false
+      - key: PUBLIC_BASE_URL       # https://sanket-api.onrender.com (this service)
+        sync: false
+      # --- AI (Groq; one key serves chat, speech and vision) ------------------------------
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_REASONING_EFFORT
+        value: low
+      - key: LLM_FALLBACK_MODEL
+        value: openai/gpt-oss-20b
+      - key: ASR_API_URL
+        value: https://api.groq.com/openai/v1/audio/transcriptions
+      - key: ASR_MODEL
+        value: whisper-large-v3
+      - key: VISION_API_URL
+        value: https://api.groq.com/openai/v1/chat/completions
+      - key: VISION_MODEL
+        value: qwen/qwen3.8-27b
+      # --- linked phone (httpSMS on an Android phone; docs/PHONE_SUBSTITUTES.md) --------
+      - key: SMS_PROVIDER          # "httpsms" once the phone is linked, else "off"
+        value: "off"
+      - key: HTTPSMS_API_KEY
+        sync: false
+      - key: HTTPSMS_FROM          # +91XXXXXXXXXX, the linked phone's number
+        sync: false
+      - key: HTTPSMS_WEBHOOK_SIGNING_KEY
+        sync: false
+      - key: HELPLINE_NUMBER       # quoted in SMS: set to the linked phone's number
+        value: "1076"
+      # --- WhatsApp test number and Twilio trial (docs/DEMO_SETUP_WHATSAPP_PHONE.md) ----
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_DISPLAY_NUMBER
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: TWILIO_VALIDATE_SIGNATURE
+        value: "true"
+      # Numbers verified in the Twilio trial console, comma-separated: the only ones a
+      # missed-call callback or "call me" will ring.
+      - key: INTAKE_CALLBACK_ALLOWED_NUMBERS
+        sync: false
+      # --- keep the free tiers free -----------------------------------------------------
+      # The acknowledgement-call worker polls the database every 2 s: off on Neon's free plan.
+      - key: INTAKE_CALLBACK_ENABLED
+        value: "false"
+      # Escalation/reminder sweep every 3 hours (each wakes the database for ~5 minutes).
+      - key: LOOP_SWEEP_INTERVAL_MINUTES
+        value: "180"
+      # One CPU thread for numpy/scikit-learn on a 0.1-CPU, 512 MB instance.
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"

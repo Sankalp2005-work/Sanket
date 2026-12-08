@@ -377,6 +377,7 @@ export default function DomainAdminPage() {
       >
         <h2 style={{ margin: 0, fontSize: "1rem" }}>{t("नई सेटिंग की YAML फ़ाइल जोड़ें", "Register New Domain YAML (Validated Before Storage)")}</h2>
         <textarea
+          aria-label="Domain YAML"
           rows={6}
           value={yamlDraft}
           onChange={(e) => setYamlDraft(e.target.value)}

@@ -36,7 +36,10 @@ Files: `docker-compose.prod.yml`, `backend/Dockerfile`, `backend/docker-entrypoi
   district pilot.
 - For data residency, use an Indian region or a state data centre / NIC MeghRaj (see
   `docs/INDIA_STACK.md` §6).
-- Open ports 80 and 443 for the bundled Caddy, or only 8080 if your own proxy terminates TLS.
+- Open ports 80 and 443 for the bundled Caddy. The web container listens on
+  `127.0.0.1:8080` only, so plain HTTP is never reachable from outside; a proxy on the same
+  machine (or a Cloudflare Tunnel) can still use it. `WEB_BIND=0.0.0.0` exposes it, which
+  sends officer keys unencrypted: use that only on a closed test network.
 - A domain name pointing at the server, for example `sanket.example.in`.
 
 ## 3. First deployment
@@ -60,8 +63,8 @@ docker compose -f docker-compose.prod.yml run --build --rm --no-deps api python 
 SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --profile https up -d --build
 ```
 
-Without the `--profile https` part, the site is served on `http://<server>:8080`. Put your
-own HTTPS proxy or a Cloudflare Tunnel in front of it.
+Without the `--profile https` part, the site is served on `http://127.0.0.1:8080` of the
+server. Put your own HTTPS proxy or a Cloudflare Tunnel in front of it.
 
 Then:
 
@@ -165,8 +168,24 @@ production builds only.
 ```bash
 git pull && docker compose -f docker-compose.prod.yml up -d --build    # migrations run on start
 docker compose -f docker-compose.prod.yml logs -f api
+# Nightly backups into ./backups (14 days kept):
+docker compose -f docker-compose.prod.yml --profile backup up -d
+# One-off backup:
 docker compose -f docker-compose.prod.yml exec db pg_dump -U sanket sanket_db | gzip > sanket-$(date +%F).sql.gz
 ```
+
+- Copy `./backups` off the server (object storage, another machine): a backup on the same
+  disk does not survive the disk.
+- Logs: every container keeps at most 5 × 10 MB (`x-logging` in the compose file).
+  `LOG_LEVEL=INFO` shows loop sweeps and provider fallbacks; complaint text and phone
+  numbers are never logged.
+- Limits: the API answers 429 when one client address goes over its per-minute budget
+  (filing 12, live preview 90, one-time codes 10, tracking 120, Sahayak 40); nginx also
+  caps each address at 20 requests a second to `/api`. Officers with a valid key are not
+  limited by the API.
+- Security headers on every page: a strict Content-Security-Policy (scripts only from the
+  site), `X-Frame-Options: DENY`, `nosniff`, a referrer policy, microphone-only permissions,
+  and HSTS from Caddy.
 
 - See `docs/BACKUP_RESTORE.md` for restores.
 - A database backup is useless without `CONTACT_ENCRYPTION_KEY`: store the key separately,
@@ -182,9 +201,10 @@ On every push, GitHub Actions (`.github/workflows/ci.yml`) runs three jobs:
    - builds both images;
    - runs the deployment check;
    - starts the stack in production mode;
-   - drives it through nginx: health, privacy notice, officer routes closed without the
-     key and open with it, API docs off, a citizen filing, reading it back with the
-     receipt token, tracking it, and the developer outbox off.
+   - drives it through nginx: health, the PWA manifest and service worker, the security
+     headers, the privacy notice, officer routes closed without the key and open with it,
+     API docs off, a citizen filing, reading it back with the receipt token, tracking it,
+     the developer outbox off, and the per-client rate limit.
 
 The same flow was run locally on Windows on 8 Dec 2026 (API in production mode behind an
 `/api` proxy, production build): 13/13 API checks and 9/9 browser checks passed. Docker

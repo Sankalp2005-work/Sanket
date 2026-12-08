@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/lib/locale";
 import { useEffect, useState, type FormEvent } from "react";
 import type { DepartmentOption, DistrictOption } from "@/lib/api";
 import { Button } from "./Button";
@@ -12,6 +13,14 @@ const PRESET_REASONS = [
   "Insufficient Info",
   "Other",
 ] as const;
+
+const REASON_HI: Record<(typeof PRESET_REASONS)[number], string> = {
+  "Wrong Department": "गलत विभाग",
+  "Multi-Department Split": "कई विभागों की शिकायत",
+  "Wrong District/Block": "गलत ज़िला/ब्लॉक",
+  "Insufficient Info": "जानकारी अधूरी",
+  Other: "अन्य",
+};
 
 export interface OverrideModalProps {
   departments: DepartmentOption[];
@@ -37,6 +46,7 @@ export function OverrideModal({
   submitting = false,
   onSubmit,
 }: OverrideModalProps) {
+  const { t } = useLocale();
   const [selectedDeptId, setSelectedDeptId] = useState<string>(
     currentDepartmentId !== null ? String(currentDepartmentId) : ""
   );
@@ -129,16 +139,16 @@ export function OverrideModal({
         }}
       >
         <h3 style={{ margin: 0, fontSize: "0.9375rem" }}>
-          Human Override & Re-Routing
+          {t("विभाग बदलें", "Human Override & Re-Routing")}
         </h3>
         <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-          Appends to immutable audit_log (prior AI record preserved)
+          {t("बदलाव ऑडिट में जुड़ता है; पुराना AI रिकॉर्ड बना रहता है", "Appends to the audit log (the prior AI record is kept)")}
         </span>
       </div>
 
       {validationError && (
         <ErrorBanner
-          title="Override Validation"
+          title={t("जानकारी अधूरी है", "Override Validation")}
           message={validationError}
           dismissible
           onDismiss={() => setValidationError(null)}
@@ -157,7 +167,7 @@ export function OverrideModal({
             htmlFor="override-department"
             style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}
           >
-            Target Department *
+            {t("नया विभाग *", "Target Department *")}
           </label>
           <select
             id="override-department"
@@ -173,7 +183,7 @@ export function OverrideModal({
               fontSize: "0.875rem",
             }}
           >
-            <option value="">Select department...</option>
+            <option value="">{t("विभाग चुनें…", "Select department…")}</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} ({d.code})
@@ -203,7 +213,7 @@ export function OverrideModal({
               fontSize: "0.875rem",
             }}
           >
-            <option value="">Keep current / unassigned</option>
+            <option value="">{t("जैसा है वैसा रखें", "Keep current / unassigned")}</option>
             {districts.map((dist) => (
               <option key={dist.id} value={dist.id}>
                 {dist.name}
@@ -217,7 +227,7 @@ export function OverrideModal({
             htmlFor="override-officer"
             style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}
           >
-            {verifiedOfficer ? "Officer (verified by key)" : "Officer ID (MVP)"}
+            {verifiedOfficer ? t("अधिकारी (कुंजी से सत्यापित)", "Officer (verified by key)") : t("अधिकारी आईडी", "Officer ID")}
           </label>
           <input
             id="override-officer"
@@ -251,7 +261,7 @@ export function OverrideModal({
             htmlFor="override-reason-select"
             style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}
           >
-            Mandatory Reason *
+            {t("कारण *", "Mandatory Reason *")}
           </label>
           <select
             id="override-reason-select"
@@ -267,10 +277,10 @@ export function OverrideModal({
               fontSize: "0.875rem",
             }}
           >
-            <option value="">Select mandatory reason...</option>
+            <option value="">{t("कारण चुनें…", "Select a reason…")}</option>
             {PRESET_REASONS.map((reason) => (
               <option key={reason} value={reason}>
-                {reason}
+                {t(REASON_HI[reason], reason)}
               </option>
             ))}
           </select>
@@ -281,7 +291,7 @@ export function OverrideModal({
             htmlFor="override-reason-detail"
             style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}
           >
-            Officer Note {reasonCategory === "Other" ? "*" : "(optional detail)"}
+            {t("टिप्पणी", "Officer Note")} {reasonCategory === "Other" ? "*" : t("(वैकल्पिक)", "(optional detail)")}
           </label>
           <input
             id="override-reason-detail"
@@ -289,7 +299,7 @@ export function OverrideModal({
             value={customReason}
             onChange={(e) => setCustomReason(e.target.value)}
             disabled={submitting}
-            placeholder="Explain why department/district is being reassigned..."
+            placeholder={t("विभाग या ज़िला क्यों बदला जा रहा है…", "Explain why the department or district is being reassigned…")}
             style={{
               backgroundColor: "var(--bg-canvas)",
               color: "var(--text-primary)",
@@ -312,7 +322,7 @@ export function OverrideModal({
         }}
       >
         <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-          Policy: Grievances cannot be auto-closed; human action is always required.
+          {t("नियम: शिकायत अपने आप बंद नहीं होती; केवल नागरिक की पुष्टि से बंद होती है।", "Policy: grievances never close automatically; only the citizen’s confirmation closes them.")}
         </span>
         <Button
           type="submit"
@@ -321,7 +331,7 @@ export function OverrideModal({
           loading={submitting}
           disabled={!selectedDeptId || !isReasonValid || submitting}
         >
-          Save Override (Logs to Audit Trail)
+          {t("बदलाव सहेजें (ऑडिट में दर्ज)", "Save Override (Logs to Audit Trail)")}
         </Button>
       </div>
     </form>

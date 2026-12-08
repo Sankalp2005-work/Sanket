@@ -116,7 +116,7 @@ export function ResolutionPanel({
       loadHistory();
       onResolved?.();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not record the resolution.");
+      setError(err instanceof ApiError ? err.message : t("समाधान दर्ज नहीं हो सका।", "Could not record the resolution."));
     } finally {
       setSubmitting(false);
     }
@@ -137,9 +137,8 @@ export function ResolutionPanel({
       <div style={{ display: "grid", gap: 3 }}>
         <span style={eyebrow}>{t("समाधान दर्ज करें", "Close the loop")}</span>
         <span style={muted}>
-          Your reply is checked for a concrete action, date and responsible official, for
-          copy-paste across complaints, and for whether it addresses this complaint. The ticket
-          closes only when the citizen confirms on{" "}
+          {t("जवाब जाँचा जाता है: ठोस कार्रवाई, तारीख़ और ज़िम्मेदार अधिकारी है या नहीं, कहीं कॉपी-पेस्ट तो नहीं, और क्या यह इसी शिकायत के बारे में है। शिकायत तभी बंद होती है जब नागरिक पुष्टि करे:",
+             "Your reply is checked for a concrete action, date and responsible official, for copy-paste across complaints, and for whether it addresses this complaint. The ticket closes only when the citizen confirms on")}{" "}
           <Link to={`/track/${ticketId}`} style={{ color: "var(--accent-primary)" }}>{t("सार्वजनिक स्थिति पेज", "the public tracking page")}</Link>
           .
         </span>
@@ -187,10 +186,10 @@ export function ResolutionPanel({
                 }}
               >
                 {r.citizen_satisfied === true
-                  ? "Citizen confirmed it is fixed"
+                  ? t("नागरिक ने पुष्टि की कि हल हो गई", "Citizen confirmed it is fixed")
                   : r.citizen_satisfied === false
-                    ? `Citizen reopened it: ${REASON_LABEL[r.feedback_reason ?? "other"] ?? r.feedback_reason}`
-                    : "Awaiting citizen confirmation"}
+                    ? `${t("नागरिक ने फिर खोली", "Citizen reopened it")}: ${REASON_LABEL[r.feedback_reason ?? "other"] ?? r.feedback_reason}`
+                    : t("नागरिक की पुष्टि बाकी", "Awaiting citizen confirmation")}
               </span>
             </li>
           ))}
@@ -200,7 +199,7 @@ export function ResolutionPanel({
       {canResolve ? (
         <div style={{ display: "grid", gap: 10 }}>
           <label htmlFor="resolution-note" style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
-            {status === "reopened" ? "New reply (the citizen reopened this ticket)" : "Reply to the citizen: what was done?"}
+            {status === "reopened" ? t("नया जवाब (नागरिक ने शिकायत फिर खोली है)", "New reply (the citizen reopened this ticket)") : t("नागरिक को जवाब: क्या कार्रवाई हुई?", "Reply to the citizen: what was done?")}
           </label>
           <textarea
             id="resolution-note"
@@ -230,8 +229,8 @@ export function ResolutionPanel({
                 onChange={(e) => setAcknowledged(e.target.checked)}
               />
               <span>
-                I have read the flags and still want to send this reply. The flags are recorded in the
-                audit trail.
+                {t("मैंने चेतावनियाँ पढ़ लीं और फिर भी यह जवाब भेजना चाहता/चाहती हूँ। चेतावनियाँ ऑडिट में दर्ज होती हैं।",
+                   "I have read the flags and still want to send this reply. The flags are recorded in the audit trail.")}
               </span>
             </label>
           )}
@@ -239,7 +238,7 @@ export function ResolutionPanel({
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <Button size="sm" onClick={submit} disabled={submitDisabled} loading={submitting}>{t("जवाब भेजें और नागरिक से पुष्टि माँगें", "Send reply and ask citizen to confirm")}</Button>
             {verifiedOfficer && (
-              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("सत्यापित अधिकारी के नाम पर दर्ज", "Recorded under verified key:")}<strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
+              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("सत्यापित अधिकारी के नाम पर दर्ज:", "Recorded under verified key:")}{" "}<strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
               </span>
             )}
           </div>
@@ -256,6 +255,7 @@ export function ResolutionPanel({
 }
 
 function IntegrityMeter({ report, stale }: { report: IntegrityReport; stale: boolean }) {
+  const { t } = useLocale();
   const color = scoreColor(report.score, report.verdict);
   return (
     <div
@@ -264,7 +264,7 @@ function IntegrityMeter({ report, stale }: { report: IntegrityReport; stale: boo
     >
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
         <strong style={{ fontSize: "0.8125rem", color }}>
-          {report.verdict === "specific" ? "Specific reply" : "Needs a better reply"}
+          {report.verdict === "specific" ? t("ठोस जवाब", "Specific reply") : t("जवाब बेहतर करें", "Needs a better reply")}
         </strong>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--text-secondary)" }}>
           integrity {report.score}/100

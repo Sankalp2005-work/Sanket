@@ -1,4 +1,7 @@
-"""Two-way WhatsApp for a complaint: link, status, confirm or reopen a fix, OTP, and Sahayak.
+"""Two-way WhatsApp (and SMS) for a complaint: link, status, confirm or reopen a fix, OTP, Sahayak.
+
+The same conversation runs on SMS to the linked phone (``channel="sms"``, see
+``app/services/linked_phone.py``); only the delivery of the reply differs.
 
 A message from a WhatsApp number proves the sender holds that number, so linking by
 message counts as verified. The first verified number owns a complaint; others are refused.
@@ -16,6 +19,7 @@ Commands (Hindi or English, case-insensitive):
 - anything else  is answered by SANKET Sahayak
 """
 
+import contextvars
 import logging
 import re
 import threading
@@ -38,6 +42,9 @@ SESSION_TTL_SECONDS = 6 * 3600
 _sessions: dict[str, dict] = {}
 _seen_ids: deque[str] = deque(maxlen=2000)
 _lock = threading.Lock()
+# The channel of the message being answered: "whatsapp" or "sms".
+_channel: contextvars.ContextVar[str] = contextvars.ContextVar("bot_channel", default="whatsapp")
+CHANNEL_NAMES = {"whatsapp": "WhatsApp", "sms": "SMS"}
 
 STOP_WORDS = {"stop", "unsubscribe", "बंद", "बंद करें", "रोकें"}
 # DPDP Act: the citizen can have their number deleted, not just muted.
@@ -50,7 +57,7 @@ HELP_WORDS = {"hi", "hello", "help", "menu", "namaste", "नमस्ते", "�
 REASONS = ["not_resolved", "partially_resolved", "no_site_visit", "wrong_department", "other"]
 
 HELP_UNLINKED = (
-    "नमस्ते! यह SANKET (उत्तर प्रदेश शिकायत हेल्पलाइन) का WhatsApp है।\n"
+    "नमस्ते! यह SANKET (उत्तर प्रदेश शिकायत हेल्पलाइन) है।\n"
     "नई शिकायत: अपनी समस्या लिखकर भेजें: क्या परेशानी है और कहाँ (गाँव/मोहल्ला, ज़िला)।\n"
     "पुरानी शिकायत जोड़ने के लिए भेजें: START <टिकट नंबर>, जैसे START SANKET-2026-A3F9C1\n\n"
     "Hello! Describe your problem and where it is to file a complaint, "
@@ -141,7 +148,7 @@ def _link(db: Session, phone: str, grievance: Grievance, sess: dict) -> str:
             f"यह शिकायत किसी दूसरे नंबर (…{owner.phone_masked[-4:]}) से जुड़ी है।\n"
             "This complaint is linked to another number."
         )
-    contact_vault.link_contact(db, grievance, phone, channel="whatsapp", verified=True, opt_in=True)
+    contact_vault.link_contact(db, grievance, phone, channel=_channel.get(), verified=True, opt_in=True)
     sess.update(ticket=grievance.ticket_id, awaiting_reason=False, history=[])
     code = phone_code(grievance.ticket_id)
     code_line = f"\nफ़ोन कोड (IVR): {code}" if code else ""
@@ -184,7 +191,7 @@ def _draft_reply(db: Session, phone: str, sess: dict, text: str, low: str) -> st
     if low in YES_WORDS:
         sess.pop("draft", None)
         reg = registration.register_complaint(
-            db, text=draft["text"], channel="whatsapp", phone=phone, phone_verified=True, opt_in=True
+            db, text=draft["text"], channel=_channel.get(), phone=phone, phone_verified=True, opt_in=True
         )
         sess.update(ticket=reg.grievance.ticket_id, awaiting_reason=False, history=[])
         return registration.receipt_text(reg.grievance.ticket_id, reg.phone_code, reg.safety, verified=True)
@@ -199,7 +206,8 @@ def _feedback(db: Session, grievance: Grievance, satisfied: bool, reason: Option
     from app.api.resolution import apply_citizen_feedback
 
     try:
-        apply_citizen_feedback(db, grievance, satisfied, reason, None, channel="WhatsApp", notify=False)
+        apply_citizen_feedback(db, grievance, satisfied, reason, None, channel=CHANNEL_NAMES[_channel.get()],
+                               notify=False)
     except HTTPException as exc:
         db.rollback()
         return str(exc.detail)
@@ -221,7 +229,7 @@ def _reply_text(db: Session, phone: str, text: str) -> str:
 
     if low in DELETE_WORDS:
         n = contact_vault.erase_contacts(
-            db, contact_vault.contacts_for_phone(db, phone), "the citizen sent DELETE on WhatsApp"
+            db, contact_vault.contacts_for_phone(db, phone), f"the citizen sent DELETE on {CHANNEL_NAMES[_channel.get()]}"
         )
         with _lock:
             _sessions.pop(contact_vault.phone_hash(phone), None)
@@ -297,27 +305,39 @@ def _reply_text(db: Session, phone: str, text: str) -> str:
     return turn.reply
 
 
-def handle_message(db: Session, raw_phone: str, text: Optional[str], kind: str = "text") -> Optional[str]:
-    """Answer one inbound WhatsApp message and send the reply. Returns the reply text."""
+def handle_message(
+    db: Session, raw_phone: str, text: Optional[str], kind: str = "text", channel: str = "whatsapp"
+) -> Optional[str]:
+    """Answer one inbound WhatsApp message (or SMS) and send the reply. Returns the reply text."""
     try:
         phone = contact_vault.normalise_indian_mobile(raw_phone)
     except contact_vault.InvalidPhoneError:
-        logger.info("Ignoring WhatsApp message from a non-Indian number")
+        logger.info("Ignoring a %s message from a non-Indian number", channel)
         return None
-    thread = contact_vault.phone_hash(phone)[:16]
-    messaging.record("in", thread, contact_vault.mask(phone), text or f"[{kind}]", "whatsapp", "received")
-    if kind != "text" or not (text or "").strip():
-        reply = ("कृपया अपना सवाल लिखकर भेजें। बोलकर बात करने के लिए SANKET सहायक हेल्पलाइन पर कॉल करें।\n"
-                 "Please type your message; to talk, call the SANKET Sahayak line.")
-    else:
-        try:
-            reply = _reply_text(db, phone, text.strip()[:1000])
-        except Exception:  # noqa: BLE001 — always answer the citizen
-            logger.exception("WhatsApp handler failed")
-            db.rollback()
-            reply = "क्षमा करें, अभी तकनीकी समस्या है। थोड़ी देर बाद फिर कोशिश करें।\nSorry, please try again shortly."
-    messaging.send_text(phone, reply)
-    return reply
+    marker = _channel.set(channel)
+    try:
+        thread = contact_vault.phone_hash(phone)[:16]
+        label = "[SMS] " if channel == "sms" else ""
+        messaging.record("in", thread, contact_vault.mask(phone), label + (text or f"[{kind}]"), channel, "received")
+        if kind != "text" or not (text or "").strip():
+            reply = ("कृपया अपना सवाल लिखकर भेजें। बोलकर बात करने के लिए SANKET सहायक हेल्पलाइन पर कॉल करें।\n"
+                     "Please type your message; to talk, call the SANKET Sahayak line.")
+        else:
+            try:
+                reply = _reply_text(db, phone, text.strip()[:1000])
+            except Exception:  # noqa: BLE001 — always answer the citizen
+                logger.exception("%s handler failed", channel)
+                db.rollback()
+                reply = "क्षमा करें, अभी तकनीकी समस्या है। थोड़ी देर बाद फिर कोशिश करें।\nSorry, please try again shortly."
+        if channel == "sms":
+            from app.services import sms
+
+            sms.send_plain(phone, reply)
+        else:
+            messaging.send_text(phone, reply)
+        return reply
+    finally:
+        _channel.reset(marker)
 
 
 def reset_sessions() -> None:

@@ -53,3 +53,17 @@ class OtpChallenge(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class IntakeCallback(Base):
+    """One consented outbound call per filing. The destination remains in the contact vault."""
+
+    __tablename__ = "intake_callbacks"
+
+    grievance_id: Mapped[int] = mapped_column(ForeignKey("grievances.id", ondelete="RESTRICT"), primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("citizen_contacts.id", ondelete="RESTRICT"), index=True)
+    state: Mapped[str] = mapped_column(String(24), index=True)
+    call_sid: Mapped[Optional[str]] = mapped_column(String(34), unique=True, nullable=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    dispatched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

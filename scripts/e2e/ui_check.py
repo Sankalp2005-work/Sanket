@@ -19,7 +19,8 @@ sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 WEB = f"http://localhost:{os.environ.get('SANKET_WEB_PORT', '3000')}"
-API, PORT = os.environ.get("SANKET_API_URL", "http://127.0.0.1:8001").rstrip("/"), 9333
+API = os.environ.get("SANKET_API_URL", "http://127.0.0.1:8001").rstrip("/")
+PORT = int(os.environ.get("SANKET_CDP_PORT", "9333"))
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="sanket-ui-"))
 SHOTS.mkdir(parents=True, exist_ok=True)
 PROFILE = Path(tempfile.mkdtemp(prefix="sanket-edge-"))  # throwaway browser profile
@@ -113,8 +114,8 @@ async def verify_number(p, ticket, phone):
     """OTP on the track page: number + consent, code read from the developer outbox."""
     if not await p.wait_text("Send code", 10):
         return False
-    await p.type_into('input[aria-label="Mobile number"]', phone)
-    await p.js("(() => { const c = document.querySelector('section[aria-label^=\"WhatsApp\"] input[type=checkbox]'); if (c && !c.checked) c.click(); })()")
+    await p.type_into('#citizen-verification-phone', phone)
+    await p.js("(() => { const c = document.querySelector('#verify-mobile input[type=checkbox]'); if (c && !c.checked) c.click(); })()")
     await p.wait_enabled("Send code", 5)
     await p.click_text("Send code")
     code = None
@@ -154,20 +155,27 @@ async def main():
                 break
             except Exception:
                 time.sleep(0.3)
-        async with websockets.connect(page["webSocketDebuggerUrl"], max_size=64 * 2**20) as ws:
+        async with websockets.connect(page["webSocketDebuggerUrl"], max_size=64 * 2**20, ping_interval=None) as ws:
             p = Page(ws)
             reader = asyncio.create_task(p.reader())
             await p.send("Page.enable"); await p.send("Runtime.enable")
 
             # Use one language during the workflow checks, while covering the public switch.
             await p.goto("/")
-            await p.wait_text("अपनी समस्या हमें बताइए", 10)
+            await p.wait_text("आपकी शिकायत", 10)
             initial_hindi = await p.js("document.documentElement.lang === 'hi'")
             await p.js("document.querySelector('[data-testid=language-toggle]').click()")
-            switched = await p.wait_text("Tell us what needs fixing", 10)
+            switched = await p.wait_text("needs fixing", 10)
             await p.goto("/")
+            persisted = await p.wait_text("needs fixing", 10)
             check("home language switch persists after reload",
-                  initial_hindi and switched and await p.js("document.documentElement.lang === 'en'"))
+                  initial_hindi and switched and persisted and await p.js("document.documentElement.lang === 'en'"))
+            for width in (320, 390):
+                await p.send("Emulation.setDeviceMetricsOverride", width=width, height=780, deviceScaleFactor=1, mobile=True)
+                await p.goto("/my-complaints")
+                check(f"My complaints fits at {width}px with mobile navigation",
+                      await p.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('.citizen-mobile-nav [aria-current=page]')?.getBoundingClientRect().width > 0"))
+            await p.send("Emulation.clearDeviceMetricsOverride")
 
             # Landing and read-only pages
             for path, text, name in [("/", "SANKET", "01_home"), ("/dashboard", "Disposal quality", "02_dashboard"),
@@ -242,10 +250,19 @@ async def main():
             check("track page: awaiting confirmation, complaint text not shown", ok and no_pii)
             if api("GET", f"/track/{tid}").get("verification_required"):
                 check("OTP required: confirm/reopen locked until the number is verified",
-                      await p.wait_text("Verify your mobile number with the", 5))
+                      await p.wait_text("Verify your mobile before responding", 5))
                 ok = await verify_number(p, tid, f"9{random.randint(100000000, 999999999)}")
                 await asyncio.sleep(0.4); await p.shot("11b_track_verified_whatsapp_otp")
                 check("citizen verifies their number with the WhatsApp code", ok)
+                await p.click_text("Save on this device")
+                await p.goto("/my-complaints")
+                await p.wait_text("Verified mobile", 8)
+                check("My complaints shows the verified ticket and its response action",
+                      await p.js(f"Boolean(document.querySelector('a[href=\"/track/{tid}#respond-to-fix\"]'))"))
+                check("My complaints shows the device-saved ticket",
+                      await p.js(f"!!document.querySelector('[aria-label=\"Remove {tid}\"]')"))
+                await p.goto(f"/track/{tid}")
+                await p.wait_text("Is your problem solved?")
             await p.click_text("No, still a problem")
             await p.wait_text("Tell us why", 5)
             await p.js("document.querySelector('input[name=reason]').click()")
