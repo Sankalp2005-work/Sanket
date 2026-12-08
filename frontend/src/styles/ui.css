@@ -260,3 +260,35 @@ p { text-wrap: pretty; }
   .sanket-table--stack td a, .sanket-table--stack td button { min-height: 40px; display: inline-flex; align-items: center; }
   .sanket-table-wrapper input, .sanket-table-wrapper select { min-height: 40px; }
 }
+
+/* Cloud cold start: shown while reads are retried (ServerWakingNotice.tsx). */
+.server-waking {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: #173e34;
+  color: #f7edcf;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  animation: server-waking-in 260ms ease-out;
+}
+.server-waking__pulse {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffb16b;
+  animation: server-waking-pulse 1.1s ease-in-out infinite;
+}
+@keyframes server-waking-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@keyframes server-waking-pulse { 50% { transform: scale(0.55); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .server-waking, .server-waking__pulse { animation: none; } }

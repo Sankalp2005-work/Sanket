@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { fetchHealth, fetchWhoAmI, getOfficerKey, setOfficerKey, type WhoAmIResponse } from "@/lib/api";
+import { fetchHealth, fetchWhoAmI, getOfficerKey, setOfficerKey, wakeServer, type WhoAmIResponse } from "@/lib/api";
 import { useLocale } from "@/lib/locale";
 import { AmbientBackdrop } from "./AmbientBackdrop";
-import { OfficerKeyDialog } from "./OfficerKeyDialog";
+import { OPEN_SIGN_IN_EVENT, OfficerKeyDialog } from "./OfficerKeyDialog";
+import { ServerWakingNotice } from "./ServerWakingNotice";
 import { Icon } from "./Icon";
 import { SanketLogo } from "./SanketLogo";
 import "@/styles/citizen-desk.css";
@@ -43,6 +44,7 @@ export function AppShell({ children }: AppShellProps) {
 
   useEffect(() => setMenuOpen(false), [pathname]);
   useEffect(() => {
+    wakeServer();
     void fetchHealth().then((health) => setDemoServer(health.app_env === "demo")).catch(() => {});
   }, []);
   useEffect(() => {
@@ -122,10 +124,18 @@ export function AppShell({ children }: AppShellProps) {
         </nav>
       </header>
       <div className="sanket-main-wrap">
-        {staffSignedIn && (
+        <ServerWakingNotice />
+        {staffSignedIn ? (
           <div className="workspace-session" data-testid="officer-identity">
-            <span>{whoami?.officer ?? t("अधिकारी सत्र", "Officer session")}</span>
-            <button type="button" onClick={signOut}>{t("सत्र समाप्त करें", "Sign out")}</button>
+            <span><Icon name="user" size={16} />{whoami?.officer ?? t("अधिकारी सत्र", "Officer session")}</span>
+            <button type="button" onClick={signOut}>{t("साइन आउट", "Sign out")}</button>
+          </div>
+        ) : whoami && !whoami.keys_required && (
+          <div className="workspace-session" data-testid="officer-identity">
+            <span>{t("विकास सर्वर: अधिकारी पेज खुले हैं", "Development server: officer pages are open")}</span>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SIGN_IN_EVENT))}>
+              {t("साइन इन करें", "Sign in")}
+            </button>
           </div>
         )}
         <main id="sanket-main" className="sanket-content" tabIndex={-1}>{children}</main>
@@ -221,6 +231,7 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
           </div>
         </div>
       </header>
+      <ServerWakingNotice />
       <main id="sanket-main" tabIndex={-1} className={home ? undefined : "sanket-content"}>{children}</main>
       <footer>
         <div className="wrap footer-inner">

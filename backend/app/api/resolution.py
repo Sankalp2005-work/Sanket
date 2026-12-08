@@ -264,7 +264,7 @@ def resolve_grievance(
     report = _assess(db, grievance, red.redacted_text)
     if report.verdict != "specific" and not payload.acknowledge_flags:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             {
                 "message": "The reply was flagged. Improve it, or resubmit with acknowledge_flags=true.",
                 "report": report.as_dict(),
@@ -465,7 +465,7 @@ def apply_citizen_feedback(
             status.HTTP_409_CONFLICT, "Feedback opens once the department reports the problem resolved."
         )
     if not satisfied and reason is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tell us why it is not resolved.")
+        raise HTTPException(422, "Tell us why it is not resolved.")
 
     comment = redact(comment).redacted_text if comment else None
     latest.citizen_satisfied = satisfied

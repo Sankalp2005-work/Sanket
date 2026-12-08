@@ -621,7 +621,7 @@ def call_me(payload: CallMeRequest, request: Request) -> dict:
     try:
         phone = contact_vault.normalise_indian_mobile(payload.phone)
     except contact_vault.InvalidPhoneError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     if not intake_callback.can_call(phone):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This number is outside the test recipient list.")
     result = messaging.place_call(phone, "Officer-requested phone demo")

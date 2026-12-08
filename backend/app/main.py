@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.analytics import router as analytics_router
+from app.api.auth import router as auth_router
 from app.api.channels import router as channels_router
 from app.api.linked_phone import router as linked_phone_router
 from app.api.dedup import router as dedup_router
@@ -17,6 +18,7 @@ from app.api.health import router as health_router
 from app.api.india import router as india_router
 from app.api.intake import router as intake_router
 from app.api.ops import router as ops_router
+from app.api.public import router as public_router
 from app.api.resolution import router as resolution_router
 from app.api.sahayak import router as sahayak_router
 from app.api.triage import router as triage_router
@@ -104,6 +106,8 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(public_router)
 app.include_router(intake_router)
 app.include_router(grievances_router)
 app.include_router(dedup_router)

@@ -35,6 +35,7 @@ LIMITS: tuple[tuple[frozenset[str], re.Pattern[str], str, int], ...] = tuple(
     (frozenset(methods.split(",")), re.compile(pattern), group, per_minute)
     for methods, pattern, group, per_minute in (
         ("POST", r"^/grievances/(text|photo|voice|voice-transcript)$", "file", 12),
+        ("POST", r"^/auth/login$", "login", 10),
         ("POST", r"^/triage/preview$", "preview", 90),
         ("POST", r"^/track/[^/]+/otp$", "otp", 10),
         ("POST", r"^/track/[^/]+/.+$", "track_action", 30),

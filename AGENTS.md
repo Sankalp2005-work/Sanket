@@ -80,3 +80,12 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   `scripts/deploy/cloud_deploy.py` does Neon migrate/seed → Render image service (API) →
   Vercel CLI upload → wiring → checks (`7864ebc`, docs/DEPLOY_CLOUD.md §8). It waits on the
   owner's token files in `~/.sanket-deploy`; agents must not create logins or tokens.
+- Claude, 10 Dec (final round, plan in `docs/FINAL_ROUND_PLAN.md`): officer **email + password**
+  sign-in (`app/core/officer_auth.py`, `app/api/auth.py`, `OFFICER_ACCOUNTS`, demo officer
+  sanket.officer.demo@gmail.com / Sanket@1076 on demo/dev only), `GET /public/stats` (cached 5 min),
+  start-up animation in `frontend/index.html` (+ `main.tsx`), and **took the home hero** in
+  Codex's `page.tsx`: the Lucknow illustration is replaced by `app/HeroJourney.tsx` +
+  `hero-journey.css` (old images and dead `.hero-art` CSS removed). Front end retries reads
+  through Render cold starts (`ServerWakingNotice`). Stale root logs moved to `docs/archive/`.
+  `HTTP_422_UNPROCESSABLE_ENTITY` → `422` in the API files. Tests 279, ui 45/45, api 110/110.
+  The dev database has extra test tickets from these runs; re-seed before a local demo.

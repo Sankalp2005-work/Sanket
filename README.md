@@ -164,8 +164,11 @@ SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --prof
 ```
 
 With `APP_ENV=production` the API refuses to start with demo settings, a missing encryption
-key or open officer routes. Officers sign in with a named or shared access key. Named keys
-attribute overrides and resolutions to the authenticated officer. Citizen pages require no officer key.
+key or open officer routes. Officers sign in with an **email and password** (`OFFICER_ACCOUNTS`,
+hashed with `python -m scripts.hash_officer_password`) or a named/shared access key; either way
+overrides and resolutions are audited under the signed-in officer. Demo servers offer a built-in
+demo officer, **sanket.officer.demo@gmail.com / Sanket@1076** (never active in production).
+Citizen pages never need a sign-in.
 CI builds both images and smoke-tests the production stack on every push. For a public
 demo with synthetic data use `APP_ENV=demo SEED_DEMO=true` (same hardening, simulators on,
 a "demo data" banner on every page). The site installs as an app on Android (PWA) and

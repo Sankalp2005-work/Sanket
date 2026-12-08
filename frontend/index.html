@@ -19,8 +19,91 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <link rel="preload" href="/desk/anek-devanagari.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Start-up animation: plain HTML + CSS so it shows before the app's JavaScript arrives.
+         src/main.tsx shortens it after the first visit in a session and removes it. */
+      @font-face { font-family: AnekSplash; src: url("/desk/anek-devanagari.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+      #sanket-splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; overflow: hidden; color: #f7edcf;
+        font-family: AnekSplash, "Nirmala UI", "Segoe UI", sans-serif; cursor: pointer;
+        animation: sp-gone 0.01s linear 3.4s forwards; }
+      #sanket-splash .sp-panel { position: absolute; top: 0; bottom: 0; width: 50.5%; background: radial-gradient(circle at 100% 50%, #1f4d41, #0f2a23 75%);
+        animation: sp-open-l 0.75s cubic-bezier(0.7, 0, 0.2, 1) 2.55s forwards; }
+      #sanket-splash .sp-l { left: 0; }
+      #sanket-splash .sp-r { right: 0; background: radial-gradient(circle at 0% 50%, #1f4d41, #0f2a23 75%); animation-name: sp-open-r; }
+      #sanket-splash .sp-grid { position: absolute; inset: -20%; background-image: linear-gradient(rgba(247,237,207,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(247,237,207,0.05) 1px, transparent 1px);
+        background-size: 44px 44px; transform: perspective(600px) rotateX(58deg) translateY(10%); animation: sp-grid 3s linear forwards, sp-fade-out 0.4s ease 2.4s forwards; }
+      #sanket-splash .sp-stage { position: relative; display: grid; justify-items: center; gap: 14px; animation: sp-stage-out 0.6s cubic-bezier(0.6, 0, 0.3, 1) 2.35s forwards; }
+      #sanket-splash .sp-core { position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+      #sanket-splash .sp-core::before { position: absolute; inset: -60px; border-radius: 50%; background: radial-gradient(circle, rgba(255,177,107,0.55), rgba(255,177,107,0) 65%);
+        opacity: 0; transform: scale(0.3); animation: sp-bloom 0.9s ease-out 0.85s forwards; content: ""; }
+      #sanket-splash .sp-dot { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #ffb16b;
+        box-shadow: 0 0 12px 2px rgba(255,177,107,0.8); opacity: 0; animation: sp-converge 0.95s cubic-bezier(0.55, 0, 0.2, 1) forwards; }
+      #sanket-splash .sp-ring { position: absolute; inset: 18px; border: 2px solid rgba(255,177,107,0.85); border-radius: 50%; opacity: 0;
+        animation: sp-ring 1.3s cubic-bezier(0.1, 0.6, 0.3, 1) 1.05s forwards; }
+      #sanket-splash .sp-ring:nth-child(2) { animation-delay: 1.3s; border-color: rgba(247,237,207,0.6); }
+      #sanket-splash .sp-ring:nth-child(3) { animation-delay: 1.55s; border-width: 1px; }
+      #sanket-splash svg { position: relative; width: 104px; height: 104px; overflow: visible; transform: rotate(-90deg) scale(0.6); animation: sp-spin-in 1.1s cubic-bezier(0.2, 0.9, 0.25, 1.15) 0.55s forwards; }
+      #sanket-splash svg path { fill: none; stroke: #f7edcf; stroke-width: 1.7; stroke-linejoin: round; stroke-dasharray: 160; stroke-dashoffset: 160; animation: sp-draw 0.9s ease-out 0.6s forwards; }
+      #sanket-splash svg path + path { stroke: #ffb16b; animation-delay: 0.8s; }
+      #sanket-splash svg circle { fill: #ffb16b; transform-origin: 24px 24px; transform: scale(0); animation: sp-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.8) 1.05s forwards; filter: drop-shadow(0 0 6px #ffb16b); }
+      #sanket-splash .sp-word { position: relative; margin: -6px 0 -10px; padding: 0.18em 0.08em 0.06em; font-size: clamp(54px, 13vw, 92px); font-weight: 700; line-height: 1.25; letter-spacing: 0.01em;
+        background: linear-gradient(100deg, #f7edcf 40%, #fff7e3 50%, #ffb16b 60%, #f7edcf 70%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+        clip-path: inset(-10% 100% -10% 0); animation: sp-wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1) 1.15s forwards, sp-shine 1.2s ease 1.6s forwards; }
+      #sanket-splash .sp-latin { display: flex; gap: 0.55em; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: rgba(247,237,207,0.8); font-family: "Segoe UI", system-ui, sans-serif; }
+      #sanket-splash .sp-latin span { opacity: 0; transform: translateY(10px); animation: sp-rise 0.45s ease-out forwards; }
+      #sanket-splash .sp-tag { margin: 4px 0 0; font-size: clamp(15px, 3.6vw, 19px); color: #ffb16b; opacity: 0; transform: translateY(8px); animation: sp-rise 0.5s ease-out 1.85s forwards; }
+      #sanket-splash .sp-skip { position: absolute; right: 18px; bottom: 18px; font: 600 12px "Segoe UI", system-ui, sans-serif; color: rgba(247,237,207,0.55); letter-spacing: 0.06em; animation: sp-fade-out 0.3s ease 2.3s forwards; }
+      #sanket-splash.is-leaving, #sanket-splash.is-quick { animation: sp-fade-out 0.35s ease forwards; }
+      #sanket-splash.is-leaving *, #sanket-splash.is-quick * { animation-play-state: paused; }
+      #sanket-splash.is-quick .sp-stage { opacity: 0; }
+      @keyframes sp-converge { 0% { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.4); } 25% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(0, 0) scale(1.4); } }
+      @keyframes sp-bloom { 30% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.8); } }
+      @keyframes sp-ring { 0% { opacity: 1; transform: scale(0.5); } 100% { opacity: 0; transform: scale(2.6); } }
+      @keyframes sp-spin-in { to { transform: rotate(0) scale(1); } }
+      @keyframes sp-draw { to { stroke-dashoffset: 0; } }
+      @keyframes sp-pop { to { transform: scale(1); } }
+      @keyframes sp-wipe { to { clip-path: inset(-10% 0 -10% 0); } }
+      @keyframes sp-shine { to { background-position: 100% 0; } }
+      @keyframes sp-rise { to { opacity: 1; transform: none; } }
+      @keyframes sp-grid { to { transform: perspective(600px) rotateX(58deg) translateY(28%); } }
+      @keyframes sp-stage-out { to { opacity: 0; transform: scale(1.35); filter: blur(4px); } }
+      @keyframes sp-open-l { from { box-shadow: inset -2px 0 0 rgba(255,177,107,0.9), inset -24px 0 36px -20px rgba(255,177,107,0.6); } to { transform: translateX(-101%); box-shadow: inset -2px 0 0 rgba(255,177,107,0.9), inset -24px 0 36px -20px rgba(255,177,107,0.6); } }
+      @keyframes sp-open-r { from { box-shadow: inset 2px 0 0 rgba(255,177,107,0.9), inset 24px 0 36px -20px rgba(255,177,107,0.6); } to { transform: translateX(101%); box-shadow: inset 2px 0 0 rgba(255,177,107,0.9), inset 24px 0 36px -20px rgba(255,177,107,0.6); } }
+      @keyframes sp-fade-out { to { opacity: 0; } }
+      @keyframes sp-gone { to { visibility: hidden; opacity: 0; pointer-events: none; } }
+      @media (prefers-reduced-motion: reduce) { #sanket-splash { display: none; } }
+      @media print { #sanket-splash { display: none; } }
+    </style>
   </head>
   <body>
+    <div id="sanket-splash" aria-hidden="true">
+      <div class="sp-panel sp-l"></div>
+      <div class="sp-panel sp-r"></div>
+      <div class="sp-grid"></div>
+      <div class="sp-stage">
+        <div class="sp-core">
+          <span class="sp-dot" style="--x:-46vw;--y:-38vh;animation-delay:0.00s"></span>
+          <span class="sp-dot" style="--x:44vw;--y:-40vh;animation-delay:0.04s"></span>
+          <span class="sp-dot" style="--x:-48vw;--y:30vh;animation-delay:0.08s"></span>
+          <span class="sp-dot" style="--x:50vw;--y:34vh;animation-delay:0.12s"></span>
+          <span class="sp-dot" style="--x:0vw;--y:-52vh;animation-delay:0.16s"></span>
+          <span class="sp-dot" style="--x:0vw;--y:54vh;animation-delay:0.20s"></span>
+          <span class="sp-dot" style="--x:-30vw;--y:-50vh;animation-delay:0.24s"></span>
+          <span class="sp-dot" style="--x:32vw;--y:48vh;animation-delay:0.28s"></span>
+          <span class="sp-dot" style="--x:-54vw;--y:4vh;animation-delay:0.32s"></span>
+          <span class="sp-dot" style="--x:56vw;--y:-6vh;animation-delay:0.36s"></span>
+          <span class="sp-dot" style="--x:22vw;--y:-54vh;animation-delay:0.40s"></span>
+          <span class="sp-dot" style="--x:-24vw;--y:52vh;animation-delay:0.44s"></span>
+          <span class="sp-ring"></span><span class="sp-ring"></span><span class="sp-ring"></span>
+          <svg viewBox="0 0 48 48"><path d="M24 5c0 10.5-8.5 19-19 19 10.5 0 19 8.5 19 19 0-10.5 8.5-19 19-19-10.5 0-19-8.5-19-19Z"/><path d="M24 11c0 7.2-5.8 13-13 13 7.2 0 13 5.8 13 13 0-7.2 5.8-13 13-13-7.2 0-13-5.8-13-13Z"/><circle cx="24" cy="24" r="4"/></svg>
+        </div>
+        <p class="sp-word" lang="hi">संकेत</p>
+        <div class="sp-latin"><span style="animation-delay:1.45s">S</span><span style="animation-delay:1.50s">A</span><span style="animation-delay:1.55s">N</span><span style="animation-delay:1.60s">K</span><span style="animation-delay:1.65s">E</span><span style="animation-delay:1.70s">T</span></div>
+        <p class="sp-tag" lang="hi">हर शिकायत एक संकेत है</p>
+      </div>
+      <span class="sp-skip">TAP TO SKIP</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

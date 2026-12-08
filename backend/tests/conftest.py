@@ -28,6 +28,7 @@ os.environ["SMS_PROVIDER"] = "off"
 # Officer routes open and no production start-up check, unless a test sets them.
 os.environ["OFFICER_ACCESS_KEY"] = ""
 os.environ["OFFICER_ACCESS_KEYS"] = ""
+os.environ["OFFICER_ACCOUNTS"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["APP_ENV"] = "development"
 os.environ["EVAL_RUN_COOLDOWN_SECONDS"] = "0"

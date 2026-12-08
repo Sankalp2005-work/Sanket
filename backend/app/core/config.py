@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     officer_access_key: str = ""
     # One key per named officer, "name:key, name:key": verified identity in the audit trail.
     officer_access_keys: str = ""
+    # Officer sign-in with email + password: "email|Display name|hash; email|Name|hash".
+    # Make a hash with: python -m scripts.hash_officer_password (see app/core/officer_auth.py).
+    officer_accounts: str = ""
+    officer_session_hours: float = 12.0
+    # Built-in demo officer for APP_ENV=demo/development when OFFICER_ACCOUNTS is empty
+    # (never active in production). Shown on the sign-in screen when the hint is on.
+    demo_officer_email: str = "sanket.officer.demo@gmail.com"
+    demo_officer_password: str = "Sanket@1076"
+    demo_officer_name: str = "Demo officer (Lucknow)"
+    demo_officer_hint: bool = True
     # Public-route rate limits: None = on for APP_ENV=production/demo, off in development.
     rate_limit_enabled: Optional[bool] = None
 

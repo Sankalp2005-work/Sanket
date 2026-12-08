@@ -141,7 +141,7 @@ def _sentinel_or_422(runtime: DomainYamlSchema):
     try:
         return sentinel_for_domain(runtime)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def warm_up() -> None:
