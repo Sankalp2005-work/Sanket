@@ -11,6 +11,7 @@ Resets application tables cleanly, seeds:
 Zero real citizen PII exists anywhere in this seed dataset.
 """
 
+import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import random
@@ -294,10 +295,6 @@ def _seed_resolutions(session: Session, general_grievances, dept_by_code, rng: r
 
 def reset_and_seed_demo(session: Session) -> dict[str, int]:
     """Reset application tables and populate a deterministic 1,500-complaint demo state."""
-    rng = random.Random(20261205)
-    now = datetime.now(timezone.utc)
-
-    # 1. Clean application tables (TRUNCATE bypasses row-level delete trigger safely for reset)
     session.execute(
         text(
             "TRUNCATE TABLE otp_challenges, citizen_contacts, grievance_resolutions, ai_call_traces, eval_runs, eval_gold_cases, "
@@ -306,6 +303,12 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
         )
     )
     session.commit()
+    return _seed_demo(session)
+
+
+def _seed_demo(session: Session) -> dict[str, int]:
+    rng = random.Random(20261205)
+    now = datetime.now(timezone.utc)
 
     # 2. Reference data, all 75 UP districts & domain configs (ensure jansunwai_1076 is active)
     seed_reference_data(session)
@@ -609,9 +612,23 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Load the synthetic SANKET demo dataset.")
+    parser.add_argument("--if-empty", action="store_true", help="Seed only an empty grievance table without resetting it.")
+    args = parser.parse_args()
     session_factory = get_session_factory()
-    with session_factory() as session:
-        summary = reset_and_seed_demo(session)
+    if args.if_empty:
+        # Hold the table lock through the outer transaction, even when the seed calls commit.
+        # This serializes first-time seeds and keeps intake writes outside the initialization.
+        engine = session_factory.kw["bind"]
+        with engine.begin() as connection, session_factory(bind=connection, join_transaction_mode="rollback_only") as session:
+            connection.execute(text("LOCK TABLE grievances IN SHARE ROW EXCLUSIVE MODE"))
+            if session.query(Grievance.id).first() is not None:
+                print("Demo seed skipped: complaints already exist.")
+                return
+            summary = _seed_demo(session)
+    else:
+        with session_factory() as session:
+            summary = reset_and_seed_demo(session)
     print(f"Demo seed complete: {summary}")
 
 

@@ -15,7 +15,7 @@ services:
     # Database-free check: Render polls it constantly, and a check that touched Neon would
     # keep the database awake and use up its free compute hours.
     healthCheckPath: /health/live
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
       # --- mode -----------------------------------------------------------------------
       # "demo": public demo with synthetic data, simulators and the developer outbox on,

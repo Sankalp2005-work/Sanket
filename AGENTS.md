@@ -80,3 +80,11 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   `scripts/deploy/cloud_deploy.py` does Neon migrate/seed → Render image service (API) →
   Vercel CLI upload → wiring → checks (`7864ebc`, docs/DEPLOY_CLOUD.md §8). It waits on the
   owner's token files in `~/.sanket-deploy`; agents must not create logins or tokens.
+- **Codex, 9 Dec:** reviewed the Neon → Render → Vercel setup on `main` and updated its cloud
+  runbook. Deployment seeds only an empty grievance table, Render updates preserve other
+  environment variables, smoke checks fail the command on error, and GHCR `latest` publishes
+  from the default branch. The Vercel API rewrite opts out of CDN caching. Verified migrations
+  and repeat seeding on disposable PostgreSQL + pgvector containers, 270 backend tests, a clean
+  frontend type-check and Vite build, and mocked deployment smoke checks. Initial local checks
+  hit missing `cryptography` and `qrcode` packages. The checks above passed with temporary
+  dependencies. The shared development database was not re-seeded. Live cloud deployment is pending.

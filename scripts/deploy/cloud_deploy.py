@@ -34,6 +34,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
@@ -80,7 +81,12 @@ def save_state(**values: str) -> None:
 def database_url() -> str:
     url = secret("neon_database_url")
     url = re.sub(r"^postgres(ql)?(\+\w+)?://", "postgresql+psycopg://", url)
-    if "sslmode=" not in url:
+    parsed = urlsplit(url)
+    if parsed.scheme != "postgresql+psycopg" or not parsed.hostname:
+        sys.exit("[deploy] neon_database_url.txt must contain the PostgreSQL connection URL.")
+    if parsed.hostname.split(".")[0].endswith("-pooler"):
+        sys.exit("[deploy] Use Neon's direct connection URL with connection pooling turned off.")
+    if "sslmode" not in parse_qs(parsed.query):
         url += ("&" if "?" in url else "?") + "sslmode=require"
     return url
 
@@ -92,7 +98,7 @@ def render_client() -> httpx.Client:
 
 def check_response(resp: httpx.Response, what: str) -> object:
     if resp.status_code >= 400:
-        sys.exit(f"[deploy] {what} failed: HTTP {resp.status_code} {resp.text[:400]}")
+        sys.exit(f"[deploy] {what} failed: HTTP {resp.status_code}. Check the Render dashboard and API key permissions.")
     return resp.json() if resp.content else None
 
 
@@ -102,38 +108,43 @@ def step_check() -> None:
     missing = [n for n in ("neon_database_url", "render_api_key", "vercel_token", "ghcr_username", "ghcr_token")
                if not secret(n, required=False)]
     if missing:
-        say(f"Put these files in {SECRETS}: " + ", ".join(f"{n}.txt" for n in missing))
-    else:
-        say("All required secret files are present.")
+        sys.exit(f"[deploy] Put these files in {SECRETS}: " + ", ".join(f"{n}.txt" for n in missing))
+    say("All required secret files are present.")
+    failures = []
     if not secret("groq_api_key", required=False):
         say("No groq_api_key.txt: complaints will be routed by the offline Sentinel model only.")
-    user, token = secret("ghcr_username", False), secret("ghcr_token", False)
-    if user and token:
-        basic = base64.b64encode(f"{user}:{token}".encode()).decode()
-        r = httpx.get("https://ghcr.io/token", params={"scope": "repository:sankalp2005-work/sanket-api:pull"},
-                      headers={"Authorization": f"Basic {basic}"}, timeout=20)
-        if r.status_code != 200:
-            say(f"GHCR login failed (HTTP {r.status_code}): the token needs read:packages and access to the package.")
-        else:
-            m = httpx.get("https://ghcr.io/v2/sankalp2005-work/sanket-api/manifests/latest", timeout=20,
-                          headers={"Authorization": f"Bearer {r.json().get('token', '')}",
-                                   "Accept": "application/vnd.oci.image.index.v1+json, "
-                                             "application/vnd.docker.distribution.manifest.v2+json"})
-            say("GHCR: the image is readable with this token." if m.status_code == 200
-                else f"GHCR: cannot read the image (HTTP {m.status_code}).")
-    if secret("render_api_key", False):
-        with render_client() as c:
-            r = c.get("/owners", params={"limit": 20})
-            say("Render API key works." if r.status_code == 200 else f"Render API key rejected (HTTP {r.status_code}).")
-    if secret("vercel_token", False):
-        r = httpx.get("https://api.vercel.com/v2/user", headers={"Authorization": f"Bearer {secret('vercel_token')}"},
-                      timeout=20)
-        say("Vercel token works." if r.status_code == 200 else f"Vercel token rejected (HTTP {r.status_code}).")
-    if secret("neon_database_url", False):
-        code = _python(["-c", "from sqlalchemy import create_engine, text; import os; "
-                              "e=create_engine(os.environ['DATABASE_URL'], connect_args={'connect_timeout': 20}); "
-                              "c=e.connect(); print(c.execute(text('select version()')).scalar()[:40])"])
-        say("Neon reachable from this machine." if code == 0 else "Neon not reachable from this machine (see above).")
+    user, token = secret("ghcr_username"), secret("ghcr_token")
+    basic = base64.b64encode(f"{user}:{token}".encode()).decode()
+    r = httpx.get("https://ghcr.io/token", params={"scope": "repository:sankalp2005-work/sanket-api:pull"},
+                  headers={"Authorization": f"Basic {basic}"}, timeout=20)
+    if r.status_code != 200:
+        failures.append("GHCR")
+        say(f"GHCR login failed (HTTP {r.status_code}): the token needs read:packages and access to the package.")
+    else:
+        manifest = httpx.get("https://ghcr.io/v2/sankalp2005-work/sanket-api/manifests/latest", timeout=20,
+                             headers={"Authorization": f"Bearer {r.json().get('token', '')}",
+                                      "Accept": "application/vnd.oci.image.index.v1+json, "
+                                                "application/vnd.docker.distribution.manifest.v2+json"})
+        say("GHCR: the image is readable with this token." if manifest.status_code == 200
+            else f"GHCR: cannot read the image (HTTP {manifest.status_code}).")
+        if manifest.status_code != 200:
+            failures.append("GHCR")
+    with render_client() as c:
+        _owner_id(c)
+    say("Render workspace is accessible.")
+    r = httpx.get("https://api.vercel.com/v2/user", headers={"Authorization": f"Bearer {secret('vercel_token')}"},
+                  timeout=20)
+    say("Vercel token works." if r.status_code == 200 else f"Vercel token rejected (HTTP {r.status_code}).")
+    if r.status_code != 200:
+        failures.append("Vercel")
+    code = _python(["-c", "from sqlalchemy import create_engine, text; import os; "
+                          "e=create_engine(os.environ['DATABASE_URL'], connect_args={'connect_timeout': 20}); "
+                          "c=e.connect(); print(c.execute(text('select version()')).scalar()[:40])"])
+    say("Neon reachable from this machine." if code == 0 else "Neon not reachable from this machine (see above).")
+    if code != 0:
+        failures.append("Neon")
+    if failures:
+        sys.exit("[deploy] Preflight failed for " + ", ".join(failures))
 
 
 def _python(args: list[str]) -> int:
@@ -148,11 +159,10 @@ def _python(args: list[str]) -> int:
 def step_db() -> None:
     say("Applying migrations on Neon...")
     if _python(["-m", "alembic", "upgrade", "head"]) != 0:
-        sys.exit("[deploy] Migrations failed. Try SEED_DEMO=true on Render instead (docs/DEPLOY_CLOUD.md).")
-    say("Loading the demo dataset (1,500 synthetic complaints)...")
-    if _python(["-m", "scripts.seed_demo"]) != 0:
+        sys.exit("[deploy] Migrations failed. Check the direct Neon URL and the database role's permissions.")
+    say("Initializing demo data if the database has no complaints...")
+    if _python(["-m", "scripts.seed_demo", "--if-empty"]) != 0:
         sys.exit("[deploy] Seeding failed.")
-    save_state(seeded="yes")
     say("Database ready.")
 
 
@@ -173,8 +183,11 @@ def env_vars(frontend_url: str, api_url: str) -> list[dict]:
         "LOOP_SWEEP_INTERVAL_MINUTES": "180", "SMS_PROVIDER": "off", "HELPLINE_NUMBER": "1076",
         "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
     }
-    if state().get("seeded") != "yes":
-        values["SEED_DEMO"] = "true"
+    return [{"key": k, "value": v} for k, v in (values | optional_env_vars()).items()]
+
+
+def optional_env_vars() -> dict[str, str]:
+    values = {}
     groq = secret("groq_api_key", required=False)
     if groq:
         values["LLM_API_KEY"] = groq
@@ -184,13 +197,20 @@ def env_vars(frontend_url: str, api_url: str) -> list[dict]:
         value = path.read_text(encoding="utf-8").strip()
         if value:
             values[path.stem[4:]] = value
-    return [{"key": k, "value": v} for k, v in values.items()]
+    return values
 
 
 def _owner_id(c: httpx.Client) -> str:
     owners = check_response(c.get("/owners", params={"limit": 20}), "List Render workspaces")
     if not owners:
         sys.exit("[deploy] No Render workspace found for this API key.")
+    owner_id = secret("render_owner_id", required=False)
+    if owner_id:
+        if any(row["owner"]["id"] == owner_id for row in owners):
+            return owner_id
+        sys.exit("[deploy] render_owner_id.txt does not match a workspace accessible to the Render API key.")
+    if len(owners) != 1:
+        sys.exit("[deploy] Multiple Render workspaces are available. Put the target ID in render_owner_id.txt.")
     return owners[0]["owner"]["id"]
 
 
@@ -203,21 +223,32 @@ def _find_service(c: httpx.Client, owner: str) -> dict | None:
     return None
 
 
-def _wait_live(c: httpx.Client, service_id: str, minutes: int = 20) -> None:
-    deadline = time.time() + minutes * 60
+def _wait_live(c: httpx.Client, service_id: str, deploy_id: str, minutes: int = 20) -> None:
+    deadline = time.monotonic() + minutes * 60
     last = ""
-    while time.time() < deadline:
-        rows = check_response(c.get(f"/services/{service_id}/deploys", params={"limit": 1}), "Deploy status")
-        status = rows[0]["deploy"]["status"] if rows else "unknown"
+    while time.monotonic() < deadline:
+        deploy = check_response(c.get(f"/services/{service_id}/deploys/{deploy_id}"), "Deploy status")
+        status = deploy["status"]
         if status != last:
             say(f"Render deploy: {status}")
             last = status
         if status == "live":
             return
-        if status.endswith("failed") or status == "canceled":
+        if status.endswith("failed") or status in {"canceled", "deactivated"}:
             sys.exit("[deploy] Render deploy failed: open the service's Logs in the Render dashboard.")
         time.sleep(15)
     sys.exit("[deploy] Render deploy did not go live in time.")
+
+
+def _update_render_env(c: httpx.Client, service_id: str, values: dict[str, str]) -> None:
+    for key, value in values.items():
+        check_response(c.put(f"/services/{service_id}/env-vars/{key}", json={"value": value}),
+                       f"Set Render variable {key}")
+
+
+def _deploy_render(c: httpx.Client, service_id: str) -> None:
+    deploy = check_response(c.post(f"/services/{service_id}/deploys", json={"imageUrl": IMAGE}), "Start Render deploy")
+    _wait_live(c, service_id, deploy["id"])
 
 
 def step_render() -> None:
@@ -227,8 +258,12 @@ def step_render() -> None:
         service = _find_service(c, owner)
         frontend_url = st.get("frontend_url", "https://sanket.vercel.app")
         if service is None:
-            cred = check_response(c.post("/registrycredentials", json={
-                "name": "ghcr-sanket", "registry": "GITHUB", "username": secret("ghcr_username"),
+            username = secret("ghcr_username")
+            creds = check_response(c.get("/registrycredentials", params={
+                "name": "ghcr-sanket", "type": "GITHUB", "username": username, "ownerId": owner,
+            }), "List Render registry credentials")
+            cred = creds[0] if creds else check_response(c.post("/registrycredentials", json={
+                "name": "ghcr-sanket", "registry": "GITHUB", "username": username,
                 "authToken": secret("ghcr_token"), "ownerId": owner,
             }), "Create GHCR credential")
             api_guess = f"https://{SERVICE_NAME}.onrender.com"
@@ -242,13 +277,14 @@ def step_render() -> None:
             }), "Create Render service")
             service = created["service"]
             say(f"Created Render service {service['id']}.")
+        elif (service.get("imagePath") or "").split(":")[0] != IMAGE.split(":")[0]:
+            sys.exit("[deploy] The Render service name is already used by another deployment. Use its existing setup.")
         api_url = (service.get("serviceDetails") or {}).get("url") or f"https://{SERVICE_NAME}.onrender.com"
         save_state(service_id=service["id"], api_url=api_url, dashboard=service.get("dashboardUrl", ""))
-        check_response(c.put(f"/services/{service['id']}/env-vars", json=env_vars(frontend_url, api_url)),
-                       "Update Render environment")
-        check_response(c.post(f"/services/{service['id']}/deploys", json={"imageUrl": IMAGE}), "Start Render deploy")
+        values = optional_env_vars() | {"DATABASE_URL": database_url(), "PUBLIC_BASE_URL": api_url}
+        _update_render_env(c, service["id"], values)
         say(f"Deploying {IMAGE} to {api_url} (first start takes a few minutes)...")
-        _wait_live(c, service["id"])
+        _deploy_render(c, service["id"])
     say(f"API live: {api_url}")
 
 
@@ -265,7 +301,9 @@ def _point_rewrite_at(api_url: str) -> None:
 
 
 def _vercel(args: list[str]) -> str:
-    npx = shutil.which("npx") or shutil.which("npx.cmd") or "npx"
+    npx = shutil.which("npx.cmd" if os.name == "nt" else "npx")
+    if npx is None:
+        sys.exit("[deploy] Install Node.js and npm to run the Vercel CLI.")
     cmd = [npx, "-y", "vercel@latest", *args, "--token", secret("vercel_token")]
     shown = " ".join(a for a in cmd[:-2]) + " --token ***"
     say(f"$ {shown}")
@@ -308,49 +346,62 @@ def step_wire() -> None:
     if not st.get("service_id") or not st.get("frontend_url"):
         sys.exit("[deploy] Run render and vercel first.")
     with render_client() as c:
-        check_response(c.put(f"/services/{st['service_id']}/env-vars",
-                             json=env_vars(st["frontend_url"], st["api_url"])), "Update Render environment")
-        check_response(c.post(f"/services/{st['service_id']}/deploys", json={"imageUrl": IMAGE}), "Redeploy")
+        _update_render_env(c, st["service_id"], {
+            "FRONTEND_ORIGIN": st["frontend_url"], "PUBLIC_WEB_URL": st["frontend_url"],
+        })
         say("Render now knows the web address; redeploying...")
-        _wait_live(c, st["service_id"])
+        _deploy_render(c, st["service_id"])
+
+
+def _healthy_demo(response: httpx.Response) -> bool:
+    payload = response.json()
+    return (payload.get("app_env") == "demo" and payload.get("status") == "healthy"
+            and payload.get("components", {}).get("database", {}).get("status") == "healthy")
 
 
 def step_verify() -> None:
     st = state()
+    if not st.get("api_url") or not st.get("frontend_url"):
+        sys.exit("[deploy] Run render and vercel first.")
+    api_url, frontend_url = st["api_url"], st["frontend_url"]
     checks = [
-        ("API liveness", f"{st['api_url']}/health/live", None),
-        ("API + database", f"{st['api_url']}/health", '"database":{"status":"healthy"'),
-        ("Web app", st["frontend_url"], "<div id=\"root\""),
-        ("Web → API proxy", f"{st['frontend_url']}/api/health", '"app_env":"demo"'),
-        ("Officer routes closed", f"{st['frontend_url']}/api/grievances", None),
+        ("API liveness", f"{api_url}/health/live", 200, lambda r: r.json().get("status") == "alive"),
+        ("API + database", f"{api_url}/health", 200, _healthy_demo),
+        ("Web app", frontend_url, 200, lambda r: '<div id="root"' in r.text),
+        ("SPA deep link", f"{frontend_url}/track", 200, lambda r: '<div id="root"' in r.text),
+        ("App manifest", f"{frontend_url}/manifest.webmanifest", 200, lambda r: bool(r.json().get("start_url"))),
+        ("Vercel API proxy", f"{frontend_url}/api/health", 200, _healthy_demo),
+        ("Officer access gate", f"{frontend_url}/api/grievances", 401,
+         lambda r: r.json().get("code") == "officer_key_required"),
     ]
     ok = True
-    for name, url, needle in checks:
+    for name, url, status, validate in checks:
         try:
             r = httpx.get(url, timeout=90, follow_redirects=True)
-            body = r.text.replace(" ", "")
-            if name == "Officer routes closed":
-                good = r.status_code == 401
-            else:
-                good = r.status_code == 200 and (needle is None or needle.replace(" ", "") in body)
+            good = r.status_code == status and validate(r)
             say(f"{'PASS' if good else 'FAIL'} {name}: HTTP {r.status_code} {url}")
             ok = ok and good
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
             say(f"FAIL {name}: {type(exc).__name__} {url}")
             ok = False
-    say("Everything answers." if ok else "Some checks failed (see above).")
-    say(f"Site: {st['frontend_url']}  API: {st['api_url']}  Officer key: {SECRETS / 'officer_access_key.txt'}")
+    if not ok:
+        sys.exit("[deploy] One or more deployment checks failed.")
+    say(f"Site: {frontend_url}  API: {api_url}  Officer key: {SECRETS / 'officer_access_key.txt'}")
 
 
 STEPS = {"check": step_check, "db": step_db, "render": step_render, "vercel": step_vercel,
          "wire": step_wire, "verify": step_verify}
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")
     wanted = sys.argv[1:] or ["check"]
     if wanted == ["all"]:
-        wanted = ["db", "render", "vercel", "wire", "verify"]
+        wanted = ["check", "db", "render", "vercel", "wire", "verify"]
     SECRETS.mkdir(parents=True, exist_ok=True)
     for name in wanted:
         if name not in STEPS:
             sys.exit(f"Unknown step {name}; choose from {', '.join(STEPS)} or all")
-        STEPS[name]()
+        try:
+            STEPS[name]()
+        except httpx.HTTPError as exc:
+            sys.exit(f"[deploy] {name} failed: {type(exc).__name__}. Check network access and retry the step.")
