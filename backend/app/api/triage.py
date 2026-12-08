@@ -65,6 +65,7 @@ class UrgencyPreview(BaseModel):
     score: int
     sla_days: int
     signals: list[str]
+    safety: list[str] = Field(default_factory=list)
 
 
 class InjectionPreview(BaseModel):
@@ -183,7 +184,13 @@ def preview_triage(payload: TriagePreviewRequest) -> TriagePreviewResponse:
         gated["category"] = min(gated["category"], INJECTION_CONFIDENCE_CAP)
     overall, weakest, weakest_val = compute_overall_confidence(gated)
     threshold = runtime.abstention_threshold
-    if injection.suspected:
+    if urgency.safety_signals:
+        decision = "human_review"
+        reason = (
+            f"Safety alert ({', '.join(urgency.safety_signals)}): never auto-routed, an officer acts "
+            "at once and the citizen is told to call 112."
+        )
+    elif injection.suspected:
         decision = "human_review"
         reason = (
             "Would go to human review: the text contains instructions addressed to the AI "
@@ -226,6 +233,7 @@ def preview_triage(payload: TriagePreviewRequest) -> TriagePreviewResponse:
             score=urgency.urgency_score,
             sla_days=urgency.sla_days,
             signals=urgency.signals_matched,
+            safety=urgency.safety_signals,
         ),
         evidence=[EvidenceItem(**e.as_dict()) for e in pred.evidence],
         injection=InjectionPreview(

@@ -23,6 +23,31 @@ _CONCEPT_SYNONYMS: dict[str, tuple[str, ...]] = {
     "concept_health": ("hospital", "अस्पताल", "doctor", "डॉक्टर", "medicine", "दवा", "दवाई", "phc", "chc", "dengue", "डेंगू"),
     "concept_school": ("school", "स्कूल", "विद्यालय", "teacher", "शिक्षक", "मास्टर", "anganwadi", "आंगनवाड़ी", "midday"),
     "concept_revenue": ("land", "जमीन", "भूमि", "mutation", "दाखिल", "खारिज", "lekhpal", "लेखपाल", "tehsil", "तहसील", "ration", "राशन"),
+    "concept_police": (
+        "police", "पुलिस", "thana", "थाना", "थाने", "थानाध्यक्ष", "daroga", "दरोगा",
+        "chowki", "चौकी", "constable", "sipahi", "सिपाही", "fir", "एफआईआर", "रपट",
+        "mukadma", "मुकदमा", "chori", "चोरी", "snatched", "chedkhani", "chhedkhani",
+        "छेडखानी", "छेडछाड", "stalking", "dhamki", "धमकी", "maar peet", "maarpeet",
+        "मारपीट", "dahej", "दहेज", "cyber", "thagi", "ठगी", "गश्त", "वसूली",
+    ),
+    "concept_pension": (
+        "pension", "पेंशन", "पेंसन", "vridhavastha", "वृद्धावस्था", "budhapa", "बुढापा",
+        "vidhwa", "विधवा", "निराश्रित", "destitute", "divyang", "दिव्यांग", "viklang",
+        "विकलांग", "handicapped", "scholarship", "छात्रवृत्ति", "chhatravritti",
+    ),
+    "concept_sanitation": (
+        "nagar nigam", "नगर निगम", "nagar palika", "नगर पालिका", "municipal", "garbage",
+        "kooda", "कूडा", "कूड़ा", "kachra", "कचरा", "कूड़ाघर", "safai", "सफाई",
+        "sanitation", "jhaadu", "झाडू", "झाड़ू", "aawara", "आवारा", "छुट्टा",
+        "सांड़", "सांड", "bandaron", "बंदर", "stray dog", "stray cattle",
+        "sulabh", "सुलभ", "public toilet", "सार्वजनिक शौचालय", "community toilet", "urinal",
+    ),
+    "concept_rural": (
+        "awas", "आवास", "housing scheme", "manrega", "मनरेगा", "mgnrega", "job card",
+        "जॉब कार्ड", "mazdoori", "मजदूरी", "rozgar", "रोजगार", "gram panchayat",
+        "ग्राम पंचायत", "panchayat", "पंचायत", "pradhan", "प्रधान", "kharanja",
+        "खरंजा", "खडंजा", "sachiv", "सचिव",
+    ),
     "concept_duration": ("mahine", "महीने", "month", "months", "saal", "साल", "days", "दिन", "hafte", "हफ्ते"),
 }
 

@@ -13,7 +13,7 @@ from app.models import (
     GrievanceStatusEnum,
 )
 from app.services.domain_loader import get_active_domain_runtime
-from app.services.urgency_model import score_urgency_and_sla
+from app.services.urgency_model import SAFETY_ADVICE_EN, score_urgency_and_sla
 
 DEFAULT_ROUTING_CONFIG_PATH = (
     Path(__file__).resolve().parents[2] / "config" / "routing_config.yaml"
@@ -138,7 +138,27 @@ def route_grievance(
         tag_confidence=grievance.tag_confidence,
     )
 
-    if dept is None:
+    if urgency_pred.safety_signals:
+        # A threat to someone's safety is never routed by the AI alone, however confident.
+        grievance.status = GrievanceStatusEnum.abstained
+        reason = (
+            f"Safety alert ({', '.join(urgency_pred.safety_signals)}): never auto-routed; an officer "
+            f"must act now{f' (AI suggestion: {dept.name})' if dept else ''}. {SAFETY_ADVICE_EN} "
+            f"[urgency=5/5, SLA=1d, {urgency_pred.scoring_path}]."
+        )
+        audit_action = "abstained"
+        db.add(
+            AuditLog(
+                grievance_id=grievance.id,
+                action="safety_alert",
+                actor="ai",
+                model_version=urgency_pred.scoring_path,
+                confidence_at_action=overall_conf,
+                reason=f"Safety words in the complaint: {', '.join(urgency_pred.safety_signals)}. "
+                       "Held for immediate officer action; the citizen was shown the 112 emergency number.",
+            )
+        )
+    elif dept is None:
         grievance.status = GrievanceStatusEnum.abstained
         reason = (
             f"Abstained — department could not be resolved from canonicaliser; "

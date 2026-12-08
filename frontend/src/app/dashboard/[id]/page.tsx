@@ -133,6 +133,24 @@ export default function GrievanceDetailPage() {
 
       {!loading && detail && (
         <>
+          {detail.status !== "closed" &&
+            auditEntries.some((e) => e.action === "safety_alert") && (
+              <div
+                role="alert"
+                data-testid="officer-safety-alert"
+                style={{
+                  padding: "12px 16px",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--status-reopened)",
+                  backgroundColor: "var(--status-reopened-bg)",
+                  color: "var(--status-reopened)",
+                  fontWeight: 600,
+                  fontSize: "0.9375rem",
+                }}
+              >
+                🚨 Safety Alert: this complaint triggered danger signals and was held from AI auto-routing for immediate officer action.
+              </div>
+            )}
           <section
             style={{
               backgroundColor: "var(--bg-surface)",

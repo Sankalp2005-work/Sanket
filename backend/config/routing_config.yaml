@@ -9,10 +9,14 @@ urgency_model_mode: rule_based
 department_sla_days:
   UPPCL_POWER: 1
   HEALTH_CMO: 1
+  POLICE_UP: 2
   JAL_NIGAM: 3
+  NAGAR_NIGAM: 3
   EDUCATION_BSA: 4
   PWD_ROADS: 5
   REVENUE_DM: 7
+  SOCIAL_WELFARE: 10
+  RURAL_DEV: 10
 
 spike_detection:
   window_hours: 48

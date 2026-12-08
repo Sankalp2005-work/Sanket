@@ -174,8 +174,8 @@ official/reference, photo evidence, place. Flags: `too_short`, `generic_only`, `
 | Tracing / cost | `core/tracing.py`, `services/cost_meter.py` | Every AI call → `ai_call_traces` + optional Langfuse (new call types `sentinel_verify`, `sentinel_canonicalise`) | ✔ |
 
 ### Taxonomy actually seeded (`jansunwai_1076`)
-`JAL_NIGAM`, `PWD_ROADS`, `UPPCL_POWER`, `HEALTH_CMO`, `EDUCATION_BSA`, `REVENUE_DM` (6 departments, 26 categories,
-167 Sentinel examples; Tourism has 120; 5-fold CV accuracy 0.88 and 0.71). Earlier pitch drafts listed `WCD_ANGANWADI` and `NAGAR_NIGAM`; the submission docs now use the real taxonomy.
+`JAL_NIGAM`, `PWD_ROADS`, `UPPCL_POWER`, `HEALTH_CMO`, `EDUCATION_BSA`, `REVENUE_DM`, `POLICE_UP`, `SOCIAL_WELFARE`, `NAGAR_NIGAM`, `RURAL_DEV` (10 departments, 41 categories,
+257 Sentinel examples; Tourism has 120; 5-fold CV accuracy 0.914 and 0.71).
 
 ### Districts
 All 75 UP districts are seeded (from `backend/assets/up_districts.geojson`) with placeholder LGD codes where
@@ -238,7 +238,7 @@ model report; `calibrated_confidence_value` = after dual-key, gated on when set)
 | G8 | Nothing after routing: no resolution, citizen confirmation or tracking. | UP's open question is disposal *quality*; IGRS and CPGRAMS already have feedback and tracking. | **Fixed:** integrity check, citizen confirm/reopen, `/track`, disposal-quality panel |
 | G9 | Complaint text went into the LLM prompt unfenced. | A judge can type "ignore previous instructions" live. | **Fixed:** fenced prompt + deterministic guard + forced human review |
 | G10 | Sentinel cross-validated at 0.56; Devanagari and romanised spellings didn't share features. | A weak second key can't credibly veto. | **Fixed:** script bridge + examples → 0.88 |
-| G11 | Only an easy gold set (saturates at 100%). | Experts distrust 100%. | **Fixed:** 52-case adversarial stress set on `/eval` |
+| G11 | Only an easy gold set (saturates at 100%). | Experts distrust 100%. | **Fixed:** 56-case adversarial stress set on `/eval` |
 | G12 | Stale tests (assumed 5 districts, exact audit sequences) and a seed bug (hub weight keyed "Prayagraj" though stored as "Allahabad"). | `npm test` failed. | **Fixed:** 124 tests pass |
 | G13 | Date filters read as UTC days; a complaint filed at 01:00 IST missed "today". A cost-meter test compared rounded totals with a 1e-6 tolerance. | Both failed only at certain hours, i.e. likely on judging morning. | **Fixed:** dates are Indian calendar days (`api/grievances.py` `IST`); tolerance = one rounding step |
 | G14 | Found by the end-to-end run: the injection guard ran only on the LLM path. With no LLM key (the venue set-up), a submitted injection complaint was auto-routed; only the live preview caught it. | The demo's own attack beat would have failed on a submitted ticket. | **Fixed:** guard on the offline path too; regression test `test_injection_is_caught_on_the_offline_path_too` (fails without the fix) |
@@ -250,7 +250,7 @@ model report; `calibrated_confidence_value` = after dual-key, gated on when set)
 ```powershell
 npm start                      # scripts/run.mjs: venv, deps, Postgres (docker or local pg_ctl), alembic, seed, API :8001, web :3000
 npm start -- --seed            # force re-seed demo data
-npm test                       # bootstrap, then the backend pytest suite (124 tests)
+npm test                       # bootstrap, then the backend pytest suite (186 tests)
 cd backend; .\.venv\Scripts\python -m pytest tests/test_sentinel.py tests/test_injection_guard.py tests/test_stress_eval.py -q   # no DB needed
 cd backend; .\.venv\Scripts\python -m scripts.stress_eval --json ../eval/stress_report.json
 cd frontend; npm run typecheck; npm run build

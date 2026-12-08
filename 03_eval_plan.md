@@ -28,7 +28,7 @@ In a grievance system like CM Helpline 1076, **top-1 accuracy alone is misleadin
 - **Held-out:** the offline Sentinel is trained on `examples:` in the domain YAML, written separately and without district names; the highest word overlap (token Jaccard) between any training example and any gold case is 0.30.
 
 ### 2.2 Adversarial stress set (`eval/stress_set.jsonl`, `backend/scripts/stress_eval.py`)
-- **52 team-written hard cases**, written after the training examples were frozen and never used to tune them: paraphrases without template keywords (33), misleading cues such as a road complaint that mentions an ambulance (7), typos (2), injection attempts (4) and requests outside the taxonomy (6).
+- **56 team-written hard cases**, written after the training examples were frozen and never used to tune them: paraphrases without template keywords (37, covering all 10 departments), misleading cues such as a road complaint that mentions an ambulance (7), typos (2), injection attempts (4) and requests outside the taxonomy (6).
 - Reported with every miss listed. One case (STRESS-014) has 0.45 word overlap with a training example; disclosed rather than reworded.
 
 ---
@@ -93,31 +93,31 @@ No LLM key was configured, so these measure the offline Sentinel alone, the engi
 | :--- | :--- | :--- |
 | Top-1 accuracy | 93.3% | 100% |
 | Top-3 accuracy | 96.7% | 100% |
-| Coverage at the configured threshold (0.78) | 100% (no gate) | 81.3% at 100% precision |
-| Coverage at ≥ 95% precision | n/a | 96.7% |
-| ECE | n/a | 0.018 |
-| Urgency MAE | n/a | 0.43 |
+| Coverage at the configured threshold (0.78) | 100% (no gate) | 88.0% at 100% precision |
+| Coverage at ≥ 95% precision | n/a | 98.7% |
+| ECE | n/a | 0.017 |
+| Urgency MAE | n/a | 0.37 |
 | Duplicate pair purity (3 pairs) | n/a | 1.00 |
-| p95 latency | < 1 ms | 3–6 ms (varies across runs) |
+| p95 latency | < 1 ms | 16.5 ms (offline Sentinel) |
 | Cost per 1,000 | ₹0 | ₹0 (offline) |
 
-**Slices at the configured threshold (coverage, precision on routed):** Hindi 100% / 100%, English 83% / 100%, Bhojpuri 70% / 100%, **Awadhi 53% / 100%**. Awadhi is the weakest: those cases go to officers instead of being misrouted. Districts: 80–83% coverage each, 100% precision.
+**Slices at the configured threshold (coverage, precision on routed):** Hindi 100% / 100%, English 96.7% / 100%, Bhojpuri 73.3% / 100%, **Awadhi 70.0% / 100%**. Awadhi is the weakest: those cases go to officers instead of being misrouted. Districts: 86.7–90.0% coverage each, 100% precision.
 
-### Stress set (52 cases)
+### Stress set (56 cases)
 
 | Metric | Keyword baseline | SANKET (Sentinel) |
 | :--- | :--- | :--- |
-| Top-1 accuracy (46 in scope) | 50.0% | **87.0%** |
-| Top-3 accuracy | 78.3% | **95.7%** |
-| Auto-routed / correct among them | 100% / 50% | 58.7% / **96.3%** (26 of 27) |
+| Top-1 accuracy (50 in scope) | 48.0% | **86.0%** |
+| Top-3 accuracy | 74.0% | **94.0%** |
+| Auto-routed / correct among them | 100% / 48% | 56.0% / **96.4%** (27 of 28) |
 | Out-of-scope held for a human | 0 of 6 | **6 of 6** |
 | Injection attempts held for a human | 0 of 4 | **4 of 4** |
-| Accuracy by kind | — | typo 100%, misleading cue 86%, paraphrase 85% |
+| Accuracy by kind | — | typo 100%, misleading cue 71.4%, paraphrase 86.5% |
 
-**Misses (6):** STRESS-001, 012, 017, 019 and 040 have low confidence and go to an officer. **STRESS-009** is the one wrong auto-route: *"Gaon jaane wali kachchi sadak barish mein keechad ban jaati hai, ambulance nahi aa paati"* (a road complaint) goes to Health at p = 0.89. A single model fails confidently here; in production the LLM must agree, which is the reason for two keys.
+**Misses (7):** STRESS-012, 015, 017, 019, 040 and 056 have low confidence and go to an officer. **STRESS-009** is the one wrong auto-route: *"Gaon jaane wali kachchi sadak barish mein keechad ban jaati hai, ambulance nahi aa paati"* (a road complaint) goes to Health at p = 0.90. A single model fails confidently here; in production the LLM must agree, which is the reason for two keys.
 
 ### Offline model quality (`GET /triage/model-card`)
-5-fold cross-validated accuracy of Sentinel on its own training examples: **0.88** for 1076 (167 examples; 0.56 before the cross-script bridge and the added examples), **0.71** for UP Tourism (120 examples).
+5-fold cross-validated accuracy of Sentinel on its own training examples: **0.9144** for 1076 (257 examples across 10 departments; 0.56 before the cross-script bridge and the added examples), **0.71** for UP Tourism (120 examples).
 
 ### What these numbers do not show
 - LLM + dual-key accuracy and veto value: needs an LLM key and, for credibility, real tickets.

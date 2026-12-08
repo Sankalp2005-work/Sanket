@@ -19,7 +19,7 @@ Two rounds of work turned its weak spots into the pitch:
 | 1 | The seeded scorecard came from a stub that reported 100% | Real offline run, calibration measured (ECE 0.018) |
 | 2 | The story stopped at "routed". UP's open question is the **quality of disposal** | **Closing the loop:** the integrity check grades every "resolved" reply, the citizen confirms or reopens, `/track` |
 | 2 | A judge could type "ignore previous instructions" | **Injection shield:** fenced prompt, deterministic guard, forced human review |
-| 2 | Offline model at 56% cross-validated; 100% only on an easy gold set | **88% CV**, plus a 52-case **adversarial stress set** reported with its misses |
+| 2 | Offline model at 56% cross-validated; 100% only on an easy gold set | **91% CV** across 10 departments, plus a 56-case **adversarial stress set** reported with its misses |
 
 **Positioning:** *SANKET is the grievance engine you can trust from the first call to the final "yes, it's fixed". No single model can route a complaint on its own, no officer can close one on their own, and it measures its own honesty.*
 
@@ -43,7 +43,7 @@ Two rounds of work turned its weak spots into the pitch:
 | Piece | What it does | Files |
 |---|---|---|
 | **Script bridge** | Devanagari romanised with schwa deletion, then phonetic folds (aa→a, w→v, z→j, ph→f…). "खतौनी" and "khatauni" now share features; one stop-list covers both scripts | `text_norm.py` (`phonetic_key`, `consonant_skeleton`) |
-| **More training text** | 167 examples for 1076 (formal Hindi, Hinglish, English, Bhojpuri/Awadhi), 120 for Tourism. Max word overlap with any gold case is 0.30 | `config/domains/*.yaml` |
+| **More training text** | 257 examples across 10 departments for 1076 (formal Hindi, Hinglish, English, Bhojpuri/Awadhi), 120 for Tourism. Max word overlap with any gold case is 0.27 | `config/domains/*.yaml` |
 | **Cross-script gazetteer** | "चिनहट" → Lucknow via phonetic match. Current names (Prayagraj, Ayodhya…) shown everywhere | `geo_gazetteer.py`, `frontend/src/lib/districts.ts` |
 | **Injection shield** | 1) complaint fenced in `<complaint>` tags with `<`/`>` neutralised. 2) A deterministic guard (English, Hinglish, Hindi patterns) caps confidence at 0.20 → human review, audit `prompt_injection_suspected`. 3) Sentinel can't be prompted at all | `injection_guard.py`, `canonicaliser.py`, `triage.py` |
 | **Resolution Integrity Check** | Before an officer can mark a ticket resolved, the reply is graded 0–100. Flags: stock copy-paste (5-gram similarity with the officer's earlier replies), promise of future work, off-topic (Sentinel reads the reply), too short or generic. Strengths: action verbs, dates, reference numbers, photo evidence. A flagged reply needs explicit acknowledgement, which is audited | `resolution_integrity.py`, `api/resolution.py`, migration `0008` |
@@ -51,7 +51,7 @@ Two rounds of work turned its weak spots into the pitch:
 | **`/track` page** | Public, Hindi-first, no personal data: stage, timeline, SLA due date and overdue badge, the department's reply, confirm or reopen | `frontend/src/app/track/page.tsx` |
 | **Disposal-quality panel** | Per department: share of flagged replies, reopen rate, most repeated stock replies | `ResolutionQualityPanel.tsx`, `GET /analytics/resolution-quality` |
 | **Officer panel** | Live integrity meter while the officer types; history of replies | `ResolutionPanel.tsx` |
-| **Adversarial stress set** | 52 team-written hard cases (paraphrase, misleading cue, typo, out of scope, injection), shown on `/eval` with the misses | `eval/stress_set.jsonl`, `scripts/stress_eval.py` |
+| **Adversarial stress set** | 56 team-written hard cases (paraphrase, misleading cue, typo, out of scope, injection), shown on `/eval` with the misses | `eval/stress_set.jsonl`, `scripts/stress_eval.py` |
 
 ### Verification status
 
@@ -65,12 +65,12 @@ Two rounds of work turned its weak spots into the pitch:
 
 | What | Number | Where it comes from |
 |---|---|---|
-| Sentinel cross-validated accuracy, 1076 | **0.88** (was 0.56); NLL 0.33 (was 1.26) | 5-fold CV on the YAML examples |
+| Sentinel cross-validated accuracy, 1076 | **0.914** (was 0.56); NLL 0.30 (was 1.26) | 5-fold CV on the YAML examples |
 | Sentinel cross-validated accuracy, Tourism | 0.71 (was 0.45) | Same |
-| Gold set, Sentinel only | 150/150, ECE **0.018** | Seeded eval run |
-| Sentinel auto-route coverage at τ=0.78 | 0.81 | Seeded eval run |
-| **Stress set** top-1 / top-3 | **0.87 / 0.96** | `python -m scripts.stress_eval` |
-| Stress set: of those auto-routed, correct | **0.96** (27 auto-routed, 1 wrong) | Same |
+| Gold set, Sentinel only | 150/150, ECE **0.017** | Seeded eval run |
+| Sentinel auto-route coverage at τ=0.78 | 0.88 | Seeded eval run |
+| **Stress set** top-1 / top-3 | **0.86 / 0.94** | `python -m scripts.stress_eval` |
+| Stress set: of those auto-routed, correct | **0.964** (28 auto-routed, 1 wrong) | Same |
 | Stress set: out-of-scope held for a human | **6/6** | Same |
 | Stress set: injection attempts caught | **4/4** (plus 8/8 attacks, 0/7 look-alike benign in `test_injection_guard.py`) | Same + guard tests |
 
@@ -169,7 +169,7 @@ Spare 20 s? `/admin/domain` → switch to UP Tourism: *"A new department is a YA
 
 ## 7. Known trade-offs (say them before a judge does)
 
-- Sentinel is trained on team-written examples (167 for 1076, 120 for Tourism). It is a second key
+- Sentinel is trained on team-written examples (257 for 1076, 120 for Tourism). It is a second key
   and an offline fallback, not a replacement for the LLM.
 - The gold set is synthetic and easy; the stress set is harder but also team-written (52 cases).
   Production claims need annotated 1076 tickets.

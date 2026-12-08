@@ -31,9 +31,9 @@ Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hu
 3. **Civic Issue Photos:** EXIF stripped, then structured visual evidence tags from a vision model (Qwen on Groq); if tagging is unavailable, the citizen's caption is classified.
 
 ### Structured Output (`GrievanceObject`)
-- **Department & Category** from the active YAML taxonomy (6 departments, 26 categories for 1076).
+- **Department & Category** from the active YAML taxonomy (10 departments, 41 categories for 1076).
 - **Geography:** district and block from a 75-district gazetteer (Latin, Devanagari, renamed districts, block → district).
-- **Urgency (1–5) & SLA** from transparent rules: keyword tiers plus per-department priors, each score listing its signals.
+- **Urgency (1–5), Safety & SLA** from transparent rules (`rule_based_v2`): keyword tiers plus per-department priors, each score listing its signals; safety danger signals force human review and show 112 emergency advice.
 - **Field-level confidence**, verified by a second, offline model and gated on the weakest critical field.
 - **Routing or abstention** with a written reason and word-level evidence.
 - **Operational intelligence:** duplicate clusters, a 75-district heatmap with spike alerts, a number-checked Hindi daily briefing (*Dainik Samiksha*), and a disposal-quality panel per department.
@@ -53,22 +53,22 @@ Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hu
 
 ## 4. Metrics (measured)
 
-The 150-case gold set is synthetic and built from 30 keyword-rich templates, so every method scores high on it. The **52-case adversarial stress set** (paraphrases without keywords, misleading cues, typos, out-of-scope requests, prompt injections) is the harder test. Both were run with the offline Sentinel alone; with an LLM key, `/eval` re-runs the full LLM + dual-key pipeline.
+The 150-case gold set is synthetic and built from 30 keyword-rich templates, so every method scores high on it. The **56-case adversarial stress set** (paraphrases without keywords, misleading cues, typos, out-of-scope requests, prompt injections) is the harder test. Both were run with the offline Sentinel alone; with an LLM key, `/eval` re-runs the full LLM + dual-key pipeline.
 
 | Metric | Keyword baseline | SANKET (offline Sentinel) |
 | :--- | :--- | :--- |
 | **Top-1 department, gold set** | 93.3% | 100% |
-| **Top-1 / Top-3, stress set** | 50.0% / 78.3% | **87.0% / 95.7%** |
-| **Auto-route coverage at the configured threshold (0.78), gold** | 100% (always guesses) | 81.3% at 100% precision |
-| **Auto-routed on the stress set, share correct** | 50% (routes everything) | **96.3%** (26 of 27) |
+| **Top-1 / Top-3, stress set** | 48.0% / 74.0% | **86.0% / 94.0%** |
+| **Auto-route coverage at the configured threshold (0.78), gold** | 100% (always guesses) | 88.0% at 100% precision |
+| **Auto-routed on the stress set, share correct** | 48% (routes everything) | **96.4%** (27 of 28) |
 | **Out-of-scope requests held for a human** | 0 of 6 | **6 of 6** |
 | **Prompt-injection attempts held for a human** | n/a | **4 of 4** (+ 8/8 attacks, 0/7 look-alikes in unit tests) |
-| **Urgency MAE (1–5), gold** | not supported | 0.43 |
+| **Urgency MAE (1–5), gold** | not supported | 0.37 |
 | **Duplicate cluster purity, gold** | not supported | 1.00 |
-| **p95 classification latency** | < 1 ms | 3–6 ms across runs (Sentinel); LLM path depends on provider |
+| **p95 classification latency** | < 1 ms | 16.5 ms (Sentinel); LLM path depends on provider |
 | **Cost per 1,000 complaints** | ₹0 | ₹0 offline; LLM path measured live by the cost meter |
 
-Weakest slice: Awadhi, where only 53% of gold cases clear the auto-route threshold (all of those correctly); the rest go to an officer.
+Weakest slice: Awadhi, where 70% of gold cases clear the auto-route threshold (all of those correctly); the rest go to an officer.
 
 ---
 
@@ -88,11 +88,11 @@ Weakest slice: Awadhi, where only 53% of gold cases clear the auto-route thresho
 | IN SCOPE (Built & Demoed Live) | OUT OF SCOPE (Post-Hackathon Partnership) |
 | :--- | :--- |
 | Text, voice (browser dictation or Whisper) and photo intake (classified from the caption without a vision key) | Write-back to live 1076 / Jansunwai production APIs |
-| 6 core UP departments, all 75 districts, 1,500 seeded synthetic complaints | Live IVRS / telephony integration |
-| Offline Sentinel + dual-key + calibrated abstention, live explanations | OTP-verified citizen feedback and SMS/WhatsApp updates |
+| 10 core UP departments (41 categories), all 75 districts, 1,500 seeded synthetic complaints | Live IVRS / telephony integration |
+| Offline Sentinel + dual-key + calibrated abstention, safety-alert 112 hold, live explanations | OTP-verified citizen feedback and SMS/WhatsApp updates |
 | Resolution Integrity Check, `/track`, citizen confirm/reopen, disposal-quality panel, Sahayak 24×7 voice call | Learned urgency/SLA model (needs 1076 resolution logs) |
 | Duplicate clustering, heatmap, spike alerts, Hindi daily briefing | Bhashini integration for all 22 scheduled languages |
-| 150-case gold set + 52-case stress set, `/eval` scorecard, 160 automated tests | NIC SSO / multi-tenant officer authentication |
+| 150-case gold set + 56-case stress set, `/eval` scorecard, 186 automated tests | NIC SSO / multi-tenant officer authentication |
 | PII redactor, injection guard, append-only audit, cost meter, 1076 ↔ UP Tourism switch | Fine-tuning on proprietary 1076 logs |
 
 ---

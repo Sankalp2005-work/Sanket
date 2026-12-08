@@ -42,6 +42,7 @@ from app.services.injection_guard import scan_for_injection
 from app.services.json_reply import parse_json_reply
 from app.services.llm_client import LLMCallError, LLMClient, OpenAICompatibleLLMClient, get_llm_client
 from app.services.pii_redactor import redact
+from app.services.urgency_model import safety_signals
 
 GUIDANCE_PATH = Path(__file__).resolve().parents[3] / "config" / "sahayak" / "guidance.yaml"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -454,6 +455,26 @@ def _add_note(db: Session, grievance: Grievance, note: str) -> bool:
 
 
 def converse(
+    db: Session,
+    grievance: Grievance,
+    message: str,
+    history: Optional[list[dict[str, str]]] = None,
+    clients: Optional[list[LLMClient]] = None,
+    allow_notes: bool = True,
+) -> SahayakTurn:
+    """Answer one citizen utterance; if it signals danger, say 112 before anything else."""
+    turn = _converse(db, grievance, message, history, clients, allow_notes)
+    if safety_signals(message) and "112" not in turn.reply:
+        first = (_DANGER_HI if turn.language == "hi" else _DANGER_EN)
+        turn.reply = f"{first} {turn.reply}"
+    return turn
+
+
+_DANGER_HI = "अगर किसी की जान या सुरक्षा को खतरा है तो अभी 112 पर कॉल करें।"
+_DANGER_EN = "If anyone is in danger, call 112 now."
+
+
+def _converse(
     db: Session,
     grievance: Grievance,
     message: str,

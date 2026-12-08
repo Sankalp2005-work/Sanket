@@ -172,6 +172,7 @@ export function LiveTriagePreview({
 
 function PreviewBody({ result, stale }: { result: TriagePreviewResponse; stale: boolean }) {
   const routed = result.decision === "auto_route";
+  const hasSafety = (result.urgency.safety?.length ?? 0) > 0;
   const piiEntries = Object.entries(result.pii_counts);
   const supporting = result.evidence.filter((e) => e.weight > 0);
   const opposing = result.evidence.filter((e) => e.weight < 0);
@@ -183,7 +184,11 @@ function PreviewBody({ result, stale }: { result: TriagePreviewResponse; stale: 
         style={{
           borderRadius: "var(--radius-sm)",
           padding: "10px 12px",
-          backgroundColor: routed ? "var(--status-auto-routed-bg)" : "var(--status-abstained-bg)",
+          backgroundColor: routed
+            ? "var(--status-auto-routed-bg)"
+            : hasSafety
+              ? "var(--status-reopened-bg)"
+              : "var(--status-abstained-bg)",
           display: "grid",
           gap: 3,
         }}
@@ -191,14 +196,27 @@ function PreviewBody({ result, stale }: { result: TriagePreviewResponse; stale: 
         <strong
           style={{
             fontSize: "0.875rem",
-            color: routed ? "var(--status-auto-routed)" : "var(--status-abstained)",
+            color: routed
+              ? "var(--status-auto-routed)"
+              : hasSafety
+                ? "var(--status-reopened)"
+                : "var(--status-abstained)",
           }}
         >
-          {routed ? "Would auto-route" : "Would go to human review"}
+          {routed ? "Would auto-route" : hasSafety ? "Safety alert — officer acts now" : "Would go to human review"}
         </strong>
         <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
           {result.decision_reason}
         </span>
+        {hasSafety ? (
+          <span
+            role="alert"
+            data-testid="live-safety-alert"
+            style={{ fontSize: "0.8125rem", color: "var(--status-reopened)", fontWeight: 700 }}
+          >
+            🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
+          </span>
+        ) : null}
         {result.injection.suspected ? (
           <span
             role="alert"

@@ -1,9 +1,9 @@
 """One-command idempotent demo seed script for SANKET (Phase 18).
 
 Resets application tables cleanly, seeds:
-- 6 departments (jansunwai_1076), 5 UP demo districts, 12 blocks
+- 10 departments (jansunwai_1076), 75 UP districts, 12 blocks
 - 2 validated domain configs (jansunwai_1076 active, up_tourism inactive)
-- 1,500 synthetic grievances across 6 depts x 5 districts x text/voice/photo
+- 1,500 synthetic grievances across 10 depts x 75 districts x text/voice/photo
   including a 47-complaint Ward 12 broken handpump duplicate cluster & 48h spike
 - 150-case stratified gold evaluation set + baseline/scorecard run
 - Rolling 24h AI telemetry traces for the live Cost Meter
@@ -82,6 +82,26 @@ _CATEGORY_TEMPLATES: dict[str, list[tuple[str, str, str, int, int]]] = {
         ("Land Mutation", "hi", "{dist} तहसील में दाखिल खारिज का मामला महीनों से लंबित है।", 2, 7),
         ("Land Encroachment", "bhojpuri", "{dist} में सरकारी जमीन पर अतिक्रमण हटावल जाव।", 3, 6),
         ("Certificate Issuance", "en", "Income certificate verification pending at {dist} tehsil.", 1, 7),
+    ],
+    "POLICE_UP": [
+        ("FIR Not Registered", "hi", "{dist} थाने में चोरी की रिपोर्ट दर्ज नहीं की जा रही, हफ्ते भर से चक्कर लगा रहा हूँ।", 4, 2),
+        ("Theft & Crime", "awadhi", "{dist} मोहल्ले मा रोज रात के बाइक चोरी होत बा, पुलिस गश्त नाही होत।", 4, 2),
+        ("Police Misconduct", "en", "Police station refused to register theft complaint in {dist} without bribe.", 4, 2),
+    ],
+    "SOCIAL_WELFARE": [
+        ("Old Age Pension", "hi", "{dist} में वृद्धावस्था पेंशन आठ महीने से खाते में नहीं आई है।", 2, 10),
+        ("Widow Pension", "bhojpuri", "{dist} में निराश्रित महिला पेंशन की किस्त तीन तिमाही से नइखे आइल।", 2, 10),
+        ("Scholarship", "en", "Post-matric SC scholarship fee reimbursement pending in {dist}.", 2, 10),
+    ],
+    "NAGAR_NIGAM": [
+        ("Garbage Collection", "hi", "{dist} नगर निगम की कूड़ा गाड़ी दस दिन से कचरा उठाने नहीं आई है।", 3, 3),
+        ("Street Cleaning", "awadhi", "{dist} वार्ड मा सफाई कर्मचारी झाड़ू लगावे नाही आवत बाड़न।", 2, 3),
+        ("Public Toilets", "en", "Municipal public toilet near {dist} bus stand is locked and uncleaned.", 2, 3),
+    ],
+    "RURAL_DEV": [
+        ("PM Awas Yojana", "hi", "{dist} ग्राम पंचायत में प्रधानमंत्री आवास की दूसरी किस्त महीनों से रुकी है।", 2, 10),
+        ("MGNREGA Wages", "bhojpuri", "{dist} में मनरेगा मजदूरी तीन महीने से खाते में नइखे आइल।", 2, 10),
+        ("Gram Panchayat Works", "en", "Gram panchayat kharanja road payment released without work in {dist}.", 2, 10),
     ],
 }
 
@@ -168,6 +188,22 @@ _SPECIFIC_REPLIES: dict[str, tuple[str, ...]] = {
         "Lekhpal ne {date} ko sthal par paimaish ki; {n} bigha sarkari bhoomi se atikraman hataya gaya, report tehsil ko bheji.",
         "दिनांक {date} को तहसीलदार के आदेश से खतौनी में नाम संशोधित कर दर्ज किया गया, आदेश संख्या {n}{w}।",
     ),
+    "POLICE_UP": (
+        "Thana prabhari ne {date} ko FIR sankhya {n}{w}/2026 darj ki aur beat constable ki gasht badhayi gayi.",
+        "दिनांक {date} को थाने में प्रकरण पंजीकृत कर उपनिरीक्षक द्वारा विवेचना प्रारंभ की गई, रसीद संख्या {n}{w}।",
+    ),
+    "SOCIAL_WELFARE": (
+        "Social welfare officer verified Aadhaar seeding on {date}; pending {n} months pension arrears released to bank account.",
+        "दिनांक {date} को समाज कल्याण अधिकारी द्वारा सत्यापन पूर्ण कर {n} किस्त की धनराशि खाते में अंतरित की गई।",
+    ),
+    "NAGAR_NIGAM": (
+        "Nagar Nigam sanitary inspector deployed {n} safai workers and tipper vehicle in ward {w} on {date}; garbage cleared. Photo attached.",
+        "दिनांक {date} को नगर निगम की टीम द्वारा वार्ड {w} से कचरा उठवाकर स्वच्छता निरीक्षक द्वारा निरीक्षण किया गया।",
+    ),
+    "RURAL_DEV": (
+        "BDO inspected gram panchayat on {date}; {n} days MGNREGA wage muster roll cleared and payment credited.",
+        "दिनांक {date} को खंड विकास अधिकारी द्वारा पीएम आवास की जियो-टैगिंग पूर्ण कराकर दूसरी किस्त जारी की गई।",
+    ),
 }
 # The stock replies that make "98% disposed" meaningless; SANKET's integrity check flags them.
 _STOCK_REPLIES = (
@@ -181,6 +217,7 @@ _STOCK_REPLIES = (
 _STOCK_RATE = {
     "JAL_NIGAM": 0.15, "PWD_ROADS": 0.25, "UPPCL_POWER": 0.15,
     "HEALTH_CMO": 0.20, "EDUCATION_BSA": 0.40, "REVENUE_DM": 0.50,
+    "POLICE_UP": 0.35, "SOCIAL_WELFARE": 0.30, "NAGAR_NIGAM": 0.25, "RURAL_DEV": 0.40,
 }
 
 

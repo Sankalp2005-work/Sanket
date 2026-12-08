@@ -179,7 +179,7 @@ def test_both_shipped_domains_have_examples_for_every_department():
 def test_model_card_is_complete(model):
     card = model.card()
     assert card["model_version"] == SENTINEL_VERSION
-    assert card["departments"] == 6
+    assert card["departments"] == 10
     assert card["train_examples"] >= 60
     assert card["temperature"] > 0
     assert card["cv_department_accuracy"] is not None
@@ -194,6 +194,10 @@ def test_model_card_is_complete(model):
         ("PHC mein doctor nahi aate aur dawai nahi milti", "HEALTH_CMO"),
         ("School mein teacher roz absent rehte hain", "EDUCATION_BSA"),
         ("Lekhpal khatauni mein naam sahi nahi kar raha", "REVENUE_DM"),
+        ("Thane mein daroga chori ki FIR likhne se mana kar rahe hain", "POLICE_UP"),
+        ("Vridhavastha pension aath mahine se bank khate mein nahi aayi", "SOCIAL_WELFARE"),
+        ("Nagar nigam ki kooda gaadi mohalle se kachra uthane nahi aayi", "NAGAR_NIGAM"),
+        ("Gram panchayat mein manrega mazdoori aur pm awas kist ruki hai", "RURAL_DEV"),
     ],
 )
 def test_model_routes_clear_complaints(model, text, expected):

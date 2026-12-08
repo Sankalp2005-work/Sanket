@@ -138,5 +138,5 @@ def test_filter_metadata_endpoint():
     assert resp.status_code == 200
     data = resp.json()
     assert data["active_domain"] == "jansunwai_1076"
-    assert len(data["departments"]) == 6
+    assert len(data["departments"]) == 10
     assert {"Lucknow", "Varanasi", "Sultanpur", "Gorakhpur", "Chitrakoot"} <= {d["name"] for d in data["districts"]}

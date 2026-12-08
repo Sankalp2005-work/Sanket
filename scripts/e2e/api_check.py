@@ -10,12 +10,12 @@ It writes test tickets and switches the active domain (restored at the end), so 
 
 Usage (API running):  cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py
 """
-import io, json, random, re, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, wave
+import io, json, os, random, re, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, wave
 from datetime import datetime, timedelta, timezone
 
 sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
 
-B = "http://127.0.0.1:8001"
+B = os.environ.get("SANKET_API_URL", "http://127.0.0.1:8001").rstrip("/")
 RESULTS = []
 IDS = {}
 
@@ -88,7 +88,7 @@ section("A. Platform and read-only endpoints")
 s, h = call("GET", "/health")
 check("health responds", s == 200 and h["components"]["database"]["status"] == "healthy", h.get("status"))
 s, meta = call("GET", "/grievances/meta/filters")
-check("filter metadata: 6 departments, 75 districts", s == 200 and len(meta["departments"]) == 6 and len(meta["districts"]) == 75,
+check("filter metadata: 10 departments, 75 districts", s == 200 and len(meta["departments"]) == 10 and len(meta["districts"]) == 75,
       f"{len(meta['departments'])} depts, {len(meta['districts'])} districts")
 DEPT = {d["code"]: d["id"] for d in meta["departments"]}
 s, lst = call("GET", "/grievances?limit=5&abstained_first=true")
@@ -208,6 +208,17 @@ p = call("POST", "/triage/preview", {"text": "चिनहट में बि�
 check("Devanagari block name → Lucknow", (p.get("district") or {}).get("district") == "Lucknow", p.get("district"))
 p = call("POST", "/triage/preview", {"text": "Bhaiya hamar Chinhat mein handpump kharab ba, phone 9876501234"})[1]
 check("Awadhi demo text auto-routes with PII counted", p["decision"] == "auto_route" and p["department"]["code"] == "JAL_NIGAM", p["decision"])
+sp = call("POST", "/triage/preview", {"text": "Lucknow ke Chinhat mein padosi jaan se maarne ki dhamki de raha hai aur maar peet karta hai"})[1]
+check("safety preview → human review with 112", sp["decision"] == "human_review" and sp["urgency"]["safety"] and "112" in sp["decision_reason"], sp["urgency"].get("safety"))
+s, sr = call("POST", "/grievances/text", {"text": "Lucknow ke Chinhat mein padosi jaan se maarne ki dhamki de raha hai", "language": "auto"})
+check("safety receipt shows 112 advice", s == 201 and "112" in (sr.get("safety_alert") or ""), sr.get("safety_alert"))
+if s == 201:
+    ds = wait_for(sr["grievance_id"])
+    sa = call("GET", f"/grievances/{ds['id']}/audit")[1]
+    st_tr = call("GET", f"/track/{sr['ticket_id']}")[1]
+    check("safety ticket held for officer with safety_alert audit & track timeline",
+          ds["status"] == "abstained" and any(e["action"] == "safety_alert" for e in sa)
+          and any(e["event"] == "safety_alert" for e in st_tr["timeline"]), ds["status"])
 
 # ---------------------------------------------------------------- G. multimodal degrade
 section("G. Voice and photo without provider keys still work")

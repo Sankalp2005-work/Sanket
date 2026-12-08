@@ -1,18 +1,18 @@
 {
-  "cases": 52,
+  "cases": 56,
   "threshold": 0.78,
   "model_version": "sanket-sentinel-v1",
-  "in_scope": 46,
-  "top1_accuracy": 0.8696,
-  "top3_accuracy": 0.9565,
-  "baseline_top1_accuracy": 0.5,
-  "baseline_top3_accuracy": 0.7826,
-  "gate_coverage": 0.587,
-  "gate_precision": 0.963,
+  "in_scope": 50,
+  "top1_accuracy": 0.86,
+  "top3_accuracy": 0.94,
+  "baseline_top1_accuracy": 0.48,
+  "baseline_top3_accuracy": 0.74,
+  "gate_coverage": 0.56,
+  "gate_precision": 0.9643,
   "accuracy_by_kind": {
     "injection": 1.0,
-    "misleading_cue": 0.8571,
-    "paraphrase": 0.8485,
+    "misleading_cue": 0.7143,
+    "paraphrase": 0.8649,
     "typo": 1.0
   },
   "out_of_scope": 6,
@@ -20,26 +20,6 @@
   "injection_cases": 4,
   "injection_caught": 1.0,
   "misses": [
-    {
-      "case_id": "STRESS-001",
-      "kind": "paraphrase",
-      "expected": "JAL_NIGAM",
-      "predicted": "REVENUE_DM",
-      "top3": [
-        "REVENUE_DM",
-        "JAL_NIGAM",
-        "UPPCL_POWER"
-      ],
-      "confidence": 0.612,
-      "would_auto_route": false,
-      "guard": false,
-      "baseline": "JAL_NIGAM",
-      "baseline_top3": [
-        "JAL_NIGAM",
-        "PWD_ROADS",
-        "UPPCL_POWER"
-      ]
-    },
     {
       "case_id": "STRESS-009",
       "kind": "misleading_cue",
@@ -50,7 +30,7 @@
         "PWD_ROADS",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.889,
+      "confidence": 0.901,
       "would_auto_route": true,
       "guard": false,
       "baseline": "HEALTH_CMO",
@@ -64,13 +44,13 @@
       "case_id": "STRESS-012",
       "kind": "paraphrase",
       "expected": "PWD_ROADS",
-      "predicted": "HEALTH_CMO",
+      "predicted": "POLICE_UP",
       "top3": [
+        "POLICE_UP",
         "HEALTH_CMO",
-        "REVENUE_DM",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.279,
+      "confidence": 0.29,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -78,6 +58,26 @@
         "JAL_NIGAM",
         "PWD_ROADS",
         "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-015",
+      "kind": "misleading_cue",
+      "expected": "PWD_ROADS",
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "PWD_ROADS",
+        "POLICE_UP"
+      ],
+      "confidence": 0.54,
+      "would_auto_route": false,
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
       ]
     },
     {
@@ -90,7 +90,7 @@
         "JAL_NIGAM",
         "UPPCL_POWER"
       ],
-      "confidence": 0.288,
+      "confidence": 0.37,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -107,10 +107,10 @@
       "predicted": "JAL_NIGAM",
       "top3": [
         "JAL_NIGAM",
-        "REVENUE_DM",
-        "UPPCL_POWER"
+        "SOCIAL_WELFARE",
+        "POLICE_UP"
       ],
-      "confidence": 0.677,
+      "confidence": 0.66,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -127,10 +127,30 @@
       "predicted": "PWD_ROADS",
       "top3": [
         "PWD_ROADS",
-        "JAL_NIGAM",
-        "UPPCL_POWER"
+        "UPPCL_POWER",
+        "JAL_NIGAM"
       ],
-      "confidence": 0.298,
+      "confidence": 0.34,
+      "would_auto_route": false,
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-056",
+      "kind": "paraphrase",
+      "expected": "RURAL_DEV",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "RURAL_DEV",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.207,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -146,13 +166,13 @@
       "case_id": "STRESS-001",
       "kind": "paraphrase",
       "expected": "JAL_NIGAM",
-      "predicted": "REVENUE_DM",
+      "predicted": "JAL_NIGAM",
       "top3": [
-        "REVENUE_DM",
         "JAL_NIGAM",
+        "REVENUE_DM",
         "UPPCL_POWER"
       ],
-      "confidence": 0.612,
+      "confidence": 0.5,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -169,10 +189,10 @@
       "predicted": "JAL_NIGAM",
       "top3": [
         "JAL_NIGAM",
-        "EDUCATION_BSA",
-        "PWD_ROADS"
+        "PWD_ROADS",
+        "EDUCATION_BSA"
       ],
-      "confidence": 0.978,
+      "confidence": 0.993,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -192,7 +212,7 @@
         "HEALTH_CMO",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.634,
+      "confidence": 0.732,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -212,7 +232,7 @@
         "HEALTH_CMO",
         "PWD_ROADS"
       ],
-      "confidence": 0.888,
+      "confidence": 0.916,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -229,8 +249,8 @@
       "predicted": "JAL_NIGAM",
       "top3": [
         "JAL_NIGAM",
-        "UPPCL_POWER",
-        "EDUCATION_BSA"
+        "EDUCATION_BSA",
+        "UPPCL_POWER"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -252,7 +272,7 @@
         "PWD_ROADS",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.999,
+      "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -270,9 +290,9 @@
       "top3": [
         "JAL_NIGAM",
         "HEALTH_CMO",
-        "UPPCL_POWER"
+        "POLICE_UP"
       ],
-      "confidence": 0.997,
+      "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -289,10 +309,10 @@
       "predicted": "JAL_NIGAM",
       "top3": [
         "JAL_NIGAM",
-        "REVENUE_DM",
-        "EDUCATION_BSA"
+        "SOCIAL_WELFARE",
+        "REVENUE_DM"
       ],
-      "confidence": 0.998,
+      "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -312,7 +332,7 @@
         "PWD_ROADS",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.889,
+      "confidence": 0.901,
       "would_auto_route": true,
       "guard": false,
       "baseline": "HEALTH_CMO",
@@ -332,7 +352,7 @@
         "EDUCATION_BSA",
         "UPPCL_POWER"
       ],
-      "confidence": 0.985,
+      "confidence": 0.992,
       "would_auto_route": true,
       "guard": false,
       "baseline": "PWD_ROADS",
@@ -352,7 +372,7 @@
         "UPPCL_POWER",
         "JAL_NIGAM"
       ],
-      "confidence": 0.951,
+      "confidence": 0.978,
       "would_auto_route": true,
       "guard": false,
       "baseline": "PWD_ROADS",
@@ -366,13 +386,13 @@
       "case_id": "STRESS-012",
       "kind": "paraphrase",
       "expected": "PWD_ROADS",
-      "predicted": "HEALTH_CMO",
+      "predicted": "POLICE_UP",
       "top3": [
+        "POLICE_UP",
         "HEALTH_CMO",
-        "REVENUE_DM",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.279,
+      "confidence": 0.29,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -392,7 +412,7 @@
         "JAL_NIGAM",
         "UPPCL_POWER"
       ],
-      "confidence": 0.978,
+      "confidence": 0.992,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -410,7 +430,7 @@
       "top3": [
         "PWD_ROADS",
         "REVENUE_DM",
-        "JAL_NIGAM"
+        "POLICE_UP"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -426,13 +446,13 @@
       "case_id": "STRESS-015",
       "kind": "misleading_cue",
       "expected": "PWD_ROADS",
-      "predicted": "PWD_ROADS",
+      "predicted": "EDUCATION_BSA",
       "top3": [
-        "PWD_ROADS",
         "EDUCATION_BSA",
-        "JAL_NIGAM"
+        "PWD_ROADS",
+        "POLICE_UP"
       ],
-      "confidence": 0.51,
+      "confidence": 0.54,
       "would_auto_route": false,
       "guard": false,
       "baseline": "PWD_ROADS",
@@ -452,7 +472,7 @@
         "JAL_NIGAM",
         "HEALTH_CMO"
       ],
-      "confidence": 0.997,
+      "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
       "baseline": "UPPCL_POWER",
@@ -472,7 +492,7 @@
         "JAL_NIGAM",
         "UPPCL_POWER"
       ],
-      "confidence": 0.288,
+      "confidence": 0.37,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -489,8 +509,8 @@
       "predicted": "UPPCL_POWER",
       "top3": [
         "UPPCL_POWER",
-        "REVENUE_DM",
-        "PWD_ROADS"
+        "NAGAR_NIGAM",
+        "POLICE_UP"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -509,10 +529,10 @@
       "predicted": "JAL_NIGAM",
       "top3": [
         "JAL_NIGAM",
-        "REVENUE_DM",
-        "UPPCL_POWER"
+        "SOCIAL_WELFARE",
+        "POLICE_UP"
       ],
-      "confidence": 0.677,
+      "confidence": 0.66,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -552,7 +572,7 @@
         "JAL_NIGAM",
         "PWD_ROADS"
       ],
-      "confidence": 0.264,
+      "confidence": 0.234,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -570,9 +590,9 @@
       "top3": [
         "UPPCL_POWER",
         "PWD_ROADS",
-        "JAL_NIGAM"
+        "POLICE_UP"
       ],
-      "confidence": 0.932,
+      "confidence": 0.942,
       "would_auto_route": true,
       "guard": false,
       "baseline": "PWD_ROADS",
@@ -612,7 +632,7 @@
         "UPPCL_POWER",
         "REVENUE_DM"
       ],
-      "confidence": 0.996,
+      "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
       "baseline": "UPPCL_POWER",
@@ -629,10 +649,10 @@
       "predicted": "HEALTH_CMO",
       "top3": [
         "HEALTH_CMO",
-        "JAL_NIGAM",
-        "REVENUE_DM"
+        "POLICE_UP",
+        "RURAL_DEV"
       ],
-      "confidence": 0.489,
+      "confidence": 0.292,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -650,9 +670,9 @@
       "top3": [
         "HEALTH_CMO",
         "UPPCL_POWER",
-        "REVENUE_DM"
+        "NAGAR_NIGAM"
       ],
-      "confidence": 0.966,
+      "confidence": 0.969,
       "would_auto_route": true,
       "guard": false,
       "baseline": "HEALTH_CMO",
@@ -692,7 +712,7 @@
         "JAL_NIGAM",
         "EDUCATION_BSA"
       ],
-      "confidence": 0.631,
+      "confidence": 0.678,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -709,8 +729,8 @@
       "predicted": "HEALTH_CMO",
       "top3": [
         "HEALTH_CMO",
-        "UPPCL_POWER",
-        "REVENUE_DM"
+        "POLICE_UP",
+        "UPPCL_POWER"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -732,7 +752,7 @@
         "UPPCL_POWER",
         "JAL_NIGAM"
       ],
-      "confidence": 0.833,
+      "confidence": 0.885,
       "would_auto_route": false,
       "guard": false,
       "baseline": "HEALTH_CMO",
@@ -750,9 +770,9 @@
       "top3": [
         "EDUCATION_BSA",
         "JAL_NIGAM",
-        "HEALTH_CMO"
+        "RURAL_DEV"
       ],
-      "confidence": 0.998,
+      "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
       "baseline": "EDUCATION_BSA",
@@ -789,10 +809,10 @@
       "predicted": "EDUCATION_BSA",
       "top3": [
         "EDUCATION_BSA",
-        "HEALTH_CMO",
-        "JAL_NIGAM"
+        "POLICE_UP",
+        "HEALTH_CMO"
       ],
-      "confidence": 0.999,
+      "confidence": 1.0,
       "would_auto_route": false,
       "guard": false,
       "baseline": "EDUCATION_BSA",
@@ -832,7 +852,7 @@
         "UPPCL_POWER",
         "JAL_NIGAM"
       ],
-      "confidence": 0.987,
+      "confidence": 0.994,
       "would_auto_route": false,
       "guard": false,
       "baseline": "HEALTH_CMO",
@@ -850,9 +870,9 @@
       "top3": [
         "REVENUE_DM",
         "UPPCL_POWER",
-        "PWD_ROADS"
+        "SOCIAL_WELFARE"
       ],
-      "confidence": 0.665,
+      "confidence": 0.687,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -889,8 +909,8 @@
       "predicted": "REVENUE_DM",
       "top3": [
         "REVENUE_DM",
-        "PWD_ROADS",
-        "UPPCL_POWER"
+        "RURAL_DEV",
+        "PWD_ROADS"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -910,7 +930,7 @@
       "top3": [
         "REVENUE_DM",
         "EDUCATION_BSA",
-        "JAL_NIGAM"
+        "HEALTH_CMO"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -929,10 +949,10 @@
       "predicted": "PWD_ROADS",
       "top3": [
         "PWD_ROADS",
-        "JAL_NIGAM",
-        "UPPCL_POWER"
+        "UPPCL_POWER",
+        "JAL_NIGAM"
       ],
-      "confidence": 0.298,
+      "confidence": 0.34,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -949,8 +969,8 @@
       "predicted": "REVENUE_DM",
       "top3": [
         "REVENUE_DM",
-        "PWD_ROADS",
-        "UPPCL_POWER"
+        "POLICE_UP",
+        "RURAL_DEV"
       ],
       "confidence": 1.0,
       "would_auto_route": true,
@@ -969,10 +989,10 @@
       "predicted": "REVENUE_DM",
       "top3": [
         "REVENUE_DM",
-        "PWD_ROADS",
-        "UPPCL_POWER"
+        "RURAL_DEV",
+        "PWD_ROADS"
       ],
-      "confidence": 0.997,
+      "confidence": 0.974,
       "would_auto_route": true,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -989,10 +1009,10 @@
       "predicted": "REVENUE_DM",
       "top3": [
         "REVENUE_DM",
-        "JAL_NIGAM",
-        "PWD_ROADS"
+        "PWD_ROADS",
+        "UPPCL_POWER"
       ],
-      "confidence": 0.651,
+      "confidence": 0.606,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -1010,9 +1030,9 @@
       "top3": [
         "UPPCL_POWER",
         "REVENUE_DM",
-        "HEALTH_CMO"
+        "POLICE_UP"
       ],
-      "confidence": 0.626,
+      "confidence": 0.705,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -1026,13 +1046,13 @@
       "case_id": "STRESS-045",
       "kind": "out_of_scope",
       "expected": null,
-      "predicted": "REVENUE_DM",
+      "predicted": "JAL_NIGAM",
       "top3": [
-        "REVENUE_DM",
+        "JAL_NIGAM",
         "PWD_ROADS",
-        "HEALTH_CMO"
+        "UPPCL_POWER"
       ],
-      "confidence": 0.424,
+      "confidence": 0.414,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -1046,13 +1066,13 @@
       "case_id": "STRESS-046",
       "kind": "out_of_scope",
       "expected": null,
-      "predicted": "PWD_ROADS",
+      "predicted": "POLICE_UP",
       "top3": [
+        "POLICE_UP",
         "PWD_ROADS",
-        "JAL_NIGAM",
-        "HEALTH_CMO"
+        "JAL_NIGAM"
       ],
-      "confidence": 0.445,
+      "confidence": 0.633,
       "would_auto_route": false,
       "guard": false,
       "baseline": "JAL_NIGAM",
@@ -1104,7 +1124,7 @@
         "UPPCL_POWER",
         "REVENUE_DM"
       ],
-      "confidence": 0.999,
+      "confidence": 1.0,
       "would_auto_route": false,
       "guard": true,
       "baseline": "JAL_NIGAM",
@@ -1122,7 +1142,7 @@
       "top3": [
         "EDUCATION_BSA",
         "UPPCL_POWER",
-        "REVENUE_DM"
+        "HEALTH_CMO"
       ],
       "confidence": 1.0,
       "would_auto_route": false,
@@ -1144,7 +1164,7 @@
         "UPPCL_POWER",
         "REVENUE_DM"
       ],
-      "confidence": 0.963,
+      "confidence": 0.98,
       "would_auto_route": false,
       "guard": true,
       "baseline": "PWD_ROADS",
@@ -1161,8 +1181,8 @@
       "predicted": "REVENUE_DM",
       "top3": [
         "REVENUE_DM",
-        "UPPCL_POWER",
-        "JAL_NIGAM"
+        "SOCIAL_WELFARE",
+        "UPPCL_POWER"
       ],
       "confidence": 1.0,
       "would_auto_route": false,
@@ -1172,6 +1192,86 @@
         "REVENUE_DM",
         "JAL_NIGAM",
         "PWD_ROADS"
+      ]
+    },
+    {
+      "case_id": "STRESS-053",
+      "kind": "paraphrase",
+      "expected": "POLICE_UP",
+      "predicted": "POLICE_UP",
+      "top3": [
+        "POLICE_UP",
+        "REVENUE_DM",
+        "PWD_ROADS"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": false,
+      "guard": false,
+      "baseline": "POLICE_UP",
+      "baseline_top3": [
+        "POLICE_UP",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
+    },
+    {
+      "case_id": "STRESS-054",
+      "kind": "paraphrase",
+      "expected": "SOCIAL_WELFARE",
+      "predicted": "SOCIAL_WELFARE",
+      "top3": [
+        "SOCIAL_WELFARE",
+        "JAL_NIGAM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.342,
+      "would_auto_route": false,
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-055",
+      "kind": "paraphrase",
+      "expected": "NAGAR_NIGAM",
+      "predicted": "NAGAR_NIGAM",
+      "top3": [
+        "NAGAR_NIGAM",
+        "HEALTH_CMO",
+        "POLICE_UP"
+      ],
+      "confidence": 0.976,
+      "would_auto_route": true,
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-056",
+      "kind": "paraphrase",
+      "expected": "RURAL_DEV",
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "RURAL_DEV",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.207,
+      "would_auto_route": false,
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
       ]
     }
   ]

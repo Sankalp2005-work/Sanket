@@ -33,6 +33,16 @@ type InputTab = "text" | "voice" | "photo";
 const MAX_CHARS = 5000;
 const EMPTY_DICTATION: DictationValue = { text: "", confidence: null, edited: false };
 
+const safetyBanner = {
+  padding: "12px 14px",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--status-reopened)",
+  backgroundColor: "var(--status-reopened-bg)",
+  color: "var(--status-reopened)",
+  fontWeight: 600,
+  fontSize: "0.9375rem",
+} as const;
+
 export default function IntakePage() {
   const [activeTab, setActiveTab] = useState<InputTab>("text");
 
@@ -597,6 +607,11 @@ export default function IntakePage() {
               >
                 {receipt.ticket_id}
               </div>
+              {receipt.safety_alert && (
+                <div role="alert" data-testid="safety-alert" style={{ ...safetyBanner, marginTop: 8 }}>
+                  🚨 {receipt.safety_alert}
+                </div>
+              )}
               {receipt.phone_code && (
                 <div style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
                   📞 फ़ोन कोड · Phone code (helpline keypad):{" "}

@@ -58,7 +58,7 @@ Sentinel has a **script bridge**: Devanagari is romanised (with Hindi schwa dele
 scripts are folded to one phonetic key, so "खतौनी" and "khatauni" are the same feature. It adds
 consonant skeletons for spelling variation, character n-grams, and concept tokens that map
 "handpump", "हैंडपंप" and "चापाकल" together. The training examples cover formal Hindi, Hinglish,
-English and Bhojpuri/Awadhi. Cross-validated accuracy went from 0.56 to 0.88 with this. Per-language accuracy is on `/eval`;
+English and Bhojpuri/Awadhi. Cross-validated accuracy is 0.91 across 10 departments with this (0.56 before the bridge and added examples). Per-language accuracy is on `/eval`;
 dialect cases are the weakest slice and we say so.
 
 **Q: Is urgency AI?**

@@ -8,14 +8,14 @@
 
 | # | Data | File(s) in the repo | Origin | Volume |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Department and category taxonomy (CM Helpline 1076) | `config/domains/jansunwai_1076.yaml` | Team-written, modelled on the public Jansunwai / IGRS department structure | 6 departments, 26 categories |
+| 1 | Department and category taxonomy (CM Helpline 1076) | `config/domains/jansunwai_1076.yaml` | Team-written, modelled on the public Jansunwai / IGRS department structure | 10 departments, 41 categories |
 | 2 | Second domain taxonomy (UP Tourism) | `config/domains/up_tourism.yaml` | Team-written | 6 departments, 20 categories |
-| 3 | Sentinel training examples | `examples:` blocks in the two YAML files | Team-written (Hindi, Hinglish, Awadhi, Bhojpuri, English; no district names) | 167 (1076), 120 (Tourism) |
+| 3 | Sentinel training examples | `examples:` blocks in the two YAML files | Team-written (Hindi, Hinglish, Awadhi, Bhojpuri, English; no district names) | 257 (1076), 120 (Tourism) |
 | 4 | District boundaries for the heatmap | `backend/assets/up_districts.geojson` | Simplified public boundary file, bundled for offline use | 75 districts |
 | 5 | Place-name gazetteer | `backend/app/services/geo_gazetteer.py` | Team-curated Latin and Devanagari spellings, including renamed districts (Prayagraj, Ayodhya) | 75 districts + seeded blocks |
 | 6 | Reference districts and blocks | `backend/scripts/seed_db.py` | Team-written; LGD codes are **placeholders** (`PLACEHOLDER_LGD_*`) | 5 districts, 12 blocks |
 | 7 | Gold evaluation set | `eval/gold_set.jsonl` (`eval/build_gold_set.py`) | Synthetic, generated from team-written templates | 150 cases |
-| 8 | Adversarial stress set | `eval/stress_set.jsonl` | Team-written by hand after the training examples were frozen | 52 cases |
+| 8 | Adversarial stress set | `eval/stress_set.jsonl` | Team-written by hand after the training examples were frozen | 56 cases |
 | 9 | Demo corpus | generated at seed time by `backend/scripts/seed_demo.py` (not stored as a file) | Synthetic | 1,500 complaints + officer replies, citizen outcomes, AI-call traces |
 
 There are **no audio recordings, no photographs and no scraped or downloaded grievance records** in the repository.
@@ -45,12 +45,12 @@ There are **no audio recordings, no photographs and no scraped or downloaded gri
 - **Limitation:** the templates are keyword-rich, so every method scores high, including the keyword baseline. See `03_eval_plan.md`.
 
 ### 2.5 Adversarial stress set (source 8)
-- **What:** 52 hard cases: paraphrases without template keywords (33), misleading cues (7), typos (2), injection attempts (4) and requests outside the taxonomy (6). Each record has `kind` and `provenance` fields.
+- **What:** 56 hard cases: paraphrases without template keywords (37, covering all 10 departments), misleading cues (7), typos (2), injection attempts (4) and requests outside the taxonomy (6). Each record has `kind` and `provenance` fields.
 - **Rule:** written after the training examples were frozen and never used to tune them. One case (STRESS-014) has 0.45 word overlap with a training example; it is disclosed rather than reworded.
 
 ### 2.6 Demo corpus (source 9)
 - **What:** `npm start -- --seed` (or `cd backend; python -m scripts.seed_demo`) resets the application tables and generates, deterministically:
-  - 1,500 synthetic complaints across the 6 departments and all 75 districts, in text, voice and photo modes. Voice and photo records carry **synthetic** transcripts, transcription confidences and evidence tags; no audio or image file exists behind them;
+  - 1,500 synthetic complaints across the 10 departments and all 75 districts, in text, voice and photo modes. Voice and photo records carry **synthetic** transcripts, transcription confidences and evidence tags; no audio or image file exists behind them;
   - a 47-complaint duplicate cluster (a broken handpump in Ward 12, Lucknow) that also triggers the 48-hour spike alert;
   - synthetic officer replies (specific and stock) and citizen confirmations and reopenings, so the disposal-quality panel has data;
   - 24 hours of AI-call traces for the cost meter, and one evaluation run.
@@ -70,5 +70,5 @@ There are **no audio recordings, no photographs and no scraped or downloaded gri
 ## 5. Planned, not done
 - **Real annotated 1076 tickets**, under a data-sharing agreement, to replace the synthetic gold set (same file format).
 - **Verified LGD district and block codes** from `lgdirectory.gov.in`, and the boundary file's source and licence cited.
-- **More Awadhi examples**: Awadhi is the weakest language slice (53% auto-route coverage on the gold set).
+- **More Awadhi examples**: Awadhi is the weakest language slice (70.0% auto-route coverage on the gold set).
 - **A consented audio set** of telephony-quality Awadhi and Bhojpuri recordings to measure ASR accuracy.

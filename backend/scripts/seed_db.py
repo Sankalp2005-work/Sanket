@@ -1,7 +1,7 @@
 """Idempotent seed script for Phase 3 core reference data.
 
 Seeds:
-- 6 departments under domain='jansunwai_1076'
+- 10 departments under domain='jansunwai_1076'
 - 5 UP demo districts (LGD codes marked PLACEHOLDER_LGD_* until verified)
 - 12 blocks (2-3 per district, LGD codes marked PLACEHOLDER_LGD_*)
 """
@@ -46,6 +46,30 @@ DEPARTMENTS_DATA = [
     {
         "name": "Revenue & Land Records",
         "code": "REVENUE_DM",
+        "domain": "jansunwai_1076",
+        "taxonomy_version": "1.0",
+    },
+    {
+        "name": "UP Police (Law & Order)",
+        "code": "POLICE_UP",
+        "domain": "jansunwai_1076",
+        "taxonomy_version": "1.0",
+    },
+    {
+        "name": "Social Welfare (Pensions & Scholarships)",
+        "code": "SOCIAL_WELFARE",
+        "domain": "jansunwai_1076",
+        "taxonomy_version": "1.0",
+    },
+    {
+        "name": "Urban Local Bodies (Nagar Nigam / Palika)",
+        "code": "NAGAR_NIGAM",
+        "domain": "jansunwai_1076",
+        "taxonomy_version": "1.0",
+    },
+    {
+        "name": "Rural Development (PM Awas, MGNREGA, Panchayat)",
+        "code": "RURAL_DEV",
         "domain": "jansunwai_1076",
         "taxonomy_version": "1.0",
     },

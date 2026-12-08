@@ -74,7 +74,7 @@ Prepare before judging: note one **auto-routed** ticket ID (dashboard, status fi
 | L4 | Citizen says no | **LIVE** | **नहीं · No** → pick a reason (e.g. *no one visited*) → optional comment with a phone number → **Reopen** | Status *reopened*; back on the ticket, the audit timeline shows `reopened` (actor `citizen`) with the phone number redacted. |
 | L5 | Resolve again and confirm | **LIVE** | Repeat L2 → `/track` → **हाँ, हल हो गई · Yes, solved** | Status **Closed**. Say: *"Only the citizen's yes closes a complaint. There is exactly one function in the code that can do it, and a test enforces that."* |
 | L6 | Dashboard → **Disposal quality** panel | **PRE-SEEDED** | `/dashboard`, top | Replies graded, flagged share, copy-paste stock replies, reopen rate, per-department bars and the most repeated stock replies. Say it is **synthetic seed data** showing the analysis, not a finding. |
-| L7 | `/eval` → **Stress test** card | **PRE-SEEDED** | `/eval`, Trust layer | 52 hard cases: top-1 0.87 / top-3 0.96, 26/27 correct among auto-routed, 6/6 out-of-scope and 4/4 injections held for review, misses listed (STRESS-009 is the ambulance-road case). |
+| L7 | `/eval` → **Stress test** card | **PRE-SEEDED** | `/eval`, Trust layer | 56 hard cases: top-1 0.86 / top-3 0.94, 27/28 correct among auto-routed, 6/6 out-of-scope and 4/4 injections held for review, misses listed (STRESS-009 is the ambulance-road case). |
 
 ## Sahayak 24×7: the citizen calls the AI (added 8 Dec)
 

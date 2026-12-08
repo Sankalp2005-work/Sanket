@@ -85,9 +85,9 @@ reopened | closed`) and cluster links; per-field confidences live in `grievance_
 (raw model value plus the value after dual-key, which is what gates).
 
 ### 2.5 Offline Sentinel (`services/sentinel.py`, `services/text_norm.py`)
-- **What it does:** a small local classifier over department × category, trained in about a second from the `examples:` in the domain YAML (167 for 1076, 120 for Tourism). It is the second key and the offline fallback.
+- **What it does:** a small local classifier over department × category, trained in about a second from the `examples:` in the domain YAML (257 for 1076 across 10 departments, 120 for Tourism). It is the second key and the offline fallback.
 - **Features:** TF-IDF over words, **phonetic words and bigrams that bridge scripts** (Devanagari romanised with Hindi schwa deletion, then folded: aa→a, w→v, z→j, ph→f, c→k), consonant skeletons for spelling variation, character 3–4-grams on the phonetic key, and civic concept tokens ("handpump", "हैंडपंप", "चापाकल" → one concept). One stop-list covers both scripts.
-- **Model:** multinomial logistic regression, **temperature-scaled on out-of-fold logits** so its probabilities are calibrated on data it did not train on. 5-fold accuracy 0.88 (1076), 0.71 (Tourism).
+- **Model:** multinomial logistic regression, **temperature-scaled on out-of-fold logits** so its probabilities are calibrated on data it did not train on. 5-fold accuracy 0.91 (1076), 0.71 (Tourism).
 - **Explanations:** leave-one-word-out evidence in log-odds, shown as chips in the UI.
 
 ### 2.6 District Gazetteer (`services/geo_gazetteer.py`)
@@ -99,8 +99,8 @@ reopened | closed`) and cluster links; per-field confidences live in `grievance_
 - **Injection guard (`services/injection_guard.py`):** deterministic patterns in English, Hinglish and Hindi (override instructions, role reassignment, prompt probing, output tampering, markup). When it fires, department and category confidence are capped at 0.20 on both the LLM and offline paths, and the audit log records `prompt_injection_suspected` (actor `guard`). A plain request like "please send this to the electricity department" does not fire.
 
 ### 2.8 Urgency + SLA (`services/urgency_model.py`)
-- **What it does:** transparent rules. Four keyword tiers (critical safety/health → U5 with 1-day SLA; high → U4, ≤ 2 days; medium → U3; routine → U2) plus each department's `default_urgency_prior` and `default_sla_days` from YAML. Every score lists the signals it matched (e.g. `["ganda paani", "handpump", "3 mahine"]`).
-- **Why rules:** explainable to officers today. A learned model needs real 1076 resolution timestamps, which is a partnership item. Gold-set MAE: 0.43.
+- **What it does:** transparent rules (`rule_based_v2`). Whole-word and stem-matched keyword tiers (safety signals + critical safety/health → U5 with 1-day SLA; high → U4, ≤ 2 days; medium → U3; routine → U2) plus each department's `default_urgency_prior` and `default_sla_days` from YAML. Every score lists the signals it matched (e.g. `["ganda paani", "handpump", "3 mahine"]`). Safety signals (violence, threats, harassment, floods, trapped people, sudden deaths, snake bites — excluding administrative widow-pension/certificate/relief claims) force officer review and show the 112 emergency number across `/intake`, `/track`, `/dashboard/:id`, and Sahayak.
+- **Why rules:** explainable to officers today. A learned model needs real 1076 resolution timestamps, which is a partnership item. Gold-set MAE: 0.37.
 
 ### 2.9 Router & Abstention Gate (`services/router.py`)
 - `overall = min(department, category, district [, transcription] [, vision])`, using the dual-key-adjusted values. Auto-route if `overall ≥ abstention_threshold` (0.78 for 1076, 0.75 for Tourism); otherwise abstain.
@@ -151,7 +151,7 @@ departments:
         - "गांव का इकलौता इंडिया मार्क हैंडपंप खराब है, मिस्त्री नहीं आया"
         - "टोला वाला चापाकल महीना भर से बेकार पड़ल बा, मिस्त्री ना आइल"
         - "Public hand pump handle is broken and nobody has come to repair it"
-  # … PWD_ROADS, UPPCL_POWER, HEALTH_CMO, EDUCATION_BSA, REVENUE_DM (6 departments, 26 categories)
+  # … PWD_ROADS, UPPCL_POWER, HEALTH_CMO, EDUCATION_BSA, REVENUE_DM, POLICE_UP, SOCIAL_WELFARE, NAGAR_NIGAM, RURAL_DEV (10 departments, 41 categories)
 ```
 
 `up_tourism.yaml` uses the same shape with threshold 0.75 and departments `TOURIST_FACILITIES`,
@@ -161,7 +161,7 @@ departments:
 Runs the 150-case gold set through the production engines (LLM + dual-key, or Sentinel when no LLM key)
 and stores top-1/top-3, coverage at ≥ 95% precision, ECE + reliability bins, risk-coverage, urgency MAE,
 cluster purity, p95 latency, ₹/1,000, per-language and per-district slices, dual-key statistics, and the
-52-case adversarial stress summary with the keyword baseline alongside. Details in `03_eval_plan.md`.
+56-case adversarial stress summary with the keyword baseline alongside. Details in `03_eval_plan.md`.
 
 ---
 

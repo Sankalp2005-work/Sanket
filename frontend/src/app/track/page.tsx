@@ -34,6 +34,7 @@ const STAGE_COLOR: Record<string, string> = {
   reopened: "var(--status-reopened)",
   closed: "var(--status-closed)",
   abstained: "var(--status-abstained)",
+  safety_alert: "var(--status-reopened)",
 };
 
 function fmtDate(iso: string | null): string {
@@ -46,6 +47,16 @@ function fmtDate(iso: string | null): string {
  * complaint is, the department's reply, and confirms the fix or reopens the ticket:
  * the online version of the 1076 feedback call.
  */
+const safetyBanner = {
+  padding: "12px 14px",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--status-reopened)",
+  backgroundColor: "var(--status-reopened-bg)",
+  color: "var(--status-reopened)",
+  fontWeight: 600,
+  fontSize: "0.9375rem",
+} as const;
+
 export default function TrackPage() {
   const params = useParams<{ ticketId?: string }>();
   const navigate = useNavigate();
@@ -162,6 +173,12 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
           <Field k="समय-सीमा · Due by" v={data.sla_due_at ? fmtDate(data.sla_due_at) : "—"} />
         </div>
       </section>
+
+      {data.timeline.some((e) => e.event === "safety_alert") && data.status !== "closed" && (
+        <div role="alert" data-testid="safety-alert" style={safetyBanner}>
+          🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
+        </div>
+      )}
 
       {data.timeline.length > 0 && (
         <section style={card} aria-label="Timeline">

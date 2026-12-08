@@ -61,8 +61,8 @@ secondary or self-reported, the table says so. Don't present those as facts in t
 |---|---|---|---|
 | **Nothing after routing.** No resolution, no citizen confirmation, no tracking | IGRS, CPGRAMS, SeeClickFix | UP's open political question is the *quality* of disposal, not routing speed. Ending the story at "routed" leaves out the part judges care about | **Built:** Resolution Integrity Check, citizen confirm/reopen, `/track`, disposal-quality panel |
 | **Untrusted text went to the LLM unfenced** | JanSaathi's security agent | A judge can type "ignore previous instructions" live. Without a defence that is a public failure | **Built:** fenced prompt, deterministic guard (Hindi, Hinglish, English), forced human review, `prompt_injection_suspected` audit |
-| **100% on an easy test set** | n/a | An expert judge distrusts 100% on synthetic templates | **Built:** 52-case adversarial stress set, reported on `/eval` with its misses |
-| **Offline model was weak** (56% cross-validated) | n/a | A weak second key can't credibly veto | **Fixed:** cross-script phonetic bridge + stop-list + 167 examples → **88% CV** (Tourism 45% → 71%) |
+| **100% on an easy test set** | n/a | An expert judge distrusts 100% on synthetic templates | **Built:** 56-case adversarial stress set, reported on `/eval` with its misses |
+| **Offline model was weak** (56% cross-validated) | n/a | A weak second key can't credibly veto | **Fixed:** cross-script phonetic bridge + stop-list + 257 examples across 10 departments → **91% CV** (Tourism 45% → 71%) |
 | **Devanagari block names unrecognised** | n/a | "चिनहट" didn't resolve to Lucknow | **Fixed:** phonetic matching against Latin block names |
 | **Old district names on screen** (Allahabad, Faizabad) | n/a | These are the UP government's own 2018 renames | **Fixed:** current names everywhere a person reads them |
 | 22-language voice via Bhashini | Samadhan Didi | Breadth of languages | **Not built.** Partnership item; say so (see §5) |

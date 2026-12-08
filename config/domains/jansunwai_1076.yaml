@@ -274,3 +274,154 @@ departments:
         - "पात्र गृहस्थी राशन कार्ड बनाने में कोटेदार और सचिव पैसे मांग रहे हैं"
         - "Ration dukaan mahine mein sirf do din khulti hai, galla poora nahi milta"
         - "Crop loss compensation after hailstorm not paid to small farmers in our village"
+
+  # --- Added 8 Dec 2026: the departments citizens most often reach 1076 for beyond the
+  # first six. Safety complaints (threats, harassment, violence) are also forced to an
+  # officer by the urgency rules, whatever the department.
+  - code: POLICE_UP
+    name: "UP Police (Law & Order)"
+    default_sla_days: 2
+    default_urgency_prior: 4
+    categories:
+      - "FIR Not Registered"
+      - "Police Misconduct"
+      - "Theft & Crime"
+      - "Threats & Harassment"
+    examples:
+      FIR Not Registered:
+        - "Thane mein FIR likhne se mana kar diya, daroga kehta hai samjhauta kar lo"
+        - "चोरी की रिपोर्ट थाने में दर्ज नहीं की जा रही, हफ्ते भर से चक्कर लगा रहा हूँ"
+        - "Police station refused to register my complaint and sent me back twice"
+        - "थानाध्यक्ष एफआईआर दर्ज करने के बदले पैसे मांग रहे हैं"
+        - "Mukadma darj nahi ho raha, police chowki wale kehte hain upar se aadesh lao"
+        - "थाना में रपट न लिखल गइल, दरोगा भगा दिहलें"
+      Police Misconduct:
+        - "Police sipahi ne bina wajah thappad maara aur gaali di, thane ki shikayat leni hai"
+        - "पुलिस वाले ठेले वालों से रोज़ अवैध वसूली करते हैं"
+        - "Police constable demanded a bribe to release my seized motorcycle at the thana"
+        - "चौकी प्रभारी विपक्षी पार्टी से मिलकर मुझे ही झूठे केस में फंसाने की धमकी देते हैं"
+        - "Daroga ji police jaanch mein ek paksh ki taraf se kaam kar rahe hain"
+        - "Traffic police challan ke naam par bina raseed paise le rahe hain"
+      Theft & Crime:
+        - "Ghar ka tala tod kar gehne aur nakdi chori ho gayi, police thane mein koi suraag nahi"
+        - "मोहल्ले में रोज़ रात को बाइक चोरी हो रही है, पुलिस गश्त नहीं होती"
+        - "My mobile phone was snatched near the bus stand, police took no action"
+        - "गांव में अवैध शराब खुलेआम बिक रही है, पुलिस कार्रवाई नहीं कर रही"
+        - "Cyber thagi hui, cyber police cell mein online fraud ki FIR nahi likhi ja rahi"
+        - "Jua aur sattebaazi ka adda chal raha hai mohalle mein, police chowki ko pata hai"
+      Threats & Harassment:
+        - "Padosi jaan se maarne ki dhamki de rahe hain, police turant madad kare"
+        - "कॉलेज जाते समय लड़कियों से मनचले छेड़खानी करते हैं, महिला पुलिस गश्त लगाए"
+        - "Dabang log maar peet karte hain aur jaan se maarne ki dhamki dete hain"
+        - "A man keeps stalking and harassing my daughter, police complaint needs urgent action"
+        - "ससुराल वाले दहेज के लिए मारपीट और प्रताड़ित कर रहे हैं, थाने में सुनवाई हो"
+        - "Raat mein sharabi gali mein hungama aur maarpeet karte hain, police chowki dhyan de"
+
+  - code: SOCIAL_WELFARE
+    name: "Social Welfare (Pensions & Scholarships)"
+    default_sla_days: 10
+    default_urgency_prior: 2
+    categories:
+      - "Old Age Pension"
+      - "Widow Pension"
+      - "Disability Pension"
+      - "Scholarship"
+    examples:
+      Old Age Pension:
+        - "Vridhavastha pension aath mahine se khate mein nahi aayi"
+        - "वृद्धावस्था पेंशन का आवेदन एक साल से लंबित है, सत्यापन नहीं हुआ"
+        - "My 72 year old father's old age pension stopped after Aadhaar seeding"
+        - "बुढ़ापा पेंशन बंद हो गई, ब्लॉक पर कहते हैं ऑनलाइन देखो"
+        - "Budhapa pension ke liye form bhara tha, list mein naam nahi bheja"
+        - "हमार माई के पेंसन छह महीना से ना आइल"
+      Widow Pension:
+        - "Vidhwa pension ke liye do saal se chakkar laga rahi hoon, abhi tak shuru nahi hui"
+        - "निराश्रित महिला पेंशन की किस्त पिछले तीन क्वार्टर से नहीं आई"
+        - "Widow pension application rejected saying documents incomplete, but all were attached"
+        - "विधवा पेंशन पास हो गई पर खाते में पैसा नहीं आ रहा"
+        - "Vidhwa pension ka paisa kisi aur ke khate mein ja raha hai"
+        - "Destitute women pension stopped without any notice"
+      Disability Pension:
+        - "Divyang pension ke liye praman patra hai phir bhi pension nahi mil rahi"
+        - "दिव्यांग पेंशन का पैसा छह महीने से नहीं आया"
+        - "Disability certificate issued but disability pension not started yet"
+        - "विकलांग भाई को ट्राइसाइकिल और पेंशन दोनों नहीं मिले"
+        - "Viklang pension band ho gayi, CMO se dobara praman patra banwane ko kaha"
+        - "Handicapped pension portal shows pending at district level for months"
+      Scholarship:
+        - "Chhatravritti ka form bharne ke baad bhi paisa nahi aaya, college fees nahi bhar paa raha"
+        - "दशमोत्तर छात्रवृत्ति का भुगतान अब तक नहीं हुआ"
+        - "Post-matric scholarship rejected due to a data mismatch that is not my fault"
+        - "छात्रवृत्ति पोर्टल पर आवेदन संस्थान स्तर पर अटका है"
+        - "Scholarship ki kist sirf aadhi aayi, baaki ka koi jawab nahi"
+        - "Post-matric scholarship fee reimbursement for SC students not credited this year"
+
+  - code: NAGAR_NIGAM
+    name: "Urban Local Bodies (Nagar Nigam / Palika)"
+    default_sla_days: 3
+    default_urgency_prior: 2
+    categories:
+      - "Garbage Collection"
+      - "Street Cleaning"
+      - "Stray Animals"
+      - "Public Toilets"
+    examples:
+      Garbage Collection:
+        - "Nagar nigam ki kooda gaadi das din se kachra uthane nahi aayi, dher laga hai"
+        - "नगर पालिका की कूड़ा गाड़ी रोज़ नहीं आती, मोहल्ले में कचरा फैला है"
+        - "Garbage has not been collected by nagar nigam from our colony for a week"
+        - "मोहल्ले के कूड़ाघर से कचरा महीनों से नहीं उठा, नगर निगम गाड़ी नहीं भेजता"
+        - "Door to door kooda collection ka paisa lete hain par nagar nigam ki gaadi aati nahi"
+        - "Overflowing garbage dump next to the market needs municipal kooda collection"
+      Street Cleaning:
+        - "Nagar nigam ka safai karmi hafte bhar se jhaadu lagane nahi aaya"
+        - "वार्ड में नगर पालिका के सफाई कर्मचारी सिर्फ हाज़िरी लगाकर चले जाते हैं"
+        - "Municipal sanitation worker never sweeps our ward lanes, garbage piles up"
+        - "नगर पालिका की ओर से गली में झाड़ू और सफाई नहीं हुई"
+        - "Nagar nigam ke safai karmi gali mein kachra aur dhool saaf karne nahi aate"
+        - "Municipal street cleaning has stopped in our ward, plastic garbage everywhere"
+      Stray Animals:
+        - "Galiyon mein aawara kutte bachchon ko kaat rahe hain, nagar nigam pakad nahi raha"
+        - "नगर निगम क्षेत्र में छुट्टा सांड़ घूमते हैं, कई लोग घायल हो चुके हैं"
+        - "Stray cattle menace on municipal roads causes accidents, nagar nigam must catch them"
+        - "आवारा कुत्तों का झुंड रात में हमला करता है, नगर पालिका पकड़ती नहीं"
+        - "Bandaron aur aawara kutto ka aatank hai mohalle mein, nagar nigam pakadwaye"
+        - "Stray dog menace in our municipal ward, nagar nigam has no dog squad"
+      Public Toilets:
+        - "Nagar nigam ke sulabh shauchalay ki safai nahi hoti aur taala laga rehta hai"
+        - "सार्वजनिक शौचालय गंदा पड़ा है, नगर पालिका सफाई नहीं कराती"
+        - "Municipal public toilet near the bus stand is locked and dirty"
+        - "बाज़ार में नगर निगम ने महिलाओं के लिए कोई सार्वजनिक शौचालय नहीं बनवाया"
+        - "Sulabh community toilet ki safai band hai, nagar nigam dhyan de"
+        - "Municipal public urinal is dirty and has no safai by nagar nigam"
+
+  - code: RURAL_DEV
+    name: "Rural Development (PM Awas, MGNREGA, Panchayat)"
+    default_sla_days: 10
+    default_urgency_prior: 2
+    categories:
+      - "PM Awas Yojana"
+      - "MGNREGA Wages"
+      - "Gram Panchayat Works"
+    examples:
+      PM Awas Yojana:
+        - "PM awas ki pehli kist aayi, doosri kist ke liye sachiv paise maang raha hai"
+        - "प्रधानमंत्री आवास की सूची में पात्र होते हुए भी नाम नहीं जोड़ा गया"
+        - "PM awas housing scheme installment stuck after the first payment, house half built"
+        - "आवास योजना में अपात्र लोगों को घर मिला, गरीब छूट गए"
+        - "Awas ka paisa aaya par jiyo tagging nahi hui to agli kist ruki hai"
+        - "हमार कच्चा घर गिरे वाला बा, ग्राम पंचायत आवास खातिर कई बार आवेदन कइलीं"
+      MGNREGA Wages:
+        - "Manrega mein kaam kiya par teen mahine se mazdoori nahi mili"
+        - "मनरेगा जॉब कार्ड बना है पर काम नहीं दिया जाता"
+        - "MGNREGA wages not paid for the pond digging work we did in summer"
+        - "मनरेगा में फर्जी हाज़िरी लगाकर प्रधान पैसा निकाल रहा है"
+        - "Job card pradhan ke paas jama hai, humein dete hi nahi"
+        - "MGNREGA rozgar guarantee ka bhugtan kisi aur ke khate mein chala gaya"
+      Gram Panchayat Works:
+        - "Gram panchayat mein kharanja ka kaam sirf kaagaz par hua hai"
+        - "पंचायत भवन बना नहीं पर पूरा भुगतान हो गया"
+        - "Village solar lights installed by the gram panchayat stopped working within a month"
+        - "प्रधान गांव के विकास कार्यों का हिसाब नहीं देता, खुली बैठक नहीं होती"
+        - "Swachh Bharat mission gram panchayat shauchalay ka paisa pradhan ne nahi diya"
+        - "Gram panchayat ne gali ki naali aadhi banakar chhod di"

@@ -19,7 +19,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 WEB = f"http://localhost:{os.environ.get('SANKET_WEB_PORT', '3000')}"
-API, PORT = "http://127.0.0.1:8001", 9333
+API, PORT = os.environ.get("SANKET_API_URL", "http://127.0.0.1:8001").rstrip("/"), 9333
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="sanket-ui-"))
 SHOTS.mkdir(parents=True, exist_ok=True)
 PROFILE = Path(tempfile.mkdtemp(prefix="sanket-edge-"))  # throwaway browser profile
@@ -124,7 +124,7 @@ async def verify_number(p, ticket, phone):
         found = [re.search(r"\b(\d{6})\b", i["text"]) for i in items if i["direction"] == "out"]
         code = next((m.group(1) for m in reversed(found) if m), None)
         await asyncio.sleep(0.4)
-    if not code:
+    if not code or not await p.wait_text("Code sent on WhatsApp", 10):
         return False
     await p.type_into('input[aria-label="One-time code"]', code)
     await p.wait_enabled("Verify", 5)
@@ -179,6 +179,9 @@ async def main():
             ok = await p.wait_text("Prompt-injection guard", 10)
             await asyncio.sleep(0.4); await p.shot("08_intake_injection")
             check("intake: injection alert shown live", ok)
+            await p.type_into("textarea", "Lucknow mein padosi jaan se maarne ki dhamki de raha hai")
+            ok = await p.wait_text("112", 10)
+            check("intake: safety alert (112) shown live", ok)
             await p.type_into("textarea", "हमार खतौनी में नाम गलत चढ़ा बा, लेखपाल सुनत नाहीं")
             ok = await p.wait_text("Revenue", 10)
             check("intake: Devanagari Bhojpuri → Revenue", ok)

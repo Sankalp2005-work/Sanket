@@ -9,7 +9,7 @@
 | Risk | Likelihood | Impact | Built Mitigation |
 | :--- | :--- | :--- | :--- |
 | **Silent misrouting** (wrong department/district adds 15+ days) | High without a gate | High | **Two keys + abstention:** auto-route only if the weakest of department, category and district confidence clears the YAML threshold (0.78 for 1076) **and** the offline Sentinel does not confidently prefer another department. Everything else goes to an officer with suggestions pre-filled. |
-| **Overconfident model** (the gate trusts a number that isn't honest) | Medium | High | **Measured calibration:** ECE, reliability diagram and coverage-precision curve on `/eval`; Sentinel is temperature-scaled on out-of-fold data. Gold-set ECE 0.018. |
+| **Overconfident model** (the gate trusts a number that isn't honest) | Medium | High | **Measured calibration:** ECE, reliability diagram and coverage-precision curve on `/eval`; Sentinel is temperature-scaled on out-of-fold data. Gold-set ECE 0.017. |
 | **Citizen PII leakage** (Aadhaar/phone to an external LLM, logs or embeddings) | Medium | Critical (DPDP Act) | **Local redaction before storage and before any model:** Aadhaar, phone numbers and names replaced with typed placeholders. Citizen comments on `/track` are redacted too. EXIF stripped from photos. |
 | **The voice agent says something wrong or leaks data** (Sahayak 24×7) | Possible | Medium | It sees only the PII-free tracking view plus department guidance, never the complaint text; replies are limited to those facts (no invented dates or promises); messages and history are redacted and injection-checked; it cannot route, close or reopen; it says it is an AI; offline templates when the LLM fails. Added details are redacted, capped at 5 and audited. |
 | **Speech leaves the device before redaction** (browser dictation, Sahayak, hosted Whisper) | Certain when voice is used | Medium | Disclosed on the Voice tab (Edge → Microsoft, Chrome → Google; audio clips → the configured ASR provider), with a prompt not to say Aadhaar or phone numbers aloud. The transcript is redacted before storage and before the LLM. Production: a self-hosted ASR (IndicConformer) inside the state data centre. |
@@ -20,6 +20,7 @@
 | **Language inequity** (Awadhi/Bhojpuri speakers served worse) | High | High | Cross-script phonetic bridge and dialect examples in training; per-language slices on `/eval`. Awadhi is currently the weakest slice (see §3). |
 | **District inequity** | Medium | Medium-High | Per-district accuracy and coverage on `/eval`; all 75 districts in the gazetteer, including renamed ones. |
 | **Outage turns into silent failure** | Medium | High | Offline Sentinel classifies behind the same gate; voice/photo provider failures send the ticket to an officer instead of dropping it. |
+| **Safety / physical-danger complaint delayed by auto-routing** | Low-Medium | Critical | **Safety-alert hold (`rule_based_v2`):** violence, threats, harassment, floods, trapped people, snake bites and life-threatening hazards score U5 / 1-day SLA, never auto-route (audited `safety_alert`), and show the **112** emergency number live on `/intake`, `/track`, `/dashboard/:id` and Sahayak. |
 
 ---
 
@@ -74,7 +75,7 @@
 
 ### Language
 - **Measured on every eval run:** top-1, top-3, auto-route coverage and precision per language.
-- **Current (offline Sentinel, gold set):** precision on auto-routed cases is 100% in every language; coverage is Hindi 100%, English 83%, Bhojpuri 70%, **Awadhi 53%**. The gap shows up as more officer review for Awadhi speakers, not as misrouting. That is the intended failure mode, but it is still a service gap.
+- **Current (offline Sentinel, gold set):** precision on auto-routed cases is 100% in every language; coverage is Hindi 100%, English 96.7%, Bhojpuri 73.3%, **Awadhi 70.0%**. The gap shows up as more officer review for Awadhi speakers, not as misrouting. That is the intended failure mode, but it is still a service gap.
 - **Policy:** if a language's coverage is more than 20 points below Hindi, or its precision drops below 95%, add dialect examples to the YAML (Sentinel retrains automatically) before widening automation. Awadhi currently meets the trigger; more Awadhi examples are the next data task.
 
 ### District
@@ -114,7 +115,7 @@
 
 ## 6. Limitations & Honest Unknowns
 
-- **Evaluation data is synthetic:** the 150-case gold set comes from team-written templates and saturates; the 52-case stress set is harder but also team-written. Real annotated 1076 tickets are needed for production claims. All 1,500 demo complaints, and the seeded officer replies and citizen outcomes, are synthetic.
+- **Evaluation data is synthetic:** the 150-case gold set comes from team-written templates and saturates; the 56-case stress set is harder but also team-written. Real annotated 1076 tickets are needed for production claims. All 1,500 demo complaints, and the seeded officer replies and citizen outcomes, are synthetic.
 - **LLM + dual-key not yet measured end to end:** the reported numbers are the offline Sentinel's; the harness re-runs the full pipeline when an LLM key is configured.
 - **ASR on real telephony audio:** 8 kHz call audio, background noise and code-switching will lower ASR accuracy; low ASR confidence sends the ticket to an officer.
 - **Urgency is rule-based:** transparent but not learned; a learned model needs resolution timestamps.

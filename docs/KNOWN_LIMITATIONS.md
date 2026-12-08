@@ -26,7 +26,7 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - `audit_log` immutability is enforced at both SQLAlchemy ORM (`before_update`/`before_delete`) and PostgreSQL trigger (`trg_audit_log_append_only`) levels. Separating a non-superuser PostgreSQL application role with `REVOKE UPDATE, DELETE` is recommended for production deployment.
 
 7. **Offline Sentinel model and dual-key verification (added 2026-12-07):**
-   - Sentinel is trained on team-written synthetic examples in `config/domains/*.yaml` (167 for `jansunwai_1076`, 120 for `up_tourism`; max word overlap with any gold case 0.30). It is a second key and an offline fallback, not a replacement for the LLM; its standalone accuracy and calibration are reported separately on `/eval`.
+   - Sentinel is trained on team-written synthetic examples in `config/domains/*.yaml` (257 across 10 departments for `jansunwai_1076`, 120 for `up_tourism`; max word overlap with any gold case 0.27). It is a second key and an offline fallback, not a replacement for the LLM; its standalone accuracy and calibration are reported separately on `/eval`.
    - Dual-key verification only vetoes when Sentinel is at least 0.50 confident in a *different* department. When Sentinel has no in-vocabulary signal or is unsure, the LLM decision stands and the audit log records `dual_key_unverified`.
    - The fallback runs only when the LLM is unreachable. A reachable LLM that returns invalid output twice still abstains.
    - District gazetteer confidences (0.95 explicit, 0.85 via block, 0.40 ambiguous) are a documented rule-based policy, not learned. Everyday-word aliases ("basti", Latin "banda") need a district cue ("jila", "जिला", "district") nearby.
@@ -40,7 +40,7 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - The guard runs on both the LLM path and the offline Sentinel path (the second was missing until the 8 Dec end-to-end run caught it).
 
 9. **Adversarial stress set (added 2026-12-07):**
-   - `eval/stress_set.jsonl` (52 cases) is team-written, so it reflects what we thought was hard. It was written after the training examples were frozen and is not used to tune them, but one case (STRESS-014) has 0.45 word overlap with a training example. Disclosed rather than reworded.
+   - `eval/stress_set.jsonl` (56 cases) is team-written, so it reflects what we thought was hard. It was written after the training examples were frozen and is not used to tune them, but one case (STRESS-014) has 0.45 word overlap with a training example. Disclosed rather than reworded.
    - It measures Sentinel alone. With an LLM key, the dual-key result on it is not yet reported.
 
 10. **Closing the loop (added 2026-12-07):**

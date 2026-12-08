@@ -336,6 +336,8 @@ _TIMELINE = {
     "resolved": ("Department reported it resolved", "विभाग ने समाधान की सूचना दी"),
     "reopened": ("Reopened on your feedback", "आपकी प्रतिक्रिया पर पुनः खोली गई"),
     "closed": ("Closed after your confirmation", "आपकी पुष्टि के बाद बंद"),
+    "safety_alert": ("Marked urgent for your safety: an officer acts now. In danger? Call 112.",
+                     "आपकी सुरक्षा के लिए तुरंत अधिकारी को भेजी गई। खतरा हो तो 112 पर कॉल करें।"),
     "citizen_added_detail": ("You added details for the officer via Sahayak", "सहायक के ज़रिए आपने अधिकारी के लिए जानकारी जोड़ी"),
 }
 

@@ -223,3 +223,23 @@ def test_romanised_hindi_courtesies_get_hindi_replies():
     for msg in ("dhanyavaad", "shukriya", "theek hai", "namaste"):
         assert sahayak.reply_language(msg) == "hi", msg
     assert sahayak.reply_language("Thank you") == "en"
+
+
+def test_safety_signal_in_message_prepends_112_advice():
+    gid, _ = _grievance()
+    with get_session_factory()() as db:
+        g = db.get(Grievance, gid)
+        hi_turn = sahayak.converse(db, g, "Padosi maar peet aur jaan se maarne ki dhamki de raha hai")
+        assert hi_turn.language == "hi" and hi_turn.reply.startswith("अगर किसी की जान या सुरक्षा को खतरा है तो अभी 112 पर कॉल करें।")
+
+        en_turn = sahayak.converse(db, g, "Someone is attacking our house right now")
+        assert en_turn.language == "en" and en_turn.reply.startswith("If anyone is in danger, call 112 now.")
+
+        # Even if LLM answers without mentioning 112, converse() prepends the emergency advice.
+        stub = StubLLM(json.dumps({"reply": "Your complaint is under review.", "note": None}))
+        llm_turn = sahayak.converse(db, g, "Someone is attacking us, please help", clients=[stub])
+        assert llm_turn.reply.startswith("If anyone is in danger, call 112 now.")
+
+        # Administrative widow-pension query must not falsely trigger 112.
+        safe_turn = sahayak.converse(db, g, "Pati ki maut ke baad vidhwa pension kab tak milegi?")
+        assert "112" not in safe_turn.reply

@@ -24,7 +24,7 @@
 - **Location & Eligibility:** Based in Uttar Pradesh (fully eligible under UP resident/student criteria)  
 - **Core Roles:**
   - **Speech & Multimodal AI Pipeline:** Owning the `Whisper large-v3` / `IndicConformer` ASR integration, Awadhi/Bhojpuri dialect normalization, browser dictation path, and the vision-model civic evidence tagging pipeline (Qwen on Groq).
-  - **ML Modeling & Evaluation Harness:** Building the offline Sentinel classifier (phonetic cross-script TF-IDF + logistic regression, temperature-calibrated), tuning `BGE-M3` + `HDBSCAN` duplicate clustering, and running the evaluation harness: 150-case gold set, 52-case adversarial stress set, calibration and per-language equity slices.
+  - **ML Modeling & Evaluation Harness:** Building the offline Sentinel classifier (phonetic cross-script TF-IDF + logistic regression, temperature-calibrated), tuning `BGE-M3` + `HDBSCAN` duplicate clustering, and running the evaluation harness: 150-case gold set, 56-case adversarial stress set, calibration and per-language equity slices.
 - **Relevant Experience:**
   - Experienced in building **scalable AI/ML and full-stack applications**, spanning end-to-end data pipelines, speech/NLP inference services, vector retrieval, and production-ready web APIs.
   - Hands-on background in taking machine learning models from experimentation to low-latency, observable deployments with strict evaluation and cost tracking.
@@ -38,8 +38,8 @@
 Shipping a multimodal AI system in 24 hours requires ruthless scope discipline and pre-hackathon preparation:
 
 ### Technical Preparation Done in Advance (Research & Design, Not Pre-Built Solution)
-- **Public Reference Data Curated:** a Jansunwai-style 6-department, 26-category taxonomy in YAML; a 75-district gazetteer (Latin and Devanagari, including renamed districts) and an offline boundary file. Block-level LGD codes are placeholders until verified against `lgdirectory.gov.in`.
-- **Evaluation Sets Designed:** the stratified 150-case gold set (6 departments × 5 districts, 51 edge cases) and a separate 52-case adversarial stress set (paraphrases, misleading cues, injections, out-of-scope requests).
+- **Public Reference Data Curated:** a Jansunwai-style 10-department, 41-category taxonomy in YAML; a 75-district gazetteer (Latin and Devanagari, including renamed districts) and an offline boundary file. Block-level LGD codes are placeholders until verified against `lgdirectory.gov.in`.
+- **Evaluation Sets Designed:** the stratified 150-case gold set (6 core departments × 5 districts, 51 edge cases) and a separate 56-case adversarial stress set (paraphrases across all 10 departments, misleading cues, injections, out-of-scope requests).
 - **Boilerplate Familiarity:** Proven stack (`FastAPI` + `Pydantic` + `PostgreSQL/pgvector` + `React`/`Vite` + `Leaflet` + `Langfuse`) with zero unfamiliar frameworks.
 
 ### 24-Hour Build Strategy

@@ -61,13 +61,20 @@ class GrievanceCreateResponse(BaseModel):
     abstention_reason: Optional[str] = None
     # The ticket as digits only, for the phone line keypad (see services/phone_code.py).
     phone_code: Optional[str] = None
+    # Set when the complaint mentions a threat to someone's safety: show the 112 advice.
+    safety_alert: Optional[str] = None
 
     @model_validator(mode="after")
-    def _fill_phone_code(self) -> "GrievanceCreateResponse":
+    def _fill_derived(self) -> "GrievanceCreateResponse":
         if self.phone_code is None:
             from app.services.phone_code import phone_code
 
             self.phone_code = phone_code(self.ticket_id)
+        if self.safety_alert is None and self.redacted_text:
+            from app.services.urgency_model import SAFETY_ADVICE_EN, SAFETY_ADVICE_HI, safety_signals
+
+            if safety_signals(self.redacted_text):
+                self.safety_alert = f"{SAFETY_ADVICE_HI} {SAFETY_ADVICE_EN}"
         return self
 
 

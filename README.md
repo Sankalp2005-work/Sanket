@@ -51,8 +51,9 @@ substance, and **only the citizen can close the complaint**.
 | 📞 **Sahayak 24×7, the citizen's AI helpline** | After filing, the citizen opens a voice call with the ticket number (no login, no phone number). They ask in Hindi or English what happens next, by when and what to do meanwhile; the agent answers aloud from the ticket's public facts and per-department guidance, never the complaint text. New details they give (a landmark, how many households) are redacted and added for the officer. Works with Groq (fallback model on failure) or fully offline. | `/sahayak`, "Talk to Sahayak" on the receipt and on `/track/:ticket` |
 | 💬 **WhatsApp, phone line and OTP, free for the demo** | The citizen links a complaint on WhatsApp (`START <ticket>`), gets every status change, replies `1`/`2` to confirm or reopen a fix and asks questions answered by Sahayak. Before confirming, reopening or adding details they verify their number with a one-time code sent on WhatsApp (no SMS, so no DLT). A Twilio trial line lets Sahayak talk by phone in Hindi. Numbers are hashed and encrypted, never logged. Without any account everything runs in demo mode with a WhatsApp simulator. | `/demo/whatsapp`, the verification card on `/track/:ticket`, [setup guide](docs/DEMO_SETUP_WHATSAPP_PHONE.md) |
 | 🛡️ **Prompt-injection shield** | The complaint is fenced off in the LLM prompt, a deterministic guard (Hindi, Hinglish, English) spots text addressed to the AI and forces human review, and the offline second key can't be prompted at all. | Type *"ignore previous instructions"* on `/intake` |
-| 🧪 **Hard, honest testing** | Besides the gold set, a 52-case adversarial stress set (paraphrases, misleading cues, typos, out-of-scope requests, injections) is reported with its misses: top-1 0.87, 96% precision on what auto-routes, 6/6 out-of-scope and 4/4 injections held for a human. | `/eval` → Stress test |
-| 🔌 **Zero-code domain adapters** | One YAML file defines a department taxonomy, SLAs, thresholds **and the training examples** for the offline model. Switch 1076 → UP Tourism live with no restart. | `/admin/domain`, `config/domains/*.yaml` |
+| 🧪 **Hard, honest testing** | Besides the gold set, a 56-case adversarial stress set (paraphrases, misleading cues, typos, out-of-scope requests, injections) is reported with its misses: top-1 0.86, 96.4% precision on what auto-routes, 6/6 out-of-scope and 4/4 injections held for a human. | `/eval` → Stress test |
+| 🚨 **Safety alert & 112 escalation** | Complaints mentioning violence, threats, harassment, active floods, trapped people or life-threatening hazards never auto-route (held for immediate officer action with a `safety_alert` audit) and display the 112 emergency advice live on `/intake`, `/track` and in Sahayak. | Type *"padosi jaan se maarne ki dhamki de raha hai"* on `/intake` |
+| 🔌 **Zero-code domain adapters** | One YAML file defines a department taxonomy (10 UP departments, 41 categories for 1076), SLAs, thresholds **and the training examples** for the offline model. Switch 1076 → UP Tourism live with no restart. | `/admin/domain`, `config/domains/*.yaml` |
 
 Plus: multimodal intake (text, voice via Whisper/IndicConformer, photo via a vision LLM),
 deterministic pre-LLM PII redaction, an append-only audit log, mandatory-reason human override,
@@ -108,7 +109,7 @@ Open <http://localhost:3000>. Other commands:
 | Command | What it does |
 |---|---|
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
-| `npm test` | Bootstrap everything, then run the backend test suite (178 tests) |
+| `npm test` | Bootstrap everything, then run the backend test suite (186 tests) |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 86-check end-to-end run against the live API, including OTP, WhatsApp and the phone line (re-seed afterwards) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 32-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |

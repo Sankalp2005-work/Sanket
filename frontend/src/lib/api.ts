@@ -52,6 +52,8 @@ export interface GrievanceCreateResponse {
   abstention_reason?: string | null;
   /** The ticket as digits only, for the phone line keypad. */
   phone_code?: string | null;
+  /** Set when the complaint signals danger to someone: show the 112 advice prominently. */
+  safety_alert?: string | null;
 }
 
 export interface GrievanceDetail {
@@ -395,7 +397,7 @@ export interface TriagePreviewResponse {
     block: string | null;
     candidates: string[];
   };
-  urgency: { score: number; sla_days: number; signals: string[] };
+  urgency: { score: number; sla_days: number; signals: string[]; safety?: string[] };
   /** Deterministic prompt-injection guard; when suspected the ticket always goes to an officer. */
   injection: { suspected: boolean; signals: string[]; excerpts: string[] };
   evidence: Array<{ token: string; weight: number }>;

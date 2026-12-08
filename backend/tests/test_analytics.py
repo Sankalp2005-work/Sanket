@@ -68,7 +68,7 @@ def test_heatmap_trends_and_backlog_exclude_closed():
     r_backlog = client.get("/analytics/backlog")
     assert r_backlog.status_code == 200
     backlog = r_backlog.json()
-    assert len(backlog) == 6
+    assert len(backlog) == 10
     jal_backlog = next(b for b in backlog if b["department_code"] == "JAL_NIGAM")
     assert jal_backlog["open_total"] == open_jal_before
     # Every open status is counted somewhere, so the stacked chart adds up to the total.

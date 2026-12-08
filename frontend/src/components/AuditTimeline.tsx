@@ -21,6 +21,7 @@ function actionColor(action: string): string {
     case "reopened":
     case "dual_key_disagreement":
     case "prompt_injection_suspected":
+    case "safety_alert":
       return "var(--status-reopened)";
     case "closed":
       return "var(--status-closed)";
