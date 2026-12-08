@@ -256,3 +256,18 @@ def test_status_endpoint_shows_only_the_public_number(monkeypatch):
         assert "real-api-key" not in json.dumps(body)
     finally:
         get_settings.cache_clear()
+
+
+def test_linked_phone_and_liveness_stay_public_behind_the_officer_gate(monkeypatch, signed):
+    """A hosted server sets OFFICER_ACCESS_KEY: the gate must not block provider webhooks or
+    the platform health check (CI caught /health/live answering 401)."""
+    monkeypatch.setenv("OFFICER_ACCESS_KEY", "officer-key-for-this-test-123456")
+    get_settings.cache_clear()
+    try:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/sms/linked-phone").status_code == 200
+        r = client.post("/sms/httpsms/webhook", json=_event("phone.heartbeat.online", _phone()), headers=_auth())
+        assert r.status_code == 200, r.text
+        assert client.get("/grievances").status_code == 401  # officer routes still closed
+    finally:
+        get_settings.cache_clear()

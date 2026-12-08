@@ -30,7 +30,7 @@ OFFICER_KEY_REQUIRED = "officer_key_required"
 _PUBLIC: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
     (frozenset(methods.split(",")), re.compile(pattern))
     for methods, pattern in (
-        ("GET,HEAD", r"^/health$"),
+        ("GET,HEAD", r"^/health(/live)?$"),
         # Filing a complaint (web form, voice, photo) and its live triage preview.
         ("POST", r"^/grievances/(text|photo|voice|voice-transcript)$"),
         ("GET", r"^/grievances/meta/filters$"),
@@ -44,6 +44,9 @@ _PUBLIC: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
         # Provider webhooks (Twilio signature / Meta app-secret checks inside).
         ("POST", r"^/voice/twilio/(?!call-me$).+$"),
         ("GET,POST", r"^/whatsapp/webhook$"),
+        # Linked phone (httpSMS): HS256 JWT checked inside; the status shows only the public number.
+        ("POST", r"^/sms/httpsms/webhook$"),
+        ("GET", r"^/sms/linked-phone$"),
         # Demo-mode helpers refuse to work unless DEMO_OUTBOX=true (never in production).
         ("GET,POST,DELETE", r"^/dev/.+$"),
     )
