@@ -69,3 +69,9 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) â
   that tree: backend 269 passed, `tsc` clean, `ui_check` 45/45, `api_check` 110/110. Nothing in
   the working copy was changed by the commit; keep working on top of it. `03_eval_plan.md`
   and `docs/ACTION_PLAN.md` are deliberately left uncommitted (a local review).
+- **Claude Code, 9 Dec:** CI's production smoke test caught `/health/live` answering 401 (the
+  officer gate's public list). Fixed in `backend/app/core/access.py` (also opens
+  `POST /sms/httpsms/webhook` and `GET /sms/linked-phone`), test added; commit `f061451`,
+  CI green on all three jobs. **For both agents:** any new public route must be added to
+  `_PUBLIC` in `access.py`, or it returns 401 on Render.
+  Deployment is waiting on accounts (Neon, Render, Vercel) and on access to the private repo.
