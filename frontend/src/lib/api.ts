@@ -34,7 +34,15 @@ export interface HealthResponse {
 
 export type IntakeLanguage = "auto" | "hi" | "en" | "ur" | "awadhi" | "bhojpuri";
 
-export interface TextGrievancePayload {
+/** Optional mobile number for the WhatsApp receipt and updates (web form or CSC helper). */
+export interface FilingContact {
+  contact_phone?: string | null;
+  contact_consent?: boolean;
+  /** Filed by a CSC operator or helper on the citizen's behalf. */
+  assisted?: boolean;
+}
+
+export interface TextGrievancePayload extends FilingContact {
   text: string;
   language?: IntakeLanguage;
 }
@@ -54,6 +62,8 @@ export interface GrievanceCreateResponse {
   phone_code?: string | null;
   /** Set when the complaint signals danger to someone: show the 112 advice prominently. */
   safety_alert?: string | null;
+  /** Masked number the receipt was sent to, when one was given at filing. */
+  contact_linked?: string | null;
 }
 
 export interface GrievanceDetail {
@@ -128,6 +138,8 @@ export interface GrievanceListParams {
   abstained_first?: boolean;
   limit?: number;
   offset?: number;
+  /** Ticket number or keypad phone code (helpline lookup while the caller is on the line). */
+  ticket?: string;
 }
 
 export interface GrievanceOverridePayload {
@@ -525,21 +537,30 @@ export function submitTextGrievance(
   });
 }
 
+function appendContact(form: FormData, contact?: FilingContact): void {
+  if (!contact?.contact_phone) return;
+  form.append("contact_phone", contact.contact_phone);
+  form.append("contact_consent", String(Boolean(contact.contact_consent)));
+  form.append("assisted", String(Boolean(contact.assisted)));
+}
+
 export function submitVoiceGrievance(
   file: Blob | File,
   filename: string,
-  languageHint = "auto"
+  languageHint = "auto",
+  contact?: FilingContact
 ): Promise<GrievanceCreateResponse> {
   const form = new FormData();
   form.append("audio", file, filename);
   form.append("language_hint", languageHint);
+  appendContact(form, contact);
   return apiRequest<GrievanceCreateResponse>("/grievances/voice", {
     method: "POST",
     body: form,
   });
 }
 
-export interface VoiceTranscriptPayload {
+export interface VoiceTranscriptPayload extends FilingContact {
   transcript: string;
   confidence: number | null;
   edited: boolean;
@@ -559,11 +580,13 @@ export function submitVoiceTranscript(
 
 export function submitPhotoGrievance(
   file: File,
-  caption = ""
+  caption = "",
+  contact?: FilingContact
 ): Promise<GrievanceCreateResponse> {
   const form = new FormData();
   form.append("photo", file, file.name);
   form.append("caption", caption);
+  appendContact(form, contact);
   return apiRequest<GrievanceCreateResponse>("/grievances/photo", {
     method: "POST",
     body: form,
@@ -611,6 +634,9 @@ export function fetchGrievances(
   }
   if (params.offset !== undefined) {
     query.set("offset", String(params.offset));
+  }
+  if (params.ticket) {
+    query.set("ticket", params.ticket);
   }
   const qs = query.toString();
   return apiRequest<GrievanceListResponse>(
@@ -828,6 +854,8 @@ export interface TrackResponse {
   feedback: { satisfied: boolean; reason: string | null; at: string | null } | null;
   phone_code?: string | null;
   verification_required?: boolean;
+  /** 0 = with the department (L1); 1..3 = escalated to L2..L4 after missed deadlines. */
+  escalation_level?: number;
 }
 
 export type FeedbackReason =
@@ -1073,4 +1101,81 @@ export function clearOutbox(): Promise<{ cleared: boolean }> {
 /** Demo mode: ask Twilio (trial) to ring this number and run the Sahayak phone line. */
 export function callMe(phone: string): Promise<{ calling: string; call_sid: string | null }> {
   return apiRequest(`/voice/twilio/call-me`, { method: "POST", body: JSON.stringify({ phone }) });
+}
+
+// ----------------------------------------------------------------------------- loop health
+export interface LoopHealth {
+  generated_at: string;
+  totals: {
+    filed: number;
+    open: number;
+    overdue: number;
+    escalated_open: number;
+    awaiting_citizen: number;
+    reminded: number;
+    callback_needed: number;
+    reopened_ever: number;
+    closed_by_citizen: number;
+    pending_triage: number;
+  };
+  escalation_levels: Record<string, number>;
+  citizen_confirmed_rate: number | null;
+  median_days_to_close: number | null;
+  by_channel: Record<string, { filed: number; open: number; awaiting_citizen: number; closed: number }>;
+  callback_list: {
+    ticket_id: string;
+    department: string | null;
+    days_waiting: number;
+    number: string | null;
+    channel: string;
+  }[];
+  overdue_list: {
+    ticket_id: string;
+    department: string | null;
+    days_overdue: number;
+    level: string;
+    channel: string;
+  }[];
+  sweep_interval_minutes: number;
+}
+
+export interface LoopSweepReport {
+  now: string;
+  simulated_days: number;
+  checked: number;
+  escalated: { ticket_id: string; level: string; to: string; why: string }[];
+  reminders: { ticket_id: string; reminder: number; whatsapp: number; calls: number }[];
+  callbacks: { ticket_id: string; why: string }[];
+}
+
+export function fetchLoopHealth(simulateDays = 0): Promise<LoopHealth> {
+  const q = simulateDays ? `?simulate_days=${simulateDays}` : "";
+  return apiRequest<LoopHealth>(`/ops/loop-health${q}`);
+}
+
+export function runLoopSweep(simulateDays = 0, ticket?: string): Promise<LoopSweepReport> {
+  const params = new URLSearchParams();
+  if (simulateDays) params.set("simulate_days", String(simulateDays));
+  if (ticket) params.set("ticket", ticket);
+  const q = params.toString();
+  return apiRequest<LoopSweepReport>(`/ops/loop-sweep${q ? `?${q}` : ""}`, { method: "POST" });
+}
+
+// ----------------------------------------------------------------------------- phone simulator
+/**
+ * Post one step of a phone call to the real IVR webhook, as Twilio would (demo mode only).
+ * Returns the TwiML the line answers with; the simulator page plays it.
+ */
+export async function simulatePhoneStep(path: string, form: Record<string, string>): Promise<string> {
+  const body = new URLSearchParams(form);
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Sanket-Simulator": "1" },
+    body,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, `Phone line answered HTTP ${response.status}`);
+  }
+  return response.text();
 }

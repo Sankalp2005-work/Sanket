@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components";
 import { ApiError, callMe, clearOutbox, fetchOutbox, simulateWhatsApp, type OutboxItem } from "@/lib/api";
+import { fmtTimeIN } from "@/lib/india";
 
 const DEMO_PHONE = "9000012345";
 
@@ -166,7 +167,7 @@ export default function WhatsAppDemoPage() {
                 marginTop: 2,
               }}
             >
-              {m.direction === "out" ? `SANKET → ${m.phone}` : m.phone} · {new Date(m.at).toLocaleTimeString("en-IN")} ·{" "}
+              {m.direction === "out" ? `SANKET → ${m.phone}` : m.phone} · {fmtTimeIN(m.at)} ·{" "}
               {m.transport} · {m.status}
               {m.error ? ` · ${m.error}` : ""}
             </span>

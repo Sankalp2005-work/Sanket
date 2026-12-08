@@ -5,6 +5,7 @@ import type { BriefingResponse } from "@/lib/api";
 import { Button } from "./Button";
 import { ErrorBanner } from "./ErrorBanner";
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { fmtDateTimeIN } from "@/lib/india";
 
 export interface HindiBriefingPanelProps {
   briefing: BriefingResponse | null;
@@ -55,7 +56,7 @@ export function HindiBriefingPanel({
                 fontFamily: "var(--font-mono)",
               }}
             >
-              Generated: {new Date(briefing.generated_at).toLocaleString()} |
+              Generated: {fmtDateTimeIN(briefing.generated_at)} |
               mode={briefing.generation_mode}
             </div>
           )}

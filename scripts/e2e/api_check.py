@@ -348,6 +348,70 @@ s, x = call("POST", "/voice/twilio/incoming", raw=form({"CallSid": "CA" + uuid.u
             ctype="application/x-www-form-urlencoded", text=True)
 check("phone line: linked WhatsApp number recognised by caller ID", s == 200 and stid[-6:] in x)
 
+section("L. Every loop closes: file by phone / WhatsApp / CSC, watchdog, keypad confirmation")
+SIM = {"X-Sanket-Simulator": "1"}  # demo mode: receipts go to the outbox, never a real phone
+basic = new_phone()
+call_sid = "CA" + uuid.uuid4().hex
+ivr = lambda path, **kw: call("POST", path, raw=form({"CallSid": call_sid, "From": "+91" + basic, **kw}),
+                              ctype="application/x-www-form-urlencoded", text=True, headers=SIM)
+s, x = ivr("/voice/twilio/incoming")
+check("IVR: new caller offered a new complaint (1) or phone code", s == 200 and "नई शिकायत" in x)
+ivr("/voice/twilio/code", Digits="1")
+s, x = ivr("/voice/twilio/new/describe", SpeechResult="लखनऊ के चिनहट ब्लॉक में हैंडपंप दो हफ्ते से खराब है", Confidence="0.85")
+check("IVR: complaint read back for keypad confirmation", s == 200 and "1 दबाएँ" in x)
+s, x = ivr("/voice/twilio/new/confirm", Digits="1")
+spoken = re.search(r"फ़ोन कोड है: ([\d ]+)", x)
+check("IVR: registered, phone code read out digit by digit", s == 200 and spoken, spoken.group(1) if spoken else x[:80])
+receipt = [i for i in call("GET", f"/dev/outbox?phone={basic}")[1]["items"] if i["direction"] == "out"]
+ivr_ticket = re.search(r"SANKET-\d{4}-[A-F0-9]{6}", receipt[-1]["text"]).group(0) if receipt else None
+check("IVR: WhatsApp receipt too (if the number has WhatsApp)", ivr_ticket)
+end = time.time() + 45  # triage runs in the background, as for every channel
+while True:
+    s, tr = call("GET", f"/track/{ivr_ticket}")
+    if s != 200 or tr["status"] != "pending" or time.time() > end:
+        break
+    time.sleep(0.7)
+check("IVR complaint triaged like any other", s == 200 and tr["status"] != "pending", f"{tr.get('status')} · {tr.get('department_name')}")
+
+waphone = new_phone()
+wsim = lambda text: call("POST", "/dev/whatsapp/simulate", {"phone": waphone, "text": text})[1].get("reply") or ""
+r1 = wsim("Varanasi ke Lanka mein 4 din se kooda nahi utha, badbu aa rahi hai")
+r2 = wsim("1")
+wa_ticket = re.search(r"SANKET-\d{4}-[A-F0-9]{6}", r2)
+check("WhatsApp: a new number files a complaint by chat", "1 = दर्ज करें" in r1 and wa_ticket, r2[:60])
+
+csc_phone = new_phone()
+s, r = call("POST", "/grievances/text", {"text": "Prayagraj Naini mein streetlight 10 din se band hai",
+                                          "contact_phone": csc_phone, "contact_consent": True, "assisted": True})
+check("CSC helper: number at filing gets a receipt (masked on screen)",
+      s == 201 and r.get("contact_linked", "").endswith(csc_phone[-4:]) and csc_phone not in json.dumps(r))
+
+s, r = call("POST", f"/ops/loop-sweep?simulate_days=0&ticket={ivr_ticket}")
+check("watchdog: sweep runs", s == 200 and r["checked"] == 1)
+s, items = call("GET", f"/grievances?ticket={spoken.group(1).replace(' ', '') if spoken else ivr_ticket}")
+rows = items.get("items", []) if isinstance(items, dict) else []
+ivr_gid = rows[0]["id"] if rows and rows[0]["ticket_id"] == ivr_ticket else None
+check("helpline agent finds the complaint by the caller's phone code", ivr_gid is not None)
+if ivr_gid and tr["status"] in ("auto_routed", "abstained", "overridden"):
+    if tr["status"] == "abstained":
+        call("POST", f"/grievances/{ivr_gid}/override", {"department_code": "JAL_NIGAM", "officer_id": "e2e", "reason": "e2e check"})
+    s, _ = call("POST", f"/grievances/{ivr_gid}/resolve",
+                {"note": "Chinhat ka handpump theek kiya, naya washer lagaya, paani ki jaanch ki.", "acknowledge_flags": True})
+    s, r = call("POST", f"/ops/loop-sweep?simulate_days=2.5&ticket={ivr_ticket}")
+    rem = r.get("reminders") or [{}]
+    check("watchdog: silent citizen reminded by WhatsApp and a voice call", rem[0].get("calls") == 1, json.dumps(rem[0]))
+    out_form = {"CallSid": "CA" + uuid.uuid4().hex, "From": "+15005550006", "To": "+91" + basic, "Direction": "outbound-api"}
+    s, x = call("POST", "/voice/twilio/incoming", raw=form(out_form), ctype="application/x-www-form-urlencoded", text=True, headers=SIM)
+    check("reminder call asks: 1 = fixed, 2 = not fixed", "हल हो गई है तो 1" in x)
+    s, x = call("POST", f"/voice/twilio/feedback?t={ivr_ticket}", raw=form({**out_form, "Digits": "1"}),
+                ctype="application/x-www-form-urlencoded", text=True, headers=SIM)
+    check("keypad 1 closes it: the citizen's own yes, from a basic phone",
+          "बंद" in x and call("GET", f"/track/{ivr_ticket}")[1]["status"] == "closed")
+else:
+    check("IVR complaint found in the queue for the officer", False, f"gid={ivr_gid} status={tr.get('status')}")
+s, h = call("GET", "/ops/loop-health")
+check("loop health: by channel incl. phone and WhatsApp", s == 200 and {"phone", "whatsapp", "csc"} <= set(h["by_channel"]))
+
 passed = sum(ok for _, ok in RESULTS)
 print(f"\n{passed}/{len(RESULTS)} checks passed")
 print("IDS", json.dumps(IDS))

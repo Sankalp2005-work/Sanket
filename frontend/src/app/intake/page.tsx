@@ -16,6 +16,7 @@ import {
   type DictationValue,
   type UrgencyLevel,
 } from "@/components";
+import FilingContactFields from "@/components/FilingContactFields";
 import {
   ApiError,
   fetchGrievanceById,
@@ -24,6 +25,7 @@ import {
   submitVoiceGrievance,
   submitVoiceTranscript,
   type GrievanceCreateResponse,
+  type FilingContact,
   type GrievanceDetail,
   type IntakeLanguage,
 } from "@/lib/api";
@@ -59,6 +61,9 @@ export default function IntakePage() {
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoCaption, setPhotoCaption] = useState("");
+
+  // Optional mobile number for the receipt (citizen or CSC helper)
+  const [contact, setContact] = useState<FilingContact>({});
 
   // Submission & pipeline tracking
   const [submitting, setSubmitting] = useState(false);
@@ -97,9 +102,24 @@ export default function IntakePage() {
     }
   };
 
+  const contactPayload = (): FilingContact => {
+    const phone = (contact.contact_phone ?? "").trim();
+    return phone
+      ? { contact_phone: phone, contact_consent: Boolean(contact.contact_consent), assisted: Boolean(contact.assisted) }
+      : { assisted: Boolean(contact.assisted) };
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorState(null);
+    if ((contact.contact_phone ?? "").trim() && !contact.contact_consent) {
+      setErrorState({
+        title: "Consent needed",
+        message:
+          "मोबाइल नंबर पर रसीद के लिए सहमति का बॉक्स चुनें, या नंबर हटा दें। Tick the consent box to get the receipt on this number, or clear the number.",
+      });
+      return;
+    }
 
     if (activeTab === "text") {
       if (trimmedLength === 0) {
@@ -120,7 +140,7 @@ export default function IntakePage() {
       setSubmitting(true);
       setStageLabel("Redacting PII → Recording → Extracting → Routing...");
       try {
-        const result = await submitTextGrievance({ text, language });
+        const result = await submitTextGrievance({ text, language, ...contactPayload() });
         setReceipt(result);
         setDetail(null);
       } catch (err) {
@@ -148,6 +168,7 @@ export default function IntakePage() {
           confidence: dictation.confidence,
           edited: dictation.edited,
           language_hint: voiceDialect as "auto" | "hi" | "awadhi" | "bhojpuri" | "en",
+          ...contactPayload(),
         });
         setReceipt(result);
         setDetail(null);
@@ -174,7 +195,8 @@ export default function IntakePage() {
         const result = await submitVoiceGrievance(
           voiceFile,
           voiceFilename,
-          voiceDialect
+          voiceDialect,
+          contactPayload()
         );
         setReceipt(result);
         setDetail(null);
@@ -197,7 +219,7 @@ export default function IntakePage() {
     setSubmitting(true);
     setStageLabel("Stripping EXIF → Tagging Civic Evidence → Redacting Caption → Routing...");
     try {
-      const result = await submitPhotoGrievance(photoFile, photoCaption);
+      const result = await submitPhotoGrievance(photoFile, photoCaption, contactPayload());
       setReceipt(result);
       setDetail(null);
     } catch (err) {
@@ -267,6 +289,7 @@ export default function IntakePage() {
     setDictation(EMPTY_DICTATION);
     setPhotoFile(null);
     setPhotoCaption("");
+    setContact({});
     setReceipt(null);
     setDetail(null);
     setErrorState(null);
@@ -534,6 +557,8 @@ export default function IntakePage() {
             />
           )}
 
+          <FilingContactFields value={contact} onChange={setContact} disabled={submitting} />
+
           {submitting && (
             <div style={{ display: "grid", gap: 8 }}>
               {stageLabel && (
@@ -616,6 +641,13 @@ export default function IntakePage() {
                 <div style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
                   📞 फ़ोन कोड · Phone code (helpline keypad):{" "}
                   <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.phone_code}</strong>
+                </div>
+              )}
+              {receipt.contact_linked && (
+                <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
+                  📱 रसीद WhatsApp पर भेजी गई · Receipt sent on WhatsApp to{" "}
+                  <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.contact_linked}</strong>
+                  {" "}· उस नंबर से <code>START {receipt.ticket_id}</code> भेजकर या कॉल करके अपडेट चालू करें
                 </div>
               )}
             </div>

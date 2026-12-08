@@ -208,21 +208,38 @@ _STATUS_TEXT = {
         "शिकायत {ticket} फिर से खोली गई है और वापस {dept} को भेजी गई है।",
         "Complaint {ticket} has been reopened and sent back to {dept}.",
     ),
+    "escalated": (
+        "शिकायत {ticket} की समय-सीमा निकल गई, इसलिए इसे {level_hi} को भेजा गया है। "
+        "शिकायत तब तक खुली रहेगी जब तक आप पुष्टि न करें।",
+        "Complaint {ticket} passed its deadline and has been escalated to {level_en}. "
+        "It stays open until you confirm it is fixed.",
+    ),
+    "reminder": (
+        "याद दिला रहे हैं: {dept} ने शिकायत {ticket} हल होने की सूचना दी है। क्या समस्या सच में हल हो गई? "
+        "जवाब दें: 1 = हाँ, 2 = नहीं। जवाब मिलने तक शिकायत बंद नहीं होगी।",
+        "Reminder: {dept} reports complaint {ticket} resolved. Is it really fixed? Reply 1 = Yes, 2 = No. "
+        "It will not be closed without your answer.",
+    ),
 }
 
 
-def status_message(event: str, ticket: str, dept: Optional[str], reply: Optional[str]) -> Optional[str]:
+def status_message(
+    event: str, ticket: str, dept: Optional[str], reply: Optional[str], extra: Optional[dict] = None
+) -> Optional[str]:
     texts = _STATUS_TEXT.get(event)
     if texts is None:
         return None
-    values = {"ticket": ticket, "dept": dept or "विभाग", "reply": (reply or "")[:300]}
+    values = {
+        "ticket": ticket, "dept": dept or "विभाग", "reply": (reply or "")[:300],
+        "level_hi": "वरिष्ठ अधिकारी", "level_en": "a senior officer", **(extra or {}),
+    }
     link = f"{get_settings().public_web_url.rstrip('/')}/track/{ticket}"
     hi = texts[0].format(**values)
     en = texts[1].format(**{**values, "dept": dept or "the department"})
     return f"{hi}\n\n{en}\n{link}\nSTOP भेजें / Send STOP to stop updates."
 
 
-def _notify(grievance_id: int, event: str) -> int:
+def _notify(grievance_id: int, event: str, extra: Optional[dict] = None) -> int:
     from sqlalchemy import desc, select
 
     from app.core.db import get_session_factory
@@ -243,23 +260,30 @@ def _notify(grievance_id: int, event: str) -> int:
             .order_by(desc(GrievanceResolution.id)).limit(1)
         ).scalar_one_or_none()
         text = status_message(
-            event, grievance.ticket_id, grievance.department.name if grievance.department else None, latest
+            event, grievance.ticket_id, grievance.department.name if grievance.department else None, latest,
+            extra,
         )
         if text is None:
             return 0
+        from app.services import sms
+
         for contact in contacts:
             phone = decrypt(contact.phone_encrypted)
-            if phone and send_text(phone, text).ok:
+            if not phone:
+                continue
+            if send_text(phone, text).ok:
                 sent += 1
+            if sms.wants_sms(contact.channel):  # may have no WhatsApp: DLT SMS as well
+                sms.send_status(phone, grievance.ticket_id, event)
     return sent
 
 
-def notify_status(grievance_id: int, event: str) -> None:
+def notify_status(grievance_id: int, event: str, extra: Optional[dict] = None) -> None:
     """Tell opted-in citizens about a status change. Never blocks or fails the caller."""
 
     def run() -> None:
         try:
-            _notify(grievance_id, event)
+            _notify(grievance_id, event, extra)
         except Exception:  # noqa: BLE001 — a failed notification must not affect the ticket
             logger.warning("Status notification failed for grievance %s", grievance_id, exc_info=True)
 
@@ -267,3 +291,54 @@ def notify_status(grievance_id: int, event: str) -> None:
         run()
     else:
         threading.Thread(target=run, name="notify-status", daemon=True).start()
+
+
+# ----------------------------------------------------------------------------- voice calls
+def twilio_configured() -> bool:
+    s = get_settings()
+    return bool(
+        s.twilio_account_sid.strip() and s.twilio_auth_token.strip() and s.twilio_from_number.strip()
+        and s.public_base_url.strip()
+    )
+
+
+def place_call(phone: str, purpose: str, path: str = "/voice/twilio/incoming") -> SendResult:
+    """Ring a citizen; Twilio then fetches ``path`` and runs the IVR (feedback keypad etc.).
+
+    Without Twilio credentials (or while simulating) the call is only written to the demo
+    outbox, so the whole loop can be shown on a laptop.
+    """
+    from app.services.contact_vault import mask
+
+    s = get_settings()
+    if twilio_configured() and not force_demo.get():
+        sid = s.twilio_account_sid.strip()
+        try:
+            resp = httpx.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
+                data={
+                    "To": f"+{phone}",
+                    "From": s.twilio_from_number.strip(),
+                    "Url": s.public_base_url.rstrip("/") + path,
+                    "Method": "POST",
+                },
+                auth=(sid, s.twilio_auth_token.strip()),
+                timeout=15.0,
+            )
+        except httpx.HTTPError as exc:
+            result = SendResult(False, "twilio_voice", error=f"Twilio unreachable: {type(exc).__name__}")
+        else:
+            if resp.status_code >= 400:
+                try:
+                    message = resp.json().get("message") or resp.text[:200]
+                except ValueError:
+                    message = resp.text[:200]
+                result = SendResult(False, "twilio_voice", error=f"Twilio refused the call: {message}")
+            else:
+                result = SendResult(True, "twilio_voice", message_id=resp.json().get("sid"))
+    else:
+        result = SendResult(True, "voice_demo")
+    record("out", _thread(phone), mask(phone), f"[voice call] {purpose}", result.transport,
+           "failed" if not result.ok else ("demo" if result.transport == "voice_demo" else "sent"),
+           result.message_id, result.error)
+    return result

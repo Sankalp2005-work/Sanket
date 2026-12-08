@@ -5,7 +5,39 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 AllowedLanguage = Literal["auto", "hi", "en", "ur", "awadhi", "bhojpuri"]
 
 
-class TextGrievanceCreate(BaseModel):
+class ContactFields(BaseModel):
+    """Optional mobile number for a receipt and updates (web form or CSC helper).
+
+    Stored encrypted, never in the complaint text. Linked unverified until the citizen
+    proves the number (OTP, a WhatsApp message or a call from it).
+    """
+
+    contact_phone: Optional[str] = Field(default=None, max_length=20)
+    contact_consent: bool = Field(
+        default=False, description="Citizen agrees to receive the receipt and updates on this number"
+    )
+    assisted: bool = Field(default=False, description="Filed by a CSC operator or helper for the citizen")
+
+    @field_validator("contact_phone")
+    @classmethod
+    def validate_contact_phone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        from app.services.contact_vault import InvalidPhoneError, normalise_indian_mobile
+
+        try:
+            return normalise_indian_mobile(value)
+        except InvalidPhoneError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_validator(mode="after")
+    def _consent_needed(self) -> "ContactFields":
+        if self.contact_phone and not self.contact_consent:
+            raise ValueError("Tick the consent box to get the receipt and updates on this number.")
+        return self
+
+
+class TextGrievanceCreate(ContactFields):
     text: str = Field(..., description="Citizen grievance text (1 to 5000 characters)")
     language: Optional[AllowedLanguage] = Field(
         default="auto",
@@ -23,7 +55,7 @@ class TextGrievanceCreate(BaseModel):
         return stripped
 
 
-class VoiceTranscriptCreate(BaseModel):
+class VoiceTranscriptCreate(ContactFields):
     """A voice complaint transcribed in the citizen's browser (Web Speech API).
 
     The citizen sees the transcript, may correct it, and submits it. No audio reaches
@@ -63,6 +95,7 @@ class GrievanceCreateResponse(BaseModel):
     phone_code: Optional[str] = None
     # Set when the complaint mentions a threat to someone's safety: show the 112 advice.
     safety_alert: Optional[str] = None
+    contact_linked: Optional[str] = None  # masked number the receipt went to
 
     @model_validator(mode="after")
     def _fill_derived(self) -> "GrievanceCreateResponse":

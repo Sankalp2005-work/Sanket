@@ -5,10 +5,12 @@ import DomainAdminPage from "./app/admin/domain/page";
 import BriefingPage from "./app/briefing/page";
 import DashboardPage from "./app/dashboard/page";
 import WhatsAppDemoPage from "./app/demo/whatsapp/page";
+import PhoneDemoPage from "./app/demo/phone/page";
 import GrievanceDetailPage from "./app/dashboard/[id]/page";
 import EvalPage from "./app/eval/page";
 import HeatmapPage from "./app/heatmap/page";
 import IntakePage from "./app/intake/page";
+import LoopHealthPage from "./app/loops/page";
 import SahayakPage from "./app/sahayak/page";
 import HomePage from "./app/page";
 import TrackPage from "./app/track/page";
@@ -39,6 +41,8 @@ function AnimatedRoutes() {
           <Route path="/sahayak" element={<SahayakPage />} />
           <Route path="/sahayak/:ticketId" element={<SahayakPage />} />
           <Route path="/demo/whatsapp" element={<WhatsAppDemoPage />} />
+          <Route path="/loops" element={<LoopHealthPage />} />
+          <Route path="/demo/phone" element={<PhoneDemoPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>

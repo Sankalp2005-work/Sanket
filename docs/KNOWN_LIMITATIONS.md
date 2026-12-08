@@ -58,13 +58,21 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - English answers to "what next" in offline mode are a generic sentence (the guidance file is in Hindi); with an LLM the guidance is translated in the reply.
 
 15. **WhatsApp, phone line and OTP (added 2026-12-08, free demo setup):**
-   - Ownership is "first verified number wins": the complainant's number is not captured at intake, so for an existing ticket whoever verifies first with the ticket number owns it. Production should capture the number at intake (encrypted) and send the code only to it.
+   - Ownership: the first verified number owns a complaint; a number typed in at filing (web or CSC, with consent, encrypted) holds the claim until then. Complaints filed with no number can still be claimed by whoever verifies first with the ticket number.
    - Meta's test number reaches at most 5 pre-registered recipients, its temporary token lasts 24 hours, and free-form messages (including codes) only arrive within 24 hours of the citizen's last message. Without an approved authentication template the citizen must message the number first, or send `CODE` on WhatsApp.
    - Voice notes on WhatsApp are not transcribed yet (the citizen is asked to type or call). Replies are text only, with no buttons.
    - The Twilio trial number is a US number: dialling it from India is an international call, so the demo uses "call me" (Twilio calls a verified number). Trial calls play Twilio's notice first. Hindi speech recognition and the voice come from Twilio and Amazon Polly, not Bhashini.
    - Conversation state (WhatsApp sessions, call history, webhook de-duplication, developer outbox) is kept in memory and lost on restart; with several API workers it should move to Redis or the database.
    - `CONTACT_ENCRYPTION_KEY` defaults to a development key in `.sanket/contact.key`. Losing or changing it makes stored numbers unreadable: no updates can be sent to them, but they can verify again.
    - The demo outbox and simulator (`DEMO_OUTBOX=true`) show masked numbers and message text, including codes. They must be off in any shared deployment.
+
+16. **Filing by phone/WhatsApp and the loop watchdog (added 2026-12-08):**
+   - Phone registration relies on Twilio's hi-IN speech recognition. It is untested on real Awadhi/Bhojpuri calls; the read-back and keypad confirmation guard against bad transcripts, and a complaint with no keypad confirmation is filed but flagged for the officer.
+   - A caller-ID match verifies a number typed in at filing. Caller ID can be spoofed; production should add an OTP or a callback for actions beyond confirming a fix.
+   - Escalation levels (L2 district nodal officer, L3 DM's office, L4 state monitoring cell) are labels in the audit trail and messages. There is no officer hierarchy or real assignment behind them yet; IGRS integration would map them to its levels.
+   - The watchdog runs on demand unless `LOOP_SWEEP_INTERVAL_MINUTES` is set; with several API workers only one should run it. Reminder calls need Twilio; without it they appear in the developer outbox. There is no SMS fallback for numbers without WhatsApp, so such citizens get voice calls only.
+   - `simulate_days` (demo mode only) pretends time has passed for the sweep and the loop-health view; audit entries still carry the real time.
+   - In demo mode the browser phone simulator (`X-Sanket-Simulator: 1`) skips the Twilio signature check, like the WhatsApp simulator. Keep `DEMO_OUTBOX=false` in any shared deployment.
 
 13. **Running on a free LLM tier (added 2026-12-08, measured with Groq):**
    - Limits seen on the demo key: 8,000 tokens/minute and 1,000 requests/day for `openai/gpt-oss-120b` (the 20b model has its own 8,000 tokens/minute). One classification is about 1,500 tokens, one Sahayak turn about 1,000.

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Department, Grievance, GrievanceResolution, GrievanceStatusEnum
-from app.services import messaging, otp
+from app.services import loop_watchdog, messaging, otp
 from app.services.domain_loader import get_domain_runtime_by_name
 from app.services.geo_gazetteer import display_name
 from app.services.phone_code import phone_code
@@ -134,6 +134,7 @@ class TrackResponse(BaseModel):
     feedback_reasons: dict[str, list[str]]
     feedback: Optional[dict]
     phone_code: Optional[str] = None
+    escalation_level: int = 0  # 0 = with the department (L1); 1..3 = L2..L4
     verification_required: bool = False
 
 
@@ -339,6 +340,9 @@ _TIMELINE = {
     "safety_alert": ("Marked urgent for your safety: an officer acts now. In danger? Call 112.",
                      "आपकी सुरक्षा के लिए तुरंत अधिकारी को भेजी गई। खतरा हो तो 112 पर कॉल करें।"),
     "citizen_added_detail": ("You added details for the officer via Sahayak", "सहायक के ज़रिए आपने अधिकारी के लिए जानकारी जोड़ी"),
+    "escalated": ("Deadline passed: escalated to a senior officer", "समय-सीमा निकलने पर वरिष्ठ अधिकारी को भेजी गई"),
+    "citizen_reminder": ("We asked you again: is it fixed?", "आपसे फिर पूछा गया: क्या समस्या हल हुई?"),
+    "citizen_callback_needed": ("A helpline agent will call you to confirm", "हेल्पलाइन से आपको पुष्टि के लिए कॉल आएगी"),
 }
 
 
@@ -402,6 +406,7 @@ def _track(db: Session, grievance: Grievance) -> TrackResponse:
         feedback=feedback,
         phone_code=phone_code(grievance.ticket_id),
         verification_required=get_settings().citizen_otp_required,
+        escalation_level=loop_watchdog.escalation_level(db, grievance.id),
     )
 
 
@@ -479,6 +484,9 @@ def apply_citizen_feedback(
     db.refresh(grievance)
     if notify:
         messaging.notify_status(grievance.id, action)
+    if action == "reopened":
+        # A second "not fixed" goes straight to a senior officer.
+        loop_watchdog.on_reopen(db, grievance, notify=notify)
     return grievance
 
 

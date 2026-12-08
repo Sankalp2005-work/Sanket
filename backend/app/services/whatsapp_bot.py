@@ -3,11 +3,17 @@
 A message from a WhatsApp number proves the sender holds that number, so linking by
 message counts as verified. The first verified number owns a complaint; others are refused.
 
+Anyone can file a complaint here: an unlinked number that describes a problem is offered
+"1 = register" (asked for the place first if none is named); a linked number sends NEW.
+The complaint goes through the same pipeline as the web (``registration.register_complaint``).
+
 Commands (Hindi or English, case-insensitive):
+- a problem description, or ``NEW`` / ``नई शिकायत``  file a new complaint
 - ``START SANKET-2026-XXXXXX`` or ``START <phone code>``  link the complaint, get updates
 - ``1`` / ``हाँ`` and ``2`` / ``नहीं``  answer "is it fixed?" after the department resolves it
 - ``STATUS``  current stage      ``CODE``  a one-time code for the web page
-- ``STOP``    no more updates    anything else  is answered by SANKET Sahayak
+- ``STOP``    no more updates    ``DELETE``  erase this number (DPDP Act)
+- anything else  is answered by SANKET Sahayak
 """
 
 import logging
@@ -22,8 +28,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import CitizenContact, Grievance, GrievanceStatusEnum
-from app.services import contact_vault, messaging, otp, sahayak
+from app.services import contact_vault, messaging, otp, registration, sahayak
 from app.services.phone_code import TICKET_IN_TEXT_RE, find_by_phone_code, find_ticket_in_text, phone_code
+from app.services.urgency_model import SAFETY_ADVICE_EN, SAFETY_ADVICE_HI, safety_signals
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +40,9 @@ _seen_ids: deque[str] = deque(maxlen=2000)
 _lock = threading.Lock()
 
 STOP_WORDS = {"stop", "unsubscribe", "बंद", "बंद करें", "रोकें"}
+# DPDP Act: the citizen can have their number deleted, not just muted.
+DELETE_WORDS = {"delete", "delete my number", "erase", "मेरा नंबर हटाएँ", "मेरा नंबर हटाओ", "नंबर हटाएँ",
+                "mera number hatao", "mera number hataye", "number hatao"}
 YES_WORDS = {"1", "yes", "y", "haan", "han", "ha", "haa", "हाँ", "हां", "हा", "ji haan", "जी हाँ", "ho gaya", "हो गया"}
 NO_WORDS = {"2", "no", "n", "nahi", "nahin", "नहीं", "नही", "na", "ना"}
 STATUS_WORDS = {"status", "स्थिति", "stithi", "sthiti", "?"}
@@ -41,13 +51,25 @@ REASONS = ["not_resolved", "partially_resolved", "no_site_visit", "wrong_departm
 
 HELP_UNLINKED = (
     "नमस्ते! यह SANKET (उत्तर प्रदेश शिकायत हेल्पलाइन) का WhatsApp है।\n"
-    "अपनी शिकायत जोड़ने के लिए भेजें: START <टिकट नंबर>\nजैसे: START SANKET-2026-A3F9C1\n\n"
-    "Hello! To link your complaint send: START <ticket number>."
+    "नई शिकायत: अपनी समस्या लिखकर भेजें: क्या परेशानी है और कहाँ (गाँव/मोहल्ला, ज़िला)।\n"
+    "पुरानी शिकायत जोड़ने के लिए भेजें: START <टिकट नंबर>, जैसे START SANKET-2026-A3F9C1\n\n"
+    "Hello! Describe your problem and where it is to file a complaint, "
+    "or send START <ticket number> to link an existing one."
 )
 MENU = (
     "आप कुछ भी पूछ सकते हैं, जैसे \"कब तक ठीक होगा?\"\n"
-    "STATUS = स्थिति · CODE = सत्यापन कोड · STOP = अपडेट बंद\n"
-    "Ask anything about your complaint, or send STATUS, CODE or STOP."
+    "STATUS = स्थिति · NEW = नई शिकायत · CODE = सत्यापन कोड · STOP = अपडेट बंद\n"
+    "Ask anything about your complaint, or send STATUS, NEW, CODE or STOP."
+)
+NEW_RE = re.compile(r"^(new|new complaint|नई शिकायत|नयी शिकायत|nayi shikayat|nai shikayat|शिकायत दर्ज करें?)$")
+CANCEL_WORDS = {"0", "cancel", "रद्द", "radd"}
+ASK_DESCRIBE = (
+    "अपनी समस्या लिखिए: क्या परेशानी है और कहाँ है (गाँव/मोहल्ला, ब्लॉक, ज़िला)।\n"
+    "Describe the problem and where it is. Send 0 to cancel."
+)
+ASK_PLACE = (
+    "यह समस्या कहाँ है? गाँव या मोहल्ला और ज़िले का नाम लिखिए।\n"
+    "Where is this? Send the village or locality and the district."
 )
 REASON_MENU = (
     "क्षमा करें। कारण चुनें (नंबर भेजें):\n1 = समस्या हल नहीं हुई\n2 = आंशिक समाधान\n"
@@ -129,6 +151,50 @@ def _link(db: Session, phone: str, grievance: Grievance, sess: dict) -> str:
     )
 
 
+def _confirm_text(text: str) -> str:
+    return (
+        f"आपकी शिकायत:\n\"{text[:600]}\"\n\n"
+        "1 = दर्ज करें · 2 = फिर से लिखें · 0 = रद्द\n"
+        "Reply 1 to register it, 2 to rewrite, 0 to cancel."
+    )
+
+
+def _start_draft(db: Session, sess: dict, text: str) -> str:
+    """A problem description: confirm before filing, and ask for the place if it is missing."""
+    sess["awaiting_new"] = False
+    lead = ""
+    if safety_signals(text):
+        lead = f"⚠️ {SAFETY_ADVICE_HI}\n{SAFETY_ADVICE_EN}\n\n"
+    if not registration.mentions_place(db, text):
+        sess["draft"] = {"text": text[:2000], "stage": "place"}
+        return lead + ASK_PLACE
+    sess["draft"] = {"text": text[:2000], "stage": "confirm"}
+    return lead + _confirm_text(text)
+
+
+def _draft_reply(db: Session, phone: str, sess: dict, text: str, low: str) -> str:
+    draft = sess["draft"]
+    if low in CANCEL_WORDS:
+        sess.pop("draft", None)
+        return "ठीक है, शिकायत दर्ज नहीं की गई।\nCancelled, nothing was filed."
+    if draft["stage"] == "place":
+        draft["text"] = f"{draft['text']}। स्थान: {text[:300]}"
+        draft["stage"] = "confirm"
+        return _confirm_text(draft["text"])
+    if low in YES_WORDS:
+        sess.pop("draft", None)
+        reg = registration.register_complaint(
+            db, text=draft["text"], channel="whatsapp", phone=phone, phone_verified=True, opt_in=True
+        )
+        sess.update(ticket=reg.grievance.ticket_id, awaiting_reason=False, history=[])
+        return registration.receipt_text(reg.grievance.ticket_id, reg.phone_code, reg.safety, verified=True)
+    if low in NO_WORDS:
+        sess.pop("draft", None)
+        sess["awaiting_new"] = True
+        return ASK_DESCRIBE
+    return _confirm_text(draft["text"])
+
+
 def _feedback(db: Session, grievance: Grievance, satisfied: bool, reason: Optional[str]) -> str:
     from app.api.resolution import apply_citizen_feedback
 
@@ -153,6 +219,28 @@ def _reply_text(db: Session, phone: str, text: str) -> str:
         return ("अब आपको SANKET से अपडेट नहीं मिलेंगे। फिर शुरू करने के लिए START <टिकट नंबर> भेजें।\n"
                 "You will no longer get updates. Send START <ticket> to resume.")
 
+    if low in DELETE_WORDS:
+        n = contact_vault.erase_contacts(
+            db, contact_vault.contacts_for_phone(db, phone), "the citizen sent DELETE on WhatsApp"
+        )
+        with _lock:
+            _sessions.pop(contact_vault.phone_hash(phone), None)
+        return (f"आपका नंबर {n} शिकायत(ों) से मिटा दिया गया। शिकायतें खुली रहेंगी; स्थिति टिकट नंबर से देख सकते हैं।\n"
+                f"Your number was deleted from {n} complaint(s). They stay open; track them by ticket number.")
+
+    if sess.get("draft"):
+        return _draft_reply(db, phone, sess, text, low)
+    if NEW_RE.match(low):
+        sess["awaiting_new"] = True
+        return ASK_DESCRIBE
+    if sess.get("awaiting_new"):
+        if low in CANCEL_WORDS:
+            sess["awaiting_new"] = False
+            return "ठीक है, रद्द किया।\nCancelled."
+        if registration.looks_like_complaint(text):
+            return _start_draft(db, sess, text)
+        return ASK_DESCRIBE
+
     start = re.match(r"^(start|join|link|track|शुरू|जोड़ें)\s+(.+)$", low)
     target: Optional[Grievance] = None
     if start:
@@ -168,6 +256,8 @@ def _reply_text(db: Session, phone: str, text: str) -> str:
 
     grievance = _verified_ticket(db, phone, sess)
     if grievance is None:
+        if registration.looks_like_complaint(text) and low not in HELP_WORDS:
+            return _start_draft(db, sess, text)
         return HELP_UNLINKED
 
     if re.match(r"^(code|otp|कोड)\b", low):

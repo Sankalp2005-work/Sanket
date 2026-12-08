@@ -11,6 +11,7 @@ import {
   type FeedbackReason,
   type TrackResponse,
 } from "@/lib/api";
+import { fmtDateIN, fmtDateTimeIN } from "@/lib/india";
 
 const card: CSSProperties = {
   backgroundColor: "var(--bg-surface)",
@@ -29,6 +30,12 @@ const label: CSSProperties = {
   color: "var(--text-muted)",
 };
 
+const ESCALATION_LABEL: Record<number, string> = {
+  1: "वरिष्ठ अधिकारी को भेजी गई (L2) · Escalated to the district nodal officer",
+  2: "ज़िलाधिकारी कार्यालय (L3) · Escalated to the DM's office",
+  3: "राज्य निगरानी प्रकोष्ठ (L4) · Escalated to the state monitoring cell",
+};
+
 const STAGE_COLOR: Record<string, string> = {
   resolved: "var(--status-resolved)",
   reopened: "var(--status-reopened)",
@@ -39,7 +46,7 @@ const STAGE_COLOR: Record<string, string> = {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return fmtDateIN(iso);
 }
 
 /**
@@ -164,6 +171,22 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
               समय-सीमा पार · Past the deadline
             </span>
           )}
+          {(data.escalation_level ?? 0) > 0 && data.status !== "closed" && (
+            <span
+              data-testid="escalation-level"
+              style={{
+                alignSelf: "flex-start",
+                padding: "4px 10px",
+                borderRadius: "var(--radius-pill)",
+                backgroundColor: "var(--status-abstained-bg, var(--bg-canvas))",
+                color: "var(--status-abstained, var(--text-primary))",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+              }}
+            >
+              ⬆ {ESCALATION_LABEL[Math.min(3, data.escalation_level ?? 0)]}
+            </span>
+          )}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           <Field k="विभाग · Department" v={data.department_name ?? "निर्धारण हो रहा है · Being assigned"} />
@@ -199,7 +222,7 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
                 <div style={{ display: "grid" }}>
                   <span style={{ fontSize: "0.9375rem" }}>{e.label_hi}</span>
                   <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                    {e.label_en} · {new Date(e.at).toLocaleString("en-IN")}
+                    {e.label_en} · {fmtDateTimeIN(e.at)}
                   </span>
                 </div>
               </li>

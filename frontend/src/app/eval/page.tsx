@@ -20,6 +20,7 @@ import {
   type EvalSliceMetrics,
   type SystemHealthMetricsResponse,
 } from "@/lib/api";
+import { fmtDateTimeIN } from "@/lib/india";
 
 function pct(val: number): string {
   return `${(val * 100).toFixed(1)}%`;
@@ -248,7 +249,7 @@ export default function EvalPage() {
                 color: "var(--text-muted)",
               }}
             >
-              {new Date(scorecard.run_at).toLocaleString()}
+              {fmtDateTimeIN(scorecard.run_at)}
             </span>
           </div>
 

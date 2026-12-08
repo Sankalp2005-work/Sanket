@@ -1,6 +1,7 @@
 import type { AuditLogEntry } from "@/lib/api";
 import { EmptyState } from "./EmptyState";
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { fmtDateTimeIN } from "@/lib/india";
 
 export interface AuditTimelineProps {
   entries: AuditLogEntry[];
@@ -135,7 +136,7 @@ export function AuditTimeline({ entries, loading = false }: AuditTimelineProps) 
                   fontFamily: "var(--font-mono)",
                 }}
               >
-                {new Date(entry.created_at).toLocaleString()}
+                {fmtDateTimeIN(entry.created_at)}
               </time>
             </div>
             <p

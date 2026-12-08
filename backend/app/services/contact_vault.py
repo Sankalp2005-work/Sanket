@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import logging
 import re
+import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +23,11 @@ from app.models import AuditLog, CitizenContact, Grievance
 
 logger = logging.getLogger(__name__)
 
-CONSENT_VERSION = "wa-updates-v1"
+# Version of the DPDP consent notice the citizen agreed to (GET /privacy/notice).
+CONSENT_VERSION = "dpdp-notice-v1"
+# Numbers given when the complaint was filed (form or helper). They claim the complaint
+# until a verified number exists; see owner_contact.
+FILING_CHANNELS = ("intake", "csc")
 _DEV_KEY_FILE = Path(__file__).resolve().parents[3] / ".sanket" / "contact.key"
 
 
@@ -90,10 +95,23 @@ def decrypt(token: str) -> Optional[str]:
 
 
 def owner_contact(db: Session, grievance_id: int) -> Optional[CitizenContact]:
-    """The first verified number on a complaint owns it: other numbers cannot act on it."""
-    return db.execute(
+    """The number that owns a complaint: other numbers cannot link to it or act on it.
+
+    The first verified number owns it. Until one is verified, a number typed in when the
+    complaint was filed (web form or CSC helper) holds the claim, so nobody else can take
+    the complaint over before the citizen proves that number by OTP, message or call.
+    """
+    verified = db.execute(
         select(CitizenContact)
         .where(CitizenContact.grievance_id == grievance_id, CitizenContact.verified.is_(True))
+        .order_by(CitizenContact.id)
+        .limit(1)
+    ).scalar_one_or_none()
+    if verified is not None:
+        return verified
+    return db.execute(
+        select(CitizenContact)
+        .where(CitizenContact.grievance_id == grievance_id, CitizenContact.channel.in_(FILING_CHANNELS))
         .order_by(CitizenContact.id)
         .limit(1)
     ).scalar_one_or_none()
@@ -198,3 +216,46 @@ def opt_out(db: Session, phone: str) -> int:
             count += 1
     db.commit()
     return count
+
+
+# ----------------------------------------------------------------------------- DPDP erasure
+ERASED = "erased"
+
+
+def erase_contacts(db: Session, contacts: list[CitizenContact], why: str, actor: str = "citizen") -> int:
+    """Delete the number itself (DPDP Act s.12 / retention), keep a trace that it existed.
+
+    The ciphertext and the hash are destroyed, so the number cannot be recovered or matched
+    again; the row stays so the audit trail and counts remain consistent. Commits.
+    """
+    now = datetime.now(timezone.utc)
+    erased = 0
+    for contact in contacts:
+        if contact.channel == ERASED:
+            continue
+        contact.phone_encrypted = ""
+        contact.phone_hash = f"{ERASED}-{uuid.uuid4().hex}"
+        contact.phone_masked = ERASED
+        contact.channel = ERASED
+        contact.verified = False
+        contact.updates_opt_in = False
+        contact.opted_out_at = contact.opted_out_at or now
+        db.add(
+            AuditLog(
+                grievance_id=contact.grievance_id,
+                action="citizen_data_erased",
+                actor=actor,
+                reason=f"Mobile number deleted: {why}. The complaint text stays (it was redacted at intake).",
+            )
+        )
+        erased += 1
+    db.commit()
+    return erased
+
+
+def contacts_by_hash_prefix(db: Session, prefix: str) -> list[CitizenContact]:
+    if not prefix or len(prefix) < 16:
+        return []
+    return list(
+        db.execute(select(CitizenContact).where(CitizenContact.phone_hash.like(f"{prefix}%"))).scalars()
+    )

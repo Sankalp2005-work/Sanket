@@ -75,6 +75,50 @@ class Settings(BaseSettings):
     # Optional number a phone caller is transferred to when they ask for an officer.
     handoff_number: str = ""
 
+    # --- Loop watchdog (app/services/loop_watchdog.py): escalate overdue complaints, remind
+    # citizens who have not answered "is it fixed?", flag the ones a helpline agent must call.
+    # Minutes between automatic sweeps; 0 = only on demand (POST /ops/loop-sweep).
+    loop_sweep_interval_minutes: int = 0
+    # Days after "resolved" before the 1st and 2nd reminder, and before a human callback.
+    loop_reminder_days: str = "2,4"
+    loop_callback_days: int = 7
+    # Place an automated voice call for reminders to citizens who registered by phone.
+    loop_voice_reminders: bool = True
+
+    # --- India stack (docs/INDIA_STACK.md) ------------------------------------------------
+    # Indian-language speech and translation: "bhashini" (Government of India, MeitY),
+    # "sarvam" (Sarvam AI), "auto" (Bhashini if configured, else Sarvam) or "off".
+    indic_provider: str = "auto"
+    # Bhashini (ULCA): userID and ulcaApiKey from "My Profile" on bhashini.gov.in.
+    bhashini_user_id: str = ""
+    bhashini_ulca_api_key: str = ""
+    bhashini_config_url: str = "https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline"
+    # MeitY's public pipeline; replace with the ID shown on the ULCA portal if it differs.
+    bhashini_pipeline_id: str = "64392f96daac500b55c543cd"
+    # Sarvam AI: api-subscription-key from dashboard.sarvam.ai.
+    sarvam_api_key: str = ""
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_translate_model: str = "mayura:v1"
+
+    # SMS through a DLT-registered sender (TRAI rules): needed for basic phones without
+    # WhatsApp. "msg91" or "off". Each message type is a pre-approved DLT template.
+    sms_provider: str = "off"
+    msg91_auth_key: str = ""
+    msg91_base_url: str = "https://control.msg91.com/api/v5/flow/"
+    sms_sender_id: str = ""  # 6-letter DLT header, e.g. UPSNKT
+    sms_template_receipt: str = ""  # MSG91 template IDs (linked to DLT template IDs)
+    sms_template_status: str = ""
+    sms_template_reminder: str = ""
+    # Number citizens dial for the helpline, quoted in SMS (UP Jansunwai: 1076).
+    helpline_number: str = "1076"
+
+    # DPDP Act 2023 / DPDP Rules 2025: who the citizen can contact about their data, and how
+    # long a phone number is kept after the complaint is closed.
+    data_fiduciary_name: str = "SANKET grievance service (prototype for UP Jansunwai / IGRS)"
+    grievance_officer_contact: str = "privacy@sanket.example (Data Protection contact)"
+    contact_retention_days: int = 90
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

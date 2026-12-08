@@ -164,3 +164,12 @@ def check_token(token: Optional[str], grievance_id: int) -> bool:
     except (ValueError, TypeError):
         return False
     return data.get("g") == grievance_id and int(data.get("e", 0)) > time.time()
+
+
+def token_phone_prefix(token: Optional[str], grievance_id: int) -> Optional[str]:
+    """The (hashed) number a valid token was issued to: the first 16 hex of its phone hash."""
+    if not check_token(token, grievance_id):
+        return None
+    body = token.rsplit(".", 1)[0]
+    data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+    return data.get("p")

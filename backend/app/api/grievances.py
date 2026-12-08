@@ -146,6 +146,9 @@ def list_grievances(
     abstained_first: bool = True,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    ticket: Optional[str] = Query(
+        default=None, max_length=64, description="Ticket number or the keypad phone code (helpline lookup)"
+    ),
     db: Session = Depends(get_db),
 ) -> GrievanceListResponse:
     """List grievances with multi-criteria filters and offset pagination."""
@@ -156,6 +159,12 @@ def list_grievances(
         )
 
     filters = []
+    if ticket and ticket.strip():
+        from app.services.phone_code import find_by_phone_code
+
+        wanted = ticket.strip().upper()
+        found = find_by_phone_code(db, wanted) if wanted.isdigit() else None
+        filters.append(Grievance.ticket_id == (found.ticket_id if found else wanted))
     if department_id is not None:
         filters.append(Grievance.department_id == department_id)
     if district_id is not None:

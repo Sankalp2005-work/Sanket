@@ -10,6 +10,7 @@ import {
   type IntegrityReport,
 } from "@/lib/api";
 import { Button } from "./Button";
+import { fmtDateTimeIN } from "@/lib/india";
 
 export interface ResolutionPanelProps {
   grievanceId: number;
@@ -157,7 +158,7 @@ export function ResolutionPanel({ grievanceId, ticketId, status, onResolved }: R
                   {r.flags_acknowledged ? " (sent despite flags)" : ""}
                 </strong>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  {r.officer_id} · {new Date(r.created_at).toLocaleString()}
+                  {r.officer_id} · {fmtDateTimeIN(r.created_at)}
                 </span>
               </div>
               <span style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>{r.note_redacted}</span>

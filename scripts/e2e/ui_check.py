@@ -305,6 +305,32 @@ async def main():
             await asyncio.sleep(0.4); await p.shot("16_whatsapp_demo")
             check("WhatsApp demo: link by START and ask STATUS", ok)
 
+            # Phone line simulator: a basic-phone citizen files a complaint by voice (real IVR webhooks).
+            await p.goto("/demo/phone")
+            await p.wait_text("Phone line simulator", 10)
+            await p.js("(() => { const c=[...document.querySelectorAll('input[type=checkbox]')].pop(); if (c && c.checked) c.click(); })()")
+            await p.type_into('[data-testid="sim-phone"]', f"9{random.randint(100000000, 999999999)}")
+            await p.click_text("Call helpline")
+            ok = await p.wait_text("नई शिकायत दर्ज करने के लिए 1", 12)
+            await p.click_text("Stay silent")
+            ok = ok and await p.wait_text("अपनी समस्या बताइए", 12)
+            await p.type_into('[data-testid="sim-speech"]', "लखनऊ के चिनहट ब्लॉक में हैंडपंप दो हफ्ते से खराब है, पानी नहीं मिल रहा")
+            await p.click_text("Say it")
+            ok = ok and await p.wait_text("यह सही है तो 1 दबाएँ", 15)
+            await p.js("document.querySelector('[data-testid=\"key-1\"]').click()")
+            ok = ok and await p.wait_text("आपकी शिकायत दर्ज हो गई है", 20) and await p.wait_text("फ़ोन कोड है", 5)
+            await asyncio.sleep(0.4); await p.shot("17_phone_line_simulator")
+            check("phone simulator: register a complaint by voice, hear the phone code", ok)
+
+            # Loop health: overdue, escalated, awaiting the citizen, callback list, by channel.
+            await p.goto("/loops")
+            ok = await p.wait_text("Loop Health", 10) and await p.wait_text("Every channel closes the same loop", 15)
+            await p.click_text("Run sweep now")
+            ok = ok and await p.wait_text("sent to the callback list", 30)
+            ok = ok and await p.wait_text("Phone call (IVR)", 10)
+            await asyncio.sleep(0.4); await p.shot("18_loop_health")
+            check("loop health page: sweep runs, phone channel listed", ok)
+
             await p.goto("/track/SANKET-2026-ZZZZZZ")
             check("unknown ticket message", await p.wait_text("कोई शिकायत नहीं मिली", 10))
             reader.cancel()

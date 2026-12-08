@@ -60,6 +60,7 @@ export default function DashboardPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
   const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
+  const [ticketQuery, setTicketQuery] = useState("");
 
   useEffect(() => {
     void fetchFilterMeta()
@@ -84,6 +85,7 @@ export default function DashboardPage() {
         abstained_first: abstainedFirst,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
+        ticket: ticketQuery.trim() || undefined,
       });
       setItems(res.items);
       setTotal(res.total);
@@ -95,6 +97,7 @@ export default function DashboardPage() {
       setLoadingList(false);
     }
   }, [
+    ticketQuery,
     departmentId,
     districtId,
     minUrgency,
@@ -155,6 +158,7 @@ export default function DashboardPage() {
   };
 
   const resetFilters = () => {
+    setTicketQuery("");
     setDepartmentId("");
     setDistrictId("");
     setMinUrgency("");
@@ -463,6 +467,34 @@ export default function DashboardPage() {
               <option value="2">2 - Routine</option>
               <option value="1">1 - Low</option>
             </select>
+          </div>
+
+          <div style={{ display: "grid", gap: 4 }}>
+            <label
+              htmlFor="filter-ticket"
+              style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
+            >
+              Ticket or phone code
+            </label>
+            <input
+              id="filter-ticket"
+              type="search"
+              placeholder="SANKET-2026-… or 13384223"
+              value={ticketQuery}
+              onChange={(e) => {
+                setTicketQuery(e.target.value);
+                setPage(1);
+              }}
+              style={{
+                backgroundColor: "var(--bg-canvas)",
+                color: "var(--text-primary)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-sm)",
+                padding: "6px 10px",
+                fontSize: "0.8125rem",
+                fontFamily: "var(--font-mono)",
+              }}
+            />
           </div>
 
           <div style={{ display: "grid", gap: 4 }}>

@@ -143,7 +143,7 @@ export function ResolutionQualityPanel() {
   );
 }
 
-function Kpi({
+export function Kpi({
   label,
   value,
   note,

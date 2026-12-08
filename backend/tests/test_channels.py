@@ -328,7 +328,8 @@ def test_phone_line_recognises_a_linked_caller():
     phone = _phone()
     _wa(phone, f"START {ticket}")
     r = client.post("/voice/twilio/incoming", data={"CallSid": f"CA{uuid.uuid4().hex}", "From": f"+91{phone}"})
-    assert 'input="speech"' in r.text and ticket[-6:] in r.text
+    # A known caller can ask by voice or press 2 for a new complaint.
+    assert 'input="dtmf speech"' in r.text and ticket[-6:] in r.text and "2 दबाएँ" in r.text
 
 
 def test_dev_tools_are_off_without_demo_outbox(monkeypatch):
@@ -391,7 +392,7 @@ def test_outbound_call_recognises_the_called_citizen():
     _wa(phone, f"START {ticket}")
     r = client.post("/voice/twilio/incoming", data={
         "CallSid": f"CA{uuid.uuid4().hex}", "From": "+15005550006", "To": f"+91{phone}", "Direction": "outbound-api"})
-    assert 'input="speech"' in r.text and ticket[-6:] in r.text
+    assert 'input="dtmf speech"' in r.text and ticket[-6:] in r.text
 
 
 def test_twilio_signature_is_checked_when_enabled(monkeypatch):

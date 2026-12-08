@@ -19,7 +19,9 @@ from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
 from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
 from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
+from app.services import contact_vault, registration
 from app.services.canonicaliser import run_canonicalisation_background
+from app.services.contact_vault import InvalidPhoneError, normalise_indian_mobile
 from app.services.dialect_normaliser import normalise_dialect
 from app.services.pii_redactor import RedactionResult, redact
 from app.services.ticket_id import detect_script_language, generate_ticket_id
@@ -124,6 +126,46 @@ def _persist_grievance_with_audit(
     )
 
 
+def _filing_contact(
+    raw_phone: Optional[str], consent: bool
+) -> Optional[str]:
+    """Validate the optional mobile number sent with a multipart (photo/audio) filing."""
+    if raw_phone is None or not raw_phone.strip():
+        return None
+    try:
+        phone = normalise_indian_mobile(raw_phone)
+    except InvalidPhoneError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    if not consent:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Tick the consent box to get the receipt and updates on this number.",
+        )
+    return phone
+
+
+def _attach_contact(
+    db: Session, response: GrievanceCreateResponse, phone: Optional[str], assisted: bool
+) -> GrievanceCreateResponse:
+    """Link the number typed at filing (unverified) and send the WhatsApp receipt."""
+    if not phone:
+        return response
+    grievance = db.get(Grievance, response.grievance_id)
+    if grievance is None:
+        return response
+    channel = "csc" if assisted else "intake"
+    contact = contact_vault.link_contact(db, grievance, phone, channel=channel, verified=False, opt_in=True)
+    reg = registration.Registered(
+        grievance=grievance,
+        phone_code=response.phone_code,
+        safety=bool(response.safety_alert),
+        linked_masked=contact.phone_masked,
+    )
+    registration.send_receipt(phone, reg, verified=False, channel=channel)
+    response.contact_linked = contact.phone_masked
+    return response
+
+
 @router.post(
     "/text",
     response_model=GrievanceCreateResponse,
@@ -152,21 +194,17 @@ def submit_text_grievance(
         redaction=redaction,
     )
     background_tasks.add_task(run_canonicalisation_background, grievance.id)
-    return GrievanceCreateResponse(
+    response = GrievanceCreateResponse(
         ticket_id=grievance.ticket_id,
         grievance_id=grievance.id,
         status=grievance.status.value,
         detected_language=grievance.language,
         redacted_text=grievance.raw_text_redacted,
     )
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted)
 
 
-@router.post(
-    "/voice",
-    response_model=GrievanceCreateResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def submit_voice_grievance(
+async def _submit_voice_grievance_impl(
     background_tasks: BackgroundTasks,
     audio: UploadFile = File(...),
     language_hint: str = Form("auto"),
@@ -302,7 +340,7 @@ def submit_voice_transcript(
         transcription_confidence=confidence,
     )
     background_tasks.add_task(run_canonicalisation_background, grievance.id)
-    return GrievanceCreateResponse(
+    response = GrievanceCreateResponse(
         ticket_id=grievance.ticket_id,
         grievance_id=grievance.id,
         status=grievance.status.value,
@@ -310,14 +348,10 @@ def submit_voice_transcript(
         redacted_text=grievance.raw_text_redacted,
         transcription_confidence=confidence,
     )
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted)
 
 
-@router.post(
-    "/photo",
-    response_model=GrievanceCreateResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def submit_photo_grievance(
+async def _submit_photo_grievance_impl(
     background_tasks: BackgroundTasks,
     photo: UploadFile = File(...),
     caption: str = Form(""),
@@ -447,3 +481,49 @@ async def submit_photo_grievance(
         evidence_tags=combined_tags,
         tag_confidence=vision_res.confidence,
     )
+
+
+@router.post(
+    "/voice",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_voice_grievance(
+    background_tasks: BackgroundTasks,
+    audio: UploadFile = File(...),
+    language_hint: str = Form("auto"),
+    contact_phone: Optional[str] = Form(None),
+    contact_consent: bool = Form(False),
+    assisted: bool = Form(False),
+    db: Session = Depends(get_db),
+    asr_client: ASRClient = Depends(get_asr_dependency),
+) -> GrievanceCreateResponse:
+    """Transcribe voice audio, redact PII from transcript, and feed shared pipeline."""
+    phone = _filing_contact(contact_phone, contact_consent)
+    response = await _submit_voice_grievance_impl(
+        background_tasks, audio=audio, language_hint=language_hint, db=db, asr_client=asr_client
+    )
+    return _attach_contact(db, response, phone, assisted)
+
+
+@router.post(
+    "/photo",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_photo_grievance(
+    background_tasks: BackgroundTasks,
+    photo: UploadFile = File(...),
+    caption: str = Form(""),
+    contact_phone: Optional[str] = Form(None),
+    contact_consent: bool = Form(False),
+    assisted: bool = Form(False),
+    db: Session = Depends(get_db),
+    vision_client: VisionTaggerClient = Depends(get_vision_dependency),
+) -> GrievanceCreateResponse:
+    """Strip EXIF, extract civic evidence tags, redact caption, and feed shared pipeline."""
+    phone = _filing_contact(contact_phone, contact_consent)
+    response = await _submit_photo_grievance_impl(
+        background_tasks, photo=photo, caption=caption, db=db, vision_client=vision_client
+    )
+    return _attach_contact(db, response, phone, assisted)

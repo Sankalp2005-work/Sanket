@@ -49,6 +49,7 @@ substance, and **only the citizen can close the complaint**.
 | 📏 **Measured calibration** | The scorecard reports Expected Calibration Error, a reliability diagram and a coverage-vs-precision curve, so "abstain when unsure" rests on measured numbers. | `/eval` → Trust layer |
 | ✅ **Closing the loop** | Before an officer marks a complaint resolved, the *Resolution Integrity Check* grades the reply: stock copy-paste phrases, promises of future work and replies about a different problem are flagged with reasons. The citizen then confirms (closes) or reopens with a reason, on a public Hindi-first page. A disposal-quality panel shows flagged and reopened shares per department. | Ticket detail → Resolve; `/track/:ticket`; dashboard → Disposal quality |
 | 📞 **Sahayak 24×7, the citizen's AI helpline** | After filing, the citizen opens a voice call with the ticket number (no login, no phone number). They ask in Hindi or English what happens next, by when and what to do meanwhile; the agent answers aloud from the ticket's public facts and per-department guidance, never the complaint text. New details they give (a landmark, how many households) are redacted and added for the officer. Works with Groq (fallback model on failure) or fully offline. | `/sahayak`, "Talk to Sahayak" on the receipt and on `/track/:ticket` |
+| 📞 **Every citizen, every channel, every loop closed** | A citizen with only a keypad phone calls, says the problem, presses 1 and hears the ticket's phone code; a WhatsApp user just describes the problem in chat; a CSC operator files for someone without a phone and enters a family number. All three go through the same redaction, triage and audit. A **loop watchdog** escalates overdue complaints (L2 district → L3 DM → L4 state), reminds silent citizens on WhatsApp or by an automated call with a keypad answer, and puts the rest on the helpline's callback list. Nothing closes without the citizen's own "yes". | `/demo/phone`, `/loops`, [END_TO_END_LOOPS.md](docs/END_TO_END_LOOPS.md) |
 | 💬 **WhatsApp, phone line and OTP, free for the demo** | The citizen links a complaint on WhatsApp (`START <ticket>`), gets every status change, replies `1`/`2` to confirm or reopen a fix and asks questions answered by Sahayak. Before confirming, reopening or adding details they verify their number with a one-time code sent on WhatsApp (no SMS, so no DLT). A Twilio trial line lets Sahayak talk by phone in Hindi. Numbers are hashed and encrypted, never logged. Without any account everything runs in demo mode with a WhatsApp simulator. | `/demo/whatsapp`, the verification card on `/track/:ticket`, [setup guide](docs/DEMO_SETUP_WHATSAPP_PHONE.md) |
 | 🛡️ **Prompt-injection shield** | The complaint is fenced off in the LLM prompt, a deterministic guard (Hindi, Hinglish, English) spots text addressed to the AI and forces human review, and the offline second key can't be prompted at all. | Type *"ignore previous instructions"* on `/intake` |
 | 🧪 **Hard, honest testing** | Besides the gold set, a 56-case adversarial stress set (paraphrases, misleading cues, typos, out-of-scope requests, injections) is reported with its misses: top-1 0.86, 96.4% precision on what auto-routes, 6/6 out-of-scope and 4/4 injections held for a human. | `/eval` → Stress test |
@@ -93,7 +94,13 @@ flowchart LR
     T -- "No + reason" --> X[Reopened] --> O
     R --> V["Sahayak 24×7 voice call<br/>status · by when · next steps"]
     V -- "new detail (redacted)" --> O
+    R -- "deadline passed" --> E[Loop watchdog escalates<br/>L2 → L3 → L4, citizen told]
+    S -- "citizen silent" --> M[Reminder on WhatsApp / keypad call<br/>then helpline callback list]
+    M --> T
 ```
+
+The citizen can answer on the web page, on WhatsApp (`1`/`2`) or on the keypad of any
+phone; it is the same function (`apply_citizen_feedback`), the only one that can close.
 
 ## Quick start
 
@@ -111,7 +118,7 @@ Open <http://localhost:3000>. Other commands:
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
 | `npm test` | Bootstrap everything, then run the backend test suite (186 tests) |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 86-check end-to-end run against the live API, including OTP, WhatsApp and the phone line (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 102-check end-to-end run against the live API, including OTP, WhatsApp, the phone line, filing by phone/WhatsApp/CSC and the loop watchdog (re-seed afterwards) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 32-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/provider_check.py` | Live check of the real providers in `backend/.env`: LLM, Whisper on real speech, vision, then the full pipeline |
 | `$env:SANKET_WEB_PORT=3100; npm start` | Serve the UI on another port when 3000 is taken |
@@ -154,6 +161,7 @@ DLT or a telecom operator is needed for the demo.
 | [`docs/DEMO_RUN_SHEET.md`](docs/DEMO_RUN_SHEET.md) | Step-by-step live demo |
 | [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | What is not done, stated plainly |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | What to build next, in order, with effort and dependencies |
+| [`docs/END_TO_END_LOOPS.md`](docs/END_TO_END_LOOPS.md) | Every citizen type and channel, the 16 loops and how each closes, competitors and USP, UP integration path, 6-minute pitch |
 | [`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md) | Free demo setup: Meta WhatsApp test number, Twilio trial line, tunnel; what is protected and how |
 | [`docs/PLAN_PHONE_MESSAGING_INDIA.md`](docs/PLAN_PHONE_MESSAGING_INDIA.md) | Plan for the phone line, OTP, WhatsApp/SMS updates, AI queue and retraining, with Indian regulatory requirements |
 

@@ -104,3 +104,15 @@ Works with no account (demo mode). With Meta's test number configured, use a rea
 | W5 | OTP on the web | **LIVE** | On `/track/<another resolved ticket>` the Yes/No buttons are locked; enter a number, tick consent, **Send code**; read the code on the WhatsApp page; **Verify** | "✓ सत्यापित नंबर +91 ******2345"; buttons unlock. Say: *"Only the citizen's own number can close or reopen: the code goes over WhatsApp, so no SMS registration is needed."* |
 | W6 | Someone else tries | **LIVE** | Another number sends `START <same ticket>` | "यह शिकायत किसी दूसरे नंबर से जुड़ी है". |
 | W7 (optional) | Phone line | **LIVE** | Twilio configured: on the WhatsApp page click **Call me** | Your phone rings; Sahayak greets in Hindi and answers spoken questions. |
+
+## Every loop closes: basic phone, WhatsApp, CSC, watchdog (added 8 Dec)
+
+| # | Step | Mode | Action | What to show / say |
+|---|---|---|---|---|
+| P1 | Ramdulari files by phone | **LIVE** | `/demo/phone`, **Call helpline**, then **Stay silent** (she does not know which key to press) | The line simply asks her to speak. Type `लखनऊ के चिनहट ब्लॉक में हैंडपंप दो हफ्ते से खराब है` → **Say it** → it is read back → press **1** |
+| P2 | Receipt by voice | **LIVE** | — | "आपका फ़ोन कोड है …" read twice. Say: *"No internet, no app, no literacy needed; the same AI triage as the website."* Copy the phone code |
+| P3 | Helpline agent looks it up | **LIVE** | `/dashboard`, type the phone code in **Ticket or phone code** | The complaint, already routed (e.g. Jal Nigam, Lucknow). Open it, resolve with a specific reply |
+| P4 | SANKET calls her back | **LIVE** | `/demo/phone`, same number, **SANKET calls me** | "…समस्या हल हो गई है तो 1 दबाएँ, नहीं तो 2". Press **1** → "शिकायत बंद". Say: *"She closed it herself, from a keypad."* |
+| P5 | Sunil files on WhatsApp | **LIVE** | `/demo/whatsapp`, a new number, send `Varanasi ke Lanka mein 4 din se kooda nahi utha` | "आपकी शिकायत: … 1 = दर्ज करें" → send `1` → ticket and phone code in the chat |
+| P6 | CSC helper | **LIVE** | `/intake`, type a complaint, enter a mobile number, tick consent and **CSC / helper** | Receipt shows "Receipt sent on WhatsApp to +91 ******xxxx"; the message (with `START <ticket>`) is on the WhatsApp page |
+| P7 | Nothing is left hanging | **LIVE** | `/loops`, **+5 days**, **Run sweep now** | Escalations to L2/L3/L4, reminders (WhatsApp ×n, voice call ×n), the callback list, and the by-channel table. Say: *"Nothing here can close a complaint; it can only push it up or ask the citizen again."* |
