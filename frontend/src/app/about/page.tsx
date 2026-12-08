@@ -355,7 +355,7 @@ export default function AboutPage() {
               height: 280,
               borderRadius: "var(--radius-pill)",
               background:
-                "radial-gradient(circle, rgba(110, 13, 37, 0.56) 0%, rgba(158, 27, 58, 0.24) 46%, transparent 74%)",
+                "radial-gradient(circle, rgba(255, 177, 107, 0.55) 0%, rgba(173, 70, 31, 0.22) 46%, transparent 74%)",
               filter: "blur(26px)",
               pointerEvents: "none",
             }}

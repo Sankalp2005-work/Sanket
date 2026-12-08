@@ -70,7 +70,7 @@ export default function PosterPage() {
     <div style={{ display: "grid", gap: 20 }}>
       <style>{`
         @media print {
-          .sanket-header, footer, .poster-controls { display: none !important; }
+          .ws-utility, .ws-header, footer, .poster-controls { display: none !important; }
           .sanket-content { padding: 0 !important; max-width: none !important; }
           .poster-sheet { box-shadow: none !important; border: none !important; margin: 0 auto !important; }
           @page { size: A4 portrait; margin: 12mm; }
@@ -143,7 +143,7 @@ export default function PosterPage() {
           boxShadow: "var(--shadow-soft)",
         }}
       >
-        <div style={{ fontSize: "0.95rem", letterSpacing: "0.06em", color: "#6e0d25", fontWeight: 700 }}>{t("उत्तर प्रदेश जनसुनवाई", "SANKET")}</div>
+        <div style={{ fontSize: "0.95rem", letterSpacing: "0.06em", color: "#ad461f", fontWeight: 700 }}>{t("उत्तर प्रदेश जनसुनवाई", "SANKET")}</div>
         <h2 style={{ margin: 0, fontSize: "2.1rem", lineHeight: 1.2 }}>
           कोई समस्या है? QR स्कैन करें और शिकायत दर्ज करें
         </h2>
@@ -167,7 +167,7 @@ export default function PosterPage() {
             width: "100%",
             padding: "14px 10px",
             borderRadius: 12,
-            backgroundColor: "#6e0d25",
+            backgroundColor: "#173e34",
             color: "#ffffff",
           }}
         >

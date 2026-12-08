@@ -89,3 +89,11 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   through Render cold starts (`ServerWakingNotice`). Stale root logs moved to `docs/archive/`.
   `HTTP_422_UNPROCESSABLE_ENTITY` → `422` in the API files. Tests 279, ui 45/45, api 110/110.
   The dev database has extra test tickets from these runs; re-seed before a local demo.
+- Claude, 10 Dec (one theme): the officer/admin workspace now uses the citizen desk palette and
+  fonts (`styles/tokens.css`: green ink, terracotta accent, cream paper, Anek) and a header/footer
+  built like the citizen one (`styles/workspace.css`, `AppShell.tsx`; `SanketLogo` draws the desk
+  mark). Old `.sanket-header`/`.site-footer` CSS removed. Citizen top nav trimmed to quick-switch
+  tasks (Track, My complaints, Sahayak, Help + a File button); Home/Services stay on the home
+  page. Every citizen page ends with a "You can also" strip linking the other tasks. Mobile
+  bottom nav: Help → Sahayak. Cherry colours in the map ramp, about page, poster and tracker
+  replaced. Splash skipped in headless browsers. ui_check 45/45, tsc and build clean.

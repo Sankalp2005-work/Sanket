@@ -1,119 +1,31 @@
-"use client";
-
 export interface SanketLogoProps {
   size?: "sm" | "md" | "lg";
   showFullForm?: boolean;
   inverted?: boolean;
+  /** Small label after the name, e.g. "Officer workspace". */
+  tag?: string;
 }
 
-const MARK_SIZE = {
-  sm: 28,
-  md: 34,
-  lg: 54,
-} as const;
+const MARK_SIZE = { sm: 36, md: 42, lg: 56 } as const;
 
-export function SanketLogo({
-  size = "md",
-  showFullForm = false,
-  inverted = false,
-}: SanketLogoProps) {
-  const iconPx = MARK_SIZE[size];
-  const inkColor = inverted ? "var(--surface-dark-ink)" : "var(--text-primary)";
-  const mutedColor = inverted
-    ? "var(--surface-dark-muted)"
-    : "var(--text-secondary)";
-
+/** The same mark and wordmark as the citizen desk (public/desk/mark.svg), drawn inline. */
+export function SanketLogo({ size = "md", showFullForm = false, inverted = false, tag }: SanketLogoProps) {
+  const px = MARK_SIZE[size];
   return (
-    <div
-      style={{
-        display: "inline-flex",
-        flexDirection: showFullForm ? "column" : "row",
-        alignItems: "center",
-        gap: showFullForm ? 12 : 10,
-        textAlign: showFullForm ? "center" : "left",
-      }}
-    >
-      <div
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: size === "lg" ? 14 : 10,
-        }}
-      >
-        <svg
-          width={iconPx}
-          height={iconPx}
-          viewBox="0 0 48 48"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="44"
-            height="44"
-            rx="12"
-            fill="var(--accent-primary)"
-          />
-          <rect
-            x="2.75"
-            y="2.75"
-            width="42.5"
-            height="42.5"
-            rx="11.25"
-            stroke="var(--accent-primary-contrast)"
-            strokeOpacity="0.22"
-            strokeWidth="1.5"
-          />
-          <circle
-            cx="24"
-            cy="24"
-            r="13.5"
-            stroke="var(--accent-primary-contrast)"
-            strokeOpacity="0.35"
-            strokeWidth="1.25"
-            strokeDasharray="3 3"
-          />
-          <path
-            d="M24 9.5L26.9 21.1L38.5 24L26.9 26.9L24 38.5L21.1 26.9L9.5 24L21.1 21.1L24 9.5Z"
-            fill="var(--accent-primary-contrast)"
-          />
-          <circle cx="24" cy="24" r="3.2" fill="var(--accent-primary)" />
-        </svg>
-
-        <span
-          style={{
-            fontFamily: size === "lg" ? "var(--font-serif)" : "var(--font-sans)",
-            fontSize:
-              size === "lg"
-                ? "2.5rem"
-                : size === "md"
-                  ? "1.1875rem"
-                  : "1rem",
-            fontWeight: size === "lg" ? 400 : 800,
-            letterSpacing: size === "lg" ? "0.08em" : "0.05em",
-            lineHeight: 1,
-            color: inkColor,
-          }}
-        >
-          SANKET
-        </span>
-      </div>
-
-      {showFullForm && (
-        <div
-          style={{
-            fontSize: size === "lg" ? "0.9375rem" : "0.75rem",
-            fontWeight: 500,
-            letterSpacing: "0.06em",
-            color: mutedColor,
-            maxWidth: 520,
-            lineHeight: 1.45,
-          }}
-        >
-          Smart Automated Navigation of Knowledge, Escalation &amp; Triage
-        </div>
-      )}
-    </div>
+    <span className={`sanket-logo sanket-logo--${size}${inverted ? " sanket-logo--inverted" : ""}`}>
+      <svg width={px} height={px} viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="12" fill={inverted ? "#f7edcf" : "#173e34"} />
+        <g fill="none" stroke={inverted ? "#173e34" : "#f7edcf"} strokeWidth="1.6">
+          <path d="M24 5c0 10.5-8.5 19-19 19 10.5 0 19 8.5 19 19 0-10.5 8.5-19 19-19-10.5 0-19-8.5-19-19Z" />
+          <path d="M24 11c0 7.2-5.8 13-13 13 7.2 0 13 5.8 13 13 0-7.2 5.8-13 13-13-7.2 0-13-5.8-13-13Z" />
+        </g>
+        <circle cx="24" cy="24" r="4" fill={inverted ? "#ad461f" : "#ffb16b"} />
+      </svg>
+      <span className="sanket-logo__text">
+        <span className="sanket-logo__name">Sanket</span>
+        {tag && <span className="sanket-logo__tag">{tag}</span>}
+        {showFullForm && <span className="sanket-logo__tag">संकेत · जनसुनवाई सहायता</span>}
+      </span>
+    </span>
   );
 }

@@ -16,7 +16,8 @@ function settleSplash() {
   } catch {
     // storage blocked: show it every time
   }
-  if (navigator.webdriver || location.pathname.startsWith("/poster") || new URLSearchParams(location.search).has("nosplash")) {
+  const automated = navigator.webdriver || /Headless/i.test(navigator.userAgent);
+  if (automated || location.pathname.startsWith("/poster") || new URLSearchParams(location.search).has("nosplash")) {
     splash.remove();
   } else if (seen) {
     splash.classList.add("is-quick");

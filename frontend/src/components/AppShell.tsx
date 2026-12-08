@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { SanketLogo } from "./SanketLogo";
 import "@/styles/citizen-desk.css";
 import "@/styles/citizen-account.css";
+import "@/styles/workspace.css";
 
 const OFFICER_LINKS = [
   ["/dashboard", "शिकायत सूची", "Complaint queue"],
@@ -66,122 +67,103 @@ export function AppShell({ children }: AppShellProps) {
     window.location.reload();
   };
 
+  const workspaceName = adminMode ? t("प्रशासन", "Administration") : t("अधिकारी कार्यक्षेत्र", "Officer workspace");
+  const languageButton = (
+    <button type="button" className="ws-language" aria-label={t("अंग्रेज़ी में देखें", "Switch to Hindi")}
+      data-testid="language-toggle" onClick={() => setLocale(locale === "hi" ? "en" : "hi")}>
+      <Icon name="globe" size={18} /><span lang={locale === "hi" ? "en" : "hi"}>{locale === "hi" ? "English" : "हिन्दी"}</span>
+    </button>
+  );
+
   return (
-    <div className="sanket-shell">
+    <div className="sanket-shell ws-shell" data-workspace={adminMode ? "admin" : "officer"}>
       <a className="sanket-skip-link" href="#sanket-main">{t("मुख्य सामग्री पर जाएँ", "Skip to content")}</a>
       <AmbientBackdrop />
+      <div className="ws-utility">
+        <div className="ws-wrap ws-utility-inner">
+          <span className="ws-region"><Icon name="shield" size={15} />{workspaceName} · {t("उत्तर प्रदेश", "Uttar Pradesh")}</span>
+          <div className="ws-utility-right">
+            {staffSignedIn ? (
+              <span className="ws-session" data-testid="officer-identity">
+                <Icon name="user" size={15} /><b>{whoami?.officer ?? t("अधिकारी", "Officer")}</b>
+                <button type="button" onClick={signOut}>{t("साइन आउट", "Sign out")}</button>
+              </span>
+            ) : whoami && !whoami.keys_required ? (
+              <span className="ws-session" data-testid="officer-identity">
+                {t("विकास सर्वर", "Development server")}
+                <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SIGN_IN_EVENT))}>
+                  {t("साइन इन", "Sign in")}
+                </button>
+              </span>
+            ) : null}
+            <Link className="ws-citizen-link" to="/">{t("नागरिक साइट", "Citizen site")} <Icon name="arrow" size={14} /></Link>
+          </div>
+        </div>
+      </div>
       {demoServer && (
         <div className="workspace-demo-notice" role="note" data-testid="demo-banner">
           {t("यह प्रदर्शन काल्पनिक डेटा का उपयोग करता है। वास्तविक शिकायत के लिए 1076 पर कॉल करें।",
              "This demo uses synthetic data. For a real complaint, call 1076.")}
         </div>
       )}
-      <header className="sanket-header" onKeyDown={(event) => {
+      <header className="ws-header" onKeyDown={(event) => {
         if (event.key === "Escape" && menuOpen) {
           setMenuOpen(false);
           menuToggle.current?.focus();
         }
       }}>
-        <div className="sanket-header-inner">
-          <Link to={adminMode ? "/admin" : staffMode ? "/dashboard" : "/"} aria-label={t("संकेत", "SANKET")}>
-            <SanketLogo size="sm" />
+        <div className="ws-wrap ws-mast">
+          <Link className="ws-brand" to={adminMode ? "/admin" : "/dashboard"} aria-label={`Sanket · ${workspaceName}`}>
+            <SanketLogo size="sm" tag={workspaceName} />
           </Link>
-          <nav className="sanket-desktop-nav workspace-navigation" aria-label={t("मुख्य नेविगेशन", "Main navigation")}>
+          <nav className="ws-nav" aria-label={t("मुख्य नेविगेशन", "Main navigation")}>
             {renderNavigation()}
           </nav>
-          <div className="workspace-header-actions">
-            <Link className="sanket-header-action workspace-secondary-action" to={adminMode ? "/dashboard" : "/admin"}>
-              {adminMode ? t("अधिकारी", "Officer workspace") : t("प्रशासन", "Administration")}
-            </Link>
-            <button
-              type="button"
-              className="sanket-header-action"
-              aria-label={t("अंग्रेज़ी में देखें", "Switch to Hindi")}
-              data-testid="language-toggle"
-              onClick={() => setLocale(locale === "hi" ? "en" : "hi")}
-            >
-              <span lang={locale === "hi" ? "en" : "hi"}>{locale === "hi" ? "English" : "हिन्दी"}</span>
-            </button>
-            <button
-              ref={menuToggle}
-              type="button"
-              className="sanket-nav-toggle"
-              aria-expanded={menuOpen}
-              aria-controls="sanket-navigation-drawer"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? t("बंद करें", "Close") : t("मेनू", "Menu")}
+          <div className="ws-actions">
+            <div className="ws-switch" role="group" aria-label={t("कार्यक्षेत्र", "Workspace")}>
+              <Link to="/dashboard" aria-current={!adminMode ? "true" : undefined}>{t("अधिकारी", "Officer")}</Link>
+              <Link to="/admin" aria-current={adminMode ? "true" : undefined}>{t("प्रशासन", "Admin")}</Link>
+            </div>
+            {languageButton}
+            <button ref={menuToggle} type="button" className="ws-menu-toggle" aria-expanded={menuOpen}
+              aria-controls="sanket-navigation-drawer" onClick={() => setMenuOpen((open) => !open)}>
+              <Icon name={menuOpen ? "close" : "menu"} size={18} />{menuOpen ? t("बंद करें", "Close") : t("मेनू", "Menu")}
             </button>
           </div>
         </div>
-        <nav id="sanket-navigation-drawer" className="sanket-mobile-drawer workspace-navigation" data-open={menuOpen}
-          aria-label={t("नेविगेशन मेनू", "Navigation menu")}>
+        <nav id="sanket-navigation-drawer" className="ws-drawer" data-open={menuOpen} aria-label={t("नेविगेशन मेनू", "Navigation menu")}>
           {renderNavigation()}
-          <Link to="/">{t("नागरिक सेवा", "Citizen site")}</Link>
           <Link to={adminMode ? "/dashboard" : "/admin"}>
             {adminMode ? t("अधिकारी कार्यक्षेत्र", "Officer workspace") : t("प्रशासन", "Administration")}
           </Link>
+          <Link to="/">{t("नागरिक साइट", "Citizen site")}</Link>
         </nav>
       </header>
-      <div className="sanket-main-wrap">
-        <ServerWakingNotice />
-        {staffSignedIn ? (
-          <div className="workspace-session" data-testid="officer-identity">
-            <span><Icon name="user" size={16} />{whoami?.officer ?? t("अधिकारी सत्र", "Officer session")}</span>
-            <button type="button" onClick={signOut}>{t("साइन आउट", "Sign out")}</button>
-          </div>
-        ) : whoami && !whoami.keys_required && (
-          <div className="workspace-session" data-testid="officer-identity">
-            <span>{t("विकास सर्वर: अधिकारी पेज खुले हैं", "Development server: officer pages are open")}</span>
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SIGN_IN_EVENT))}>
-              {t("साइन इन करें", "Sign in")}
-            </button>
-          </div>
-        )}
-        <main id="sanket-main" className="sanket-content" tabIndex={-1}>{children}</main>
-        <OfficerKeyDialog />
-        <footer className="site-footer ui-on-dark">
-          <div className="site-footer-inner">
-            <div className="site-footer-brand">
-              <SanketLogo size="sm" inverted />
-              <p>{t("उत्तर प्रदेश के नागरिकों के लिए शिकायत सहायता: लिखकर, बोलकर या फ़ोटो से शिकायत करें और समाधान की पुष्टि खुद करें।",
-                    "Grievance assistance for Uttar Pradesh: file by text, voice or photo, and confirm the fix yourself.")}</p>
-            </div>
-            <nav aria-labelledby="footer-citizen">
-              <h2 id="footer-citizen">{t("नागरिक", "Citizens")}</h2>
-              <ul>
-                <li><Link to="/intake">{t("शिकायत दर्ज करें", "File a complaint")}</Link></li>
-                <li><Link to="/track">{t("स्थिति देखें", "Track a complaint")}</Link></li>
-                <li><Link to="/sahayak">{t("सहायक", "Sahayak")}</Link></li>
-                <li><Link to="/help">{t("उपयोग पुस्तिका", "User guide")}</Link></li>
-              </ul>
-            </nav>
-            <nav aria-labelledby="footer-help">
-              <h2 id="footer-help">{t("हेल्पलाइन", "Helplines")}</h2>
-              <ul>
-                <li><a className="site-footer-helpline" href="tel:1076"><strong>1076</strong><span>{t("जनसुनवाई हेल्पलाइन", "Public grievance helpline")}</span></a></li>
-                <li><a className="site-footer-helpline" href="tel:112"><strong>112</strong><span>{t("आपात स्थिति", "Emergency")}</span></a></li>
-              </ul>
-            </nav>
-            <nav aria-labelledby="footer-more">
-              <h2 id="footer-more">{t("अन्य", "More")}</h2>
-              <ul>
-                <li><Link to="/privacy">{t("गोपनीयता सूचना", "Privacy notice")}</Link></li>
-                <li><Link to="/about">{t("SANKET के बारे में", "About SANKET")}</Link></li>
-                <li><Link to="/dashboard">{t("अधिकारी कार्यक्षेत्र", "Officer workspace")}</Link></li>
-                <li><Link to="/admin">{t("प्रशासन", "Administration")}</Link></li>
-              </ul>
-            </nav>
-          </div>
-          <div className="site-footer-bottom">
-            <span>{t("आपकी पुष्टि के बिना कोई शिकायत बंद नहीं होती।", "No complaint closes without your confirmation.")}</span>
-            <span>SANKET · {t("उत्तर प्रदेश जनसुनवाई सहायता", "Uttar Pradesh grievance assistance")}</span>
-          </div>
-        </footer>
-      </div>
+      <ServerWakingNotice />
+      <main id="sanket-main" className="sanket-content" tabIndex={-1}>{children}</main>
+      <OfficerKeyDialog />
+      <footer className="ws-footer">
+        <div className="ws-wrap ws-footer-inner">
+          <SanketLogo size="sm" inverted />
+          <span className="ws-footer-note">{t("आपकी पुष्टि के बिना कोई शिकायत बंद नहीं होती।", "No complaint closes without the citizen's confirmation.")}</span>
+          <Link to="/">{t("नागरिक साइट", "Citizen site")}</Link>
+          <Link to="/about">{t("SANKET के बारे में", "About SANKET")}</Link>
+          <Link to="/privacy">{t("गोपनीयता", "Privacy")}</Link>
+          <a href="tel:1076"><Icon name="phone" size={16} />1076</a>
+        </div>
+      </footer>
     </div>
   );
 }
+
+// Top navigation holds only what citizens switch between; the home page's own sections
+// (services, how it works, videos, FAQ) are reached from the home page, not the header.
+const CITIZEN_NAV = [
+  ["/track", "search", "स्थिति देखें", "Track"],
+  ["/my-complaints", "ticket", "मेरी शिकायतें", "My complaints"],
+  ["/sahayak", "message", "सहायक", "Sahayak"],
+  ["/help", "help", "मदद", "Help"],
+] as const;
 
 function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathname: string; demoServer: boolean }) {
   const { locale, setLocale, t } = useLocale();
@@ -191,7 +173,7 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
     ["/intake", "pen", "शिकायत करें", "File"],
     ["/track", "search", "स्थिति", "Track"],
     ["/my-complaints", "ticket", "मेरी शिकायतें", "My complaints"],
-    ["/help", "help", "मदद", "Help"],
+    ["/sahayak", "message", "सहायक", "Sahayak"],
   ] as const;
   return (
     <div className="approved-desk">
@@ -213,13 +195,12 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
         <div className="wrap mast">
           <Link className="brand" to="/" aria-label="Sanket"><img src="/desk/mark.svg" width={42} height={42} alt="" /><span>Sanket</span></Link>
           <nav className="main-nav" aria-label={t("मुख्य नेविगेशन", "Main navigation")}>
-            <Link className={home ? "current" : undefined} aria-current={home ? "page" : undefined} to="/">{t("मुखपृष्ठ", "Home")}</Link>
-            <Link to="/#services">{t("सेवाएँ", "Services")}</Link>
-            <Link to="/help" className={pathname === "/help" ? "current" : undefined} aria-current={pathname === "/help" ? "page" : undefined}>
-              {t("उपयोगकर्ता गाइड", "User guide")}
-            </Link>
-            <Link to="/my-complaints" className={pathname === "/my-complaints" ? "current" : undefined}
-              aria-current={pathname === "/my-complaints" ? "page" : undefined}>{t("मेरी शिकायतें", "My complaints")}</Link>
+            {CITIZEN_NAV.map(([path, icon, hi, en]) => {
+              const current = isAt(pathname, path);
+              return <Link key={path} to={path} className={current ? "current" : undefined} aria-current={current ? "page" : undefined}>
+                <Icon name={icon} size={17} />{t(hi, en)}
+              </Link>;
+            })}
           </nav>
           <div className="mast-actions">
             <button type="button" className="language" data-testid="language-toggle"
@@ -227,12 +208,15 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
               <Icon name="globe" /><span lang={locale === "hi" ? "en" : "hi"}>{locale === "hi" ? "English" : "हिन्दी"}</span>
             </button>
             <span className="v-rule" aria-hidden="true" />
-            <Link className="ask" to="/sahayak"><Icon name="message" />{t("सहायक से पूछें", "Ask Sahayak")}</Link>
+            <Link className="ask mast-file" to="/intake" aria-current={isAt(pathname, "/intake") ? "page" : undefined}>
+              <Icon name="pen" />{t("शिकायत दर्ज करें", "File a complaint")}
+            </Link>
           </div>
         </div>
       </header>
       <ServerWakingNotice />
       <main id="sanket-main" tabIndex={-1} className={home ? undefined : "sanket-content"}>{children}</main>
+      {!home && <CitizenNextSteps pathname={pathname} />}
       <footer>
         <div className="wrap footer-inner">
           <Link className="brand" to="/" aria-label="Sanket"><img src="/desk/mark.svg" width={36} height={36} alt="" /><span>Sanket</span></Link>
@@ -249,5 +233,36 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
         </Link>)}
       </nav>
     </div>
+  );
+}
+
+const CITIZEN_TASKS = [
+  ["/intake", "pen", "शिकायत दर्ज करें", "File a complaint", "लिखकर, बोलकर या फ़ोटो से", "By text, voice or photo"],
+  ["/track", "search", "स्थिति देखें", "Track a complaint", "टिकट नंबर या फ़ोन कोड से", "With your ticket or phone code"],
+  ["/my-complaints", "ticket", "मेरी शिकायतें", "My complaints", "इस फ़ोन पर सहेजी गई", "Saved on this phone"],
+  ["/sahayak", "message", "सहायक से पूछें", "Ask Sahayak", "24x7 हिन्दी में मदद", "Help in Hindi, day and night"],
+  ["/help", "book", "उपयोग पुस्तिका", "User guide", "हर कदम चित्रों के साथ", "Every step, with pictures"],
+] as const;
+
+/** Links every citizen page to the other things a citizen does next. */
+function CitizenNextSteps({ pathname }: { pathname: string }) {
+  const { t } = useLocale();
+  const tasks = CITIZEN_TASKS.filter(([path]) => !isAt(pathname, path)).slice(0, 4);
+  if (!["/intake", "/track", "/my-complaints", "/sahayak", "/help", "/privacy"].some((p) => isAt(pathname, p))) return null;
+  return (
+    <section className="wrap citizen-next" aria-labelledby="citizen-next-title">
+      <h2 id="citizen-next-title">{t("आप यह भी कर सकते हैं", "You can also")}</h2>
+      <ul>
+        {tasks.map(([path, icon, hi, en, hintHi, hintEn]) => (
+          <li key={path}>
+            <Link to={path}>
+              <span className="citizen-next-icon"><Icon name={icon} size={20} /></span>
+              <span><strong>{t(hi, en)}</strong><small>{t(hintHi, hintEn)}</small></span>
+              <Icon name="arrow" size={16} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

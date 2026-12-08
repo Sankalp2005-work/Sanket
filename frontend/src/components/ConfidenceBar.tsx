@@ -1,3 +1,4 @@
+import { useLocale } from "@/lib/locale";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
 export interface ConfidenceBarProps {
@@ -17,6 +18,7 @@ export function ConfidenceBar({
   loading = false,
   error = null,
 }: ConfidenceBarProps) {
+  const { t } = useLocale();
   if (loading) {
     return <LoadingSkeleton variant="block" lines={1} height={14} />;
   }
@@ -48,7 +50,7 @@ export function ConfidenceBar({
           color: "var(--text-secondary)",
         }}
       >
-        <span>{label ?? "Confidence"}</span>
+        <span>{label ?? t("भरोसा", "Confidence")}</span>
         <span
           style={{
             fontFamily: "var(--font-mono)",
