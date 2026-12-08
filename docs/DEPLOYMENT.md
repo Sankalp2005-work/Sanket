@@ -50,7 +50,7 @@ echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
 # 2. Application settings
 cp backend/.env.production.example backend/.env.production
 python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # CONTACT_ENCRYPTION_KEY
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"                                 # OFFICER_ACCESS_KEY
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"                                 # OFFICER_ACCESS_KEY or OFFICER_ACCESS_KEYS
 #    (no local Python? run them in a container:
 #     docker run --rm python:3.12-slim sh -c "pip -q install cryptography && python -c '...'")
 nano backend/.env.production   # fill in the domain, both keys, and the provider keys you have
@@ -81,7 +81,7 @@ problems, until all of the following are true:
 | Must be true | Why |
 | --- | --- |
 | `CONTACT_ENCRYPTION_KEY` is a valid Fernet key | Phone numbers, phone hashes and one-time tokens all derive from it. Without it a container restart makes stored numbers unreadable. **Back this key up.** |
-| `OFFICER_ACCESS_KEY` is set, 24+ characters | Otherwise anyone could override routing, resolve complaints, read complaint text or change the domain configuration. |
+| `OFFICER_ACCESS_KEY` or `OFFICER_ACCESS_KEYS` is set, 24+ characters per key | Otherwise anyone could override routing, resolve complaints, read complaint text or change the domain configuration. `OFFICER_ACCESS_KEYS` gives each officer a named key (`name:key, name:key`) so overrides and replies are audited under their verified name. |
 | `DEMO_OUTBOX=false` | The developer outbox shows message text, including one-time codes, and the simulators skip signature checks. |
 | `CITIZEN_OTP_REQUIRED=true` | Otherwise anyone who knows a ticket number could confirm or reopen it. |
 | Twilio configured ⇒ `TWILIO_VALIDATE_SIGNATURE=true` and `PUBLIC_BASE_URL=https://<site>/api` | Forged calls are rejected. |
@@ -104,14 +104,11 @@ confirmation stays locked and citizens confirm by phone keypad only.
 
 | Who | How | Can do |
 | --- | --- | --- |
-| Citizen | nothing | File complaints; track by ticket number; read back the complaint they just filed (a receipt token valid for that complaint only); confirm, reopen, add details or delete their number after verifying it with a one-time code |
-| Officer | shared `OFFICER_ACCESS_KEY` | Everything in the officer workspace |
+| Citizen | nothing | File complaints (rate-limited per client address); track by ticket number; read back the complaint they just filed (a receipt token valid for that complaint only); confirm, reopen, add details or delete their number after verifying it with a one-time code |
+| Officer | `OFFICER_ACCESS_KEYS` (per-officer, recommended) or shared `OFFICER_ACCESS_KEY` | Everything in the officer workspace; named keys bypass public rate limits and record the verified officer name on `/ops/whoami`, overrides, and resolutions |
 | WhatsApp / Twilio | provider signature | Webhooks only |
 
-This is a **shared** key, not per-officer accounts. Officer actions are audited with the
-`officer_id` the officer enters, which is not verified. Before a state-wide rollout, put
-the officer workspace behind the state's SSO (for example through the proxy) and give
-each officer their own login. See `docs/KNOWN_LIMITATIONS.md`.
+With `OFFICER_ACCESS_KEYS="sdm_chinhat:<key1>, je_jal_lko:<key2>"`, the header badge shows who is signed in and the backend ignores any typed `officer_id`. When using only the shared `OFFICER_ACCESS_KEY`, `officer_id` stays editable and unverified. Before a state-wide rollout, put the officer workspace behind NIC SSO / RBAC at the proxy. Public routes (`file`, `triage/preview`, `otp`, `track`, `sahayak`) are also protected by both nginx `limit_req` (20 req/s, burst 60) and the API's in-process per-route rate limiter (`RATE_LIMIT_ENABLED`, on automatically for `APP_ENV=production` and `demo`). See `docs/KNOWN_LIMITATIONS.md`.
 
 ## 5. Webhooks
 
@@ -152,7 +149,7 @@ Never use demo mode with real citizens' numbers.
    tap **हाँ, हल हो गई**. The ticket closes only on the citizen's confirmation, and the
    audit trail shows every step.
 4. Officer: **QR posters** prints a poster for a district; scanning it opens the form with
-   the place already filled in.
+   the place already filled in (`source=qr`), and submitted scans appear in **Loops** (`by_source`).
 
 ## 6a. Installable app and offline page
 

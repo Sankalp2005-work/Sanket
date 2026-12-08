@@ -298,6 +298,10 @@ def loop_health(db: Session, now: Optional[datetime] = None) -> dict:
               "pending_triage": 0}
     levels = {LEVELS[k][0]: 0 for k in LEVELS}
     by_channel: dict[str, dict[str, int]] = {}
+    by_source: dict[str, int] = {}
+    for reason in db.execute(select(AuditLog.reason).where(AuditLog.action == "filing_source")).scalars():
+        src = (reason or "").partition("=")[2] or "web"
+        by_source[src] = by_source.get(src, 0) + 1
     callback_list: list[dict] = []
     overdue_list: list[dict] = []
     close_days: list[float] = []
@@ -367,6 +371,8 @@ def loop_health(db: Session, now: Optional[datetime] = None) -> dict:
         "citizen_confirmed_rate": round(totals["closed_by_citizen"] / answered, 4) if answered else None,
         "median_days_to_close": round(close_days[len(close_days) // 2], 1) if close_days else None,
         "by_channel": by_channel,
+        # Web filings that said where they came from (QR poster, installed app).
+        "by_source": by_source,
         "callback_list": sorted(callback_list, key=lambda x: -x["days_waiting"])[:25],
         "overdue_list": sorted(overdue_list, key=lambda x: -x["days_overdue"])[:25],
         "sweep_interval_minutes": get_settings().loop_sweep_interval_minutes,

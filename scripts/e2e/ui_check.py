@@ -327,14 +327,26 @@ async def main():
             await asyncio.sleep(0.4); await p.shot("17_phone_line_simulator")
             check("phone simulator: register a complaint by voice, hear the phone code", ok)
 
-            # Loop health: overdue, escalated, awaiting the citizen, callback list, by channel.
+            # QR poster + source=qr intake prefill & counting on /loops
+            await p.goto("/poster")
+            ok = await p.wait_text("QR स्कैन करें", 10) and await p.wait_text("1076", 5)
+            check("poster page renders printable QR poster + 1076", ok)
+            await p.goto("/intake?district=Lucknow&ward=12&source=qr")
+            await p.wait_text("Text", 8)
+            prefill = await p.js("document.querySelector('textarea') && document.querySelector('textarea').value")
+            await p.type_into("textarea", "Lucknow ward 12: nali band hai, paani sadak par bhar gaya hai")
+            await p.click_text("Submit Grievance")
+            ok = bool(prefill and "Lucknow ward 12" in prefill) and await p.wait_text("SANKET-", 12)
+            check("QR intake link prefills place and submits with source=qr", ok, repr(prefill))
+
+            # Loop health: overdue, escalated, awaiting the citizen, callback list, by channel + by source.
             await p.goto("/loops")
             ok = await p.wait_text("Loop Health", 10) and await p.wait_text("Every channel closes the same loop", 15)
             await p.click_text("Run sweep now")
             ok = ok and await p.wait_text("sent to the callback list", 30)
-            ok = ok and await p.wait_text("Phone call (IVR)", 10)
+            ok = ok and await p.wait_text("Phone call (IVR)", 10) and await p.js("!!document.querySelector('[data-testid=\"source-qr\"]')")
             await asyncio.sleep(0.4); await p.shot("18_loop_health")
-            check("loop health page: sweep runs, phone channel listed", ok)
+            check("loop health page: sweep runs, phone channel and QR source listed", ok)
 
             # DPDP notice: itemised, bilingual, with the right to delete.
             await p.goto("/privacy")
@@ -356,4 +368,5 @@ async def main():
     sys.exit(0 if all(RESULTS) else 1)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

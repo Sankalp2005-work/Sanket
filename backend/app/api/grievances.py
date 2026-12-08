@@ -1,10 +1,11 @@
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import asc, case, desc, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.access import officer_actor
 from app.core.db import get_db
 from app.models import (
     AuditLog,
@@ -316,6 +317,7 @@ def get_grievance(
 def override_grievance(
     grievance_id: int,
     payload: GrievanceOverrideRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> GrievanceDetailResponse:
     """Human officer override of department (and optional district) with mandatory audit reason."""
@@ -350,7 +352,7 @@ def override_grievance(
     grievance.department_id = new_dept.id
     grievance.status = GrievanceStatusEnum.overridden
 
-    actor = (payload.officer_id or "").strip() or "officer_1076_mvp"
+    actor = officer_actor(request, payload.officer_id)
     db.add(
         AuditLog(
             grievance_id=grievance.id,

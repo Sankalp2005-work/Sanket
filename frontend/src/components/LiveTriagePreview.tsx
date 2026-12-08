@@ -19,6 +19,7 @@ export interface LiveTriagePreviewProps {
 const VIA_LABEL: Record<TriagePreviewResponse["district"]["via"], string> = {
   district: "named in text",
   block: "inferred from block",
+  locality: "inferred from a block or tehsil name",
   ambiguous: "several districts named",
   none: "not mentioned",
 };

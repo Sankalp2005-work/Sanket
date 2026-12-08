@@ -16,6 +16,7 @@ export interface ResolutionPanelProps {
   grievanceId: number;
   ticketId: string;
   status: GrievanceStatusValue;
+  verifiedOfficer?: string | null;
   /** Called after a reply is recorded, so the page can refresh status and audit trail. */
   onResolved?: () => void;
 }
@@ -50,7 +51,13 @@ function scoreColor(score: number, verdict: string): string {
  * grades the reply live (specific action? date? copy-pasted? about this complaint?).
  * The citizen then confirms (ticket closes) or reopens it from the public /track page.
  */
-export function ResolutionPanel({ grievanceId, ticketId, status, onResolved }: ResolutionPanelProps) {
+export function ResolutionPanel({
+  grievanceId,
+  ticketId,
+  status,
+  verifiedOfficer,
+  onResolved,
+}: ResolutionPanelProps) {
   const [history, setHistory] = useState<GrievanceResolution[]>([]);
   const [note, setNote] = useState("");
   const [report, setReport] = useState<IntegrityReport | null>(null);
@@ -229,10 +236,15 @@ export function ResolutionPanel({ grievanceId, ticketId, status, onResolved }: R
             </label>
           )}
           {error && <p style={{ ...muted, color: "var(--status-reopened)" }}>{error}</p>}
-          <div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <Button size="sm" onClick={submit} disabled={submitDisabled} loading={submitting}>
               Send reply and ask citizen to confirm
             </Button>
+            {verifiedOfficer && (
+              <span data-testid="resolved-by-verified" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                Recorded under verified key: <strong style={{ fontFamily: "var(--font-mono)" }}>{verifiedOfficer}</strong>
+              </span>
+            )}
           </div>
         </div>
       ) : status === "resolved" ? (

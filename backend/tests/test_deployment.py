@@ -134,3 +134,107 @@ def test_otp_warning_depends_on_whatsapp_or_sms():
 
 def test_health_reports_the_app_env_for_the_demo_banner():
     assert client.get("/health").json()["app_env"] == "development"
+
+
+# ----------------------------------------------------------------------------- named officer keys
+NAMED = "sdm_chinhat:" + "a" * 30 + ", je_jal_lko:" + "b" * 30
+
+
+@pytest.fixture
+def named_keys(monkeypatch):
+    monkeypatch.setenv("OFFICER_ACCESS_KEYS", NAMED)
+    get_settings.cache_clear()
+    yield
+    monkeypatch.delenv("OFFICER_ACCESS_KEYS", raising=False)
+    get_settings.cache_clear()
+
+
+def test_named_officer_key_is_verified_and_audited_under_that_name(named_keys):
+    assert client.get("/grievances").status_code == 401
+    me = client.get("/ops/whoami", headers={"X-Officer-Key": "a" * 30}).json()
+    assert me == {"officer": "sdm_chinhat", "verified": True, "keys_required": True}
+    assert client.get("/ops/whoami", headers={"X-Officer-Key": "wrong"}).status_code == 401
+
+    filed = client.post("/grievances/text", json={"text": "Lucknow Chinhat ward 4 mein handpump kharab hai, paani nahi"}).json()
+    gid = filed["grievance_id"]
+    from app.core.db import get_session_factory
+    from app.models import Department
+
+    with get_session_factory()() as db:
+        dept = db.query(Department).filter(Department.code == "JAL_NIGAM").one()
+    r = client.patch(
+        f"/grievances/{gid}/override",
+        headers={"X-Officer-Key": "b" * 30},
+        # The typed ID is ignored: the key proves who acted.
+        json={"new_department_id": dept.id, "reason": "Handpump is Jal Nigam work", "officer_id": "someone_else"},
+    )
+    assert r.status_code == 200, r.text
+    res = client.post(
+        f"/grievances/{gid}/resolve",
+        headers={"X-Officer-Key": "b" * 30},
+        json={
+            "note": "Date 08 Dec JE Verma inspected Chinhat ward 4 handpump, fitted cylinder and restored water flow. Ref JN/404.",
+            "officer_id": "someone_else",
+            "acknowledge_flags": True,
+        },
+    )
+    assert res.status_code == 200, res.text
+    res_hist = client.get(f"/grievances/{gid}/resolutions", headers={"X-Officer-Key": "a" * 30}).json()
+    assert res_hist[-1]["officer_id"] == "je_jal_lko"
+    audit = client.get(f"/grievances/{gid}/audit", headers={"X-Officer-Key": "a" * 30}).json()
+    assert any(a["action"] == "overridden" and a["actor"] == "je_jal_lko" for a in audit)
+    assert any(a["action"] == "resolved" and a["actor"] == "je_jal_lko" for a in audit)
+
+
+def test_shared_officer_key_whoami_reports_unverified(officer_key):
+    me = client.get("/ops/whoami", headers={"X-Officer-Key": officer_key}).json()
+    assert me == {"officer": None, "verified": False, "keys_required": True}
+
+
+def test_named_keys_are_checked_at_start_up():
+    assert check(_prod(officer_access_key="", officer_access_keys="sdm:" + "k" * 30)).errors == []
+    assert any("shorter than 24" in e for e in check(_prod(officer_access_key="", officer_access_keys="sdm:short")).errors)
+    assert any("same officer name twice" in e for e in check(
+        _prod(officer_access_key="", officer_access_keys=f"sdm:{'k' * 30}, sdm:{'m' * 30}")).errors)
+
+
+# ----------------------------------------------------------------------------- rate limits
+def test_public_routes_are_rate_limited_per_client(monkeypatch):
+    from app.core import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    get_settings.cache_clear()
+    rate_limit.reset()
+    try:
+        statuses = [client.post("/track/SANKET-2026-NOPE/otp", json={"phone": "9876543210", "consent": True}).status_code
+                    for _ in range(12)]
+        assert statuses[-1] == 429 and statuses.count(429) == 2
+        r = client.post("/track/SANKET-2026-NOPE/otp", json={"phone": "9876543210", "consent": True})
+        assert int(r.headers["Retry-After"]) >= 1 and r.json()["code"] == "rate_limited"
+        # Other groups have their own budget; officer routes and valid officer keys are not limited.
+        assert client.get("/track/SANKET-2026-NOPE").status_code == 404
+        assert client.get("/health").status_code == 200
+        monkeypatch.setenv("OFFICER_ACCESS_KEY", KEY)
+        get_settings.cache_clear()
+        bypass = client.post(
+            "/track/SANKET-2026-NOPE/otp",
+            headers={"X-Officer-Key": KEY},
+            json={"phone": "9876543210", "consent": True},
+        )
+        assert bypass.status_code == 404
+    finally:
+        rate_limit.reset()
+        monkeypatch.delenv("OFFICER_ACCESS_KEY", raising=False)
+        monkeypatch.delenv("RATE_LIMIT_ENABLED", raising=False)
+        get_settings.cache_clear()
+
+
+def test_rate_limit_window_slides():
+    from app.core import rate_limit
+
+    rate_limit.reset()
+    assert all(rate_limit.check("1.2.3.4", "t", 3, now=100.0 + i) == 0 for i in range(3))
+    assert rate_limit.check("1.2.3.4", "t", 3, now=103.0) > 0
+    assert rate_limit.check("5.6.7.8", "t", 3, now=103.0) == 0
+    assert rate_limit.check("1.2.3.4", "t", 3, now=161.0) == 0
+    rate_limit.reset()

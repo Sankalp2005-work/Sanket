@@ -264,8 +264,8 @@ export default function DashboardPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-            Officer Operations Queue
+          <h1 style={{ margin: 0, fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)" }}>
+            Complaint queue
           </h1>
           <p
             style={{
@@ -274,8 +274,7 @@ export default function DashboardPage() {
               color: "var(--text-muted)",
             }}
           >
-            Review abstained cases, inspect AI routing reasons & per-field
-            confidence, and apply audited human overrides.
+            Find a ticket, review cases that need an officer, and update routing.
           </p>
         </div>
         <Button
@@ -287,8 +286,6 @@ export default function DashboardPage() {
           Refresh Queue
         </Button>
       </header>
-
-      <ResolutionQualityPanel />
 
       {/* Filter Bar */}
       <section
@@ -302,6 +299,34 @@ export default function DashboardPage() {
           gap: 12,
         }}
       >
+        <div style={{ display: "grid", gap: 6, maxWidth: 420 }}>
+          <label
+            htmlFor="filter-ticket"
+            style={{ fontWeight: 700 }}
+          >
+            Ticket or phone code
+          </label>
+          <input
+            id="filter-ticket"
+            type="search"
+            placeholder="SANKET-2026-… or 13384223"
+            value={ticketQuery}
+            onChange={(e) => {
+              setTicketQuery(e.target.value);
+              setPage(1);
+            }}
+            style={{
+              backgroundColor: "var(--bg-canvas)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-sm)",
+              padding: "10px 12px", minHeight: 44,
+              fontSize: "0.8125rem",
+              fontFamily: "var(--font-mono)",
+            }}
+          />
+        </div>
+
         <div
           style={{
             display: "grid",
@@ -469,34 +494,6 @@ export default function DashboardPage() {
               <option value="2">2 - Routine</option>
               <option value="1">1 - Low</option>
             </select>
-          </div>
-
-          <div style={{ display: "grid", gap: 4 }}>
-            <label
-              htmlFor="filter-ticket"
-              style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              Ticket or phone code
-            </label>
-            <input
-              id="filter-ticket"
-              type="search"
-              placeholder="SANKET-2026-… or 13384223"
-              value={ticketQuery}
-              onChange={(e) => {
-                setTicketQuery(e.target.value);
-                setPage(1);
-              }}
-              style={{
-                backgroundColor: "var(--bg-canvas)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-sm)",
-                padding: "6px 10px",
-                fontSize: "0.8125rem",
-                fontFamily: "var(--font-mono)",
-              }}
-            />
           </div>
 
           <div style={{ display: "grid", gap: 4 }}>
@@ -865,6 +862,8 @@ export default function DashboardPage() {
           )}
         </section>
       )}
+
+      <ResolutionQualityPanel />
 
       <ClusterDetailModal
         clusterId={activeClusterId}

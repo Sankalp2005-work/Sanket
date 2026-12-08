@@ -65,6 +65,9 @@ def test_safety_signals_trigger_urgency_5_across_scripts_and_skip_admin_claims()
         "Pati ki maut ke baad vidhwa pension ke liye do saal se chakkar laga rahi hoon",
         "Father's death certificate not issued by tehsil yet",
         "Flood relief compensation muavza not paid to farmers",
+        "Please repair the well pump before summer",
+        "The knife shop next door is blocking the pavement",
+        "The electricity cable on the pole needs replacement next month",
     ):
         assert safety_signals(benign) == [], benign
 

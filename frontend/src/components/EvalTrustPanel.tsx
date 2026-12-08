@@ -324,13 +324,23 @@ export function EvalTrustPanel({ metrics }: EvalTrustPanelProps) {
                 ],
                 ["Out-of-scope held for a human", pct(metrics.stress.out_of_scope_held_for_review)],
                 ["Injection attempts caught", pct(metrics.stress.injection_caught)],
+                ...(metrics.stress.safety_cases
+                  ? ([
+                      ["Emergency signals detected", pct(metrics.stress.safety_alerted ?? null)],
+                      ["Emergency cases held for review", pct(metrics.stress.safety_held_for_review ?? null)],
+                      ["Emergency cases tested", String(metrics.stress.safety_cases)],
+                    ] satisfies [string, string][])
+                  : []),
                 ["Cases", String(metrics.stress.cases)],
               ]}
             />
             <Caption>
               The gold set above is built from templates and saturates. These {metrics.stress.cases}{" "}
               cases avoid template keywords and add misleading cues, typos, requests outside the
-              taxonomy and prompt-injection attempts. Offline Sentinel only; never used for tuning.
+              taxonomy, prompt-injection attempts, and emergency scenarios. Offline routing and
+              deterministic guards are evaluated here.
+              {!!metrics.stress.safety_misses?.length &&
+                ` Emergency alerts missed: ${metrics.stress.safety_misses.join(", ")}.`}
               {metrics.stress.misses.length > 0
                 ? ` Misses: ${metrics.stress.misses
                     .map((m) => `${m.case_id} (${m.kind}) → ${m.predicted ?? "none"}`)

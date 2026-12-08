@@ -35,48 +35,46 @@ export default function SahayakPage() {
   const autoStart = Boolean((location.state as { autoStart?: boolean } | null)?.autoStart);
 
   useEffect(() => {
-    if (params.ticketId) setQuery(params.ticketId);
+    setQuery(params.ticketId ?? "");
   }, [params.ticketId]);
 
   const onOpen = (e: FormEvent) => {
     e.preventDefault();
     const t = query.trim().toUpperCase();
-    if (t) navigate(`/sahayak/${t}`, { state: { autoStart: true } });
+    if (t) navigate(`/sahayak/${encodeURIComponent(t)}`, { state: { autoStart: true } });
   };
 
   const ticket = params.ticketId?.trim().toUpperCase();
 
   return (
-    <div style={{ display: "grid", gap: 18, maxWidth: 760, margin: "0 auto", width: "100%" }}>
-      <header style={{ display: "grid", gap: 4 }}>
-        <h1 style={{ margin: 0, fontSize: "1.375rem" }}>SANKET सहायक · 24×7 AI helpline</h1>
-        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
+    <div className="sanket-journey">
+      <header className="sanket-journey-heading">
+        <h1>SANKET सहायक · Ask Sahayak</h1>
+        <p>
           शिकायत दर्ज करने के बाद, किसी भी समय अपनी आवाज़ में पूछें: कब तक हल होगी, आगे क्या होगा, तब तक क्या
           करें; और अधिकारी के लिए नई जानकारी जोड़ें। · After filing, ask by voice at any hour what happens next,
           by when, and what you can do meanwhile, or add details for the officer.
         </p>
       </header>
 
-      <form onSubmit={onOpen} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input
-          aria-label="Ticket number"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="SANKET-2026-XXXXXX"
-          style={{
-            flex: "1 1 260px",
-            backgroundColor: "var(--bg-canvas)",
-            color: "var(--text-primary)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-sm)",
-            padding: "10px 12px",
-            fontFamily: "var(--font-mono)",
-            fontSize: "0.9375rem",
-          }}
-        />
-        <Button type="submit" variant={ticket ? "secondary" : "primary"}>
-          📞 कॉल करें · Call
-        </Button>
+      <form className="sanket-track-form" onSubmit={onOpen}>
+        <label htmlFor="sahayak-ticket">टिकट नंबर · <span lang="en">Ticket number</span></label>
+        <div className="sanket-track-fields">
+          <input
+            className="citizen-ticket-input"
+            id="sahayak-ticket"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="SANKET-2026-XXXXXX"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            required
+          />
+          <Button type="submit" variant={ticket ? "secondary" : "primary"} disabled={!query.trim()}>
+            कॉल करें · Call
+          </Button>
+        </div>
       </form>
 
       {ticket ? (
@@ -84,7 +82,7 @@ export default function SahayakPage() {
           <SahayakAgent key={ticket} ticketId={ticket} autoStart={autoStart} />
           <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--text-muted)" }}>
             पूरी स्थिति और पुष्टि/दोबारा खोलने के लिए:{" "}
-            <Link to={`/track/${ticket}`} style={{ color: "var(--accent-primary)" }}>
+            <Link to={`/track/${encodeURIComponent(ticket)}`} style={{ color: "var(--accent-primary)" }}>
               ट्रैकिंग पेज · Tracking page
             </Link>
           </p>

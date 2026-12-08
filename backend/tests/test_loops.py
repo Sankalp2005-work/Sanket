@@ -337,3 +337,25 @@ def test_helpline_agent_finds_a_complaint_by_ticket_or_phone_code():
         rows = client.get("/grievances", params={"ticket": q}).json()["items"]
         assert [r["id"] for r in rows] == [gid], q
     assert client.get("/grievances", params={"ticket": "SANKET-2026-ZZZZZZ"}).json()["items"] == []
+
+
+def test_filing_source_is_recorded_and_counted():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    c = TestClient(app)
+    before = c.get("/ops/loop-health").json()["by_source"].get("qr", 0)
+    r = c.post("/grievances/text", json={"text": "Lucknow ward 12: nali band hai, paani sadak par bhar gaya hai", "source": "qr"})
+    assert r.status_code == 201, r.text
+    audit = c.get(f"/grievances/{r.json()['grievance_id']}/audit").json()
+    assert any(a["action"] == "filing_source" and a["reason"] == "source=qr" for a in audit)
+    assert c.get("/ops/loop-health").json()["by_source"]["qr"] == before + 1
+    assert c.post("/grievances/text", json={"text": "Agra ward 3 mein bijli nahi hai do din se", "source": "spam"}).status_code == 422
+    vr = c.post(
+        "/grievances/voice-transcript",
+        json={"transcript": "Lucknow ward 4 mein bijli ka khambha gir gaya hai", "source": "pwa"},
+    )
+    assert vr.status_code == 201, vr.text
+    v_audit = c.get(f"/grievances/{vr.json()['grievance_id']}/audit").json()
+    assert any(a["action"] == "filing_source" and a["reason"] == "source=pwa" for a in v_audit)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, CitizenChannels } from "@/components";
 import {
@@ -72,71 +72,75 @@ export default function TrackPage() {
   const [data, setData] = useState<TrackResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (ticket: string) => {
-    if (!ticket.trim()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setData(await trackTicket(ticket));
-    } catch (err) {
-      setData(null);
-      setError(
-        err instanceof ApiError && err.statusCode === 404
-          ? "इस नंबर की कोई शिकायत नहीं मिली · No complaint with this ticket number."
-          : "सेवा उपलब्ध नहीं · Service unavailable, please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (params.ticketId) {
-      setQuery(params.ticketId);
-      void load(params.ticketId);
-    }
-  }, [params.ticketId, load]);
+    const ticket = params.ticketId ?? "";
+    setQuery(ticket);
+    setData(null);
+    setError(null);
+    setLoading(Boolean(ticket));
+    if (!ticket) return;
+
+    const request = new AbortController();
+    void trackTicket(ticket, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setData(result);
+      })
+      .catch((err: unknown) => {
+        if (request.signal.aborted) return;
+        setError(
+          err instanceof ApiError && err.statusCode === 404
+            ? "इस नंबर की कोई शिकायत नहीं मिली। रसीद पर नंबर जाँचें। · Check the ticket number on your receipt."
+            : "सेवा उपलब्ध नहीं है। फिर कोशिश करें। · Couldn’t load the complaint. Please try again."
+        );
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false);
+      });
+    return () => request.abort();
+  }, [params.ticketId, retry]);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
     const t = query.trim().toUpperCase();
-    if (t) navigate(`/track/${t}`);
+    if (!t) return;
+    if (t === params.ticketId) setRetry((attempt) => attempt + 1);
+    else navigate(`/track/${encodeURIComponent(t)}`);
   };
 
   return (
-    <div style={{ display: "grid", gap: 18, maxWidth: 760, margin: "0 auto", width: "100%" }}>
-      <header style={{ display: "grid", gap: 4 }}>
-        <h1 style={{ margin: 0, fontSize: "1.375rem" }}>शिकायत की स्थिति · Track your complaint</h1>
-        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
+    <div className="sanket-journey">
+      <header className="sanket-journey-heading">
+        <h1>शिकायत की स्थिति · Track your complaint</h1>
+        <p>
           अपना टिकट नंबर डालें। इस पेज पर कोई व्यक्तिगत जानकारी नहीं दिखाई जाती। · Enter your ticket
           number. No personal details are shown on this page.
         </p>
       </header>
 
-      <form onSubmit={onSearch} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input
-          aria-label="Ticket number"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="SANKET-2026-XXXXXX"
-          style={{
-            flex: "1 1 260px",
-            backgroundColor: "var(--bg-canvas)",
-            color: "var(--text-primary)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-sm)",
-            padding: "10px 12px",
-            fontFamily: "var(--font-mono)",
-            fontSize: "0.9375rem",
-          }}
-        />
-        <Button type="submit" loading={loading}>
-          देखें · Track
-        </Button>
+      <form className="sanket-track-form" onSubmit={onSearch}>
+        <label htmlFor="track-ticket">टिकट नंबर · <span lang="en">Ticket number</span></label>
+        <div className="sanket-track-fields">
+          <input
+            className="citizen-ticket-input"
+            id="track-ticket"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="SANKET-2026-XXXXXX"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            required
+          />
+          <Button type="submit" loading={loading} disabled={!query.trim()}>
+            देखें · Track
+          </Button>
+        </div>
       </form>
 
-      {error && <p style={{ margin: 0, color: "var(--status-reopened)", fontSize: "0.875rem" }}>{error}</p>}
+      {loading && <p role="status">शिकायत खोज रहे हैं… · Looking up your complaint…</p>}
+      {error && <p role="alert" style={{ margin: 0, color: "var(--error-text)" }}>{error}</p>}
 
       {data && <TrackDetails data={data} onUpdated={setData} />}
     </div>

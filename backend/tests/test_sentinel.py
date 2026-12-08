@@ -118,6 +118,26 @@ def test_gazetteer_common_words_need_context():
     # "basti" = neighbourhood in everyday Hinglish; only counts next to a district cue.
     assert detect_district("hamari basti mein naali band hai", DISTRICTS).district is None
     assert detect_district("Basti jila ke gaon mein naali band hai", DISTRICTS).district == "Basti"
+    assert detect_district("Basti tehsil mein praman patra pending hai", DISTRICTS).district == "Basti"
+    assert detect_district("Banda block mein sadak kharab hai", ["Banda"]).district == "Banda"
+    assert detect_district("ek banda sadak rok raha hai", ["Banda"]).district is None
+
+
+def test_lgd_localities_infer_district_without_inventing_block_records():
+    from app.services.geo_gazetteer import known_districts
+
+    names = known_districts()
+    for text, district in (
+        ("tehsil Mohanlalganj mein aavedan pending hai", "Lucknow"),
+        ("मोहनलालगंज तहसील में प्रमाणपत्र नहीं मिला", "Lucknow"),
+        ("Saltaua block mein handpump kharab hai", "Basti"),
+        ("block Saltaua Gopal Pur mein paani nahi hai", "Basti"),
+    ):
+        found = detect_district(text, names)
+        assert (found.district, found.via, found.block) == (district, "locality", None)
+    assert detect_district("sadar tehsil mein aavedan pending hai", names).district is None
+    ambiguous = detect_district("Mohanlalganj tehsil aur Saltaua block", names)
+    assert ambiguous.via == "ambiguous" and ambiguous.candidates == ("Basti", "Lucknow")
 
 
 def test_gazetteer_matches_devanagari_block_names_stored_in_latin():

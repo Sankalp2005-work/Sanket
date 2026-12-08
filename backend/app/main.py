@@ -23,6 +23,7 @@ from app.api.voice import router as voice_router
 from app.core.access import officer_gate
 from app.core.config import get_settings
 from app.core.deploy_check import HOSTED_ENVS, app_env, enforce_or_raise
+from app.core.rate_limit import rate_limit
 
 settings = get_settings()
 
@@ -71,6 +72,8 @@ cors_origins = (
 # Officer routes need OFFICER_ACCESS_KEY once it is set. Added before CORS so that CORS
 # (the outer middleware) also decorates the 401 answers.
 app.middleware("http")(officer_gate)
+# Outside the officer gate (so floods are refused before any work), inside CORS.
+app.middleware("http")(rate_limit)
 
 app.add_middleware(
     CORSMiddleware,

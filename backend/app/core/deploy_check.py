@@ -63,10 +63,22 @@ def check(s: Settings) -> DeployReport:
         except (ValueError, TypeError):
             err("CONTACT_ENCRYPTION_KEY is not a valid Fernet key (32 url-safe base64 bytes).")
     officer_key = s.officer_access_key.strip()
-    if not officer_key:
+    named = [item.strip().partition(":") for item in s.officer_access_keys.split(",") if item.strip()]
+    if not officer_key and not named:
         demo_ok("OFFICER_ACCESS_KEY is empty: anyone could override, resolve and read complaints.")
-    elif len(officer_key) < 24:
+    elif officer_key and len(officer_key) < 24:
         err("OFFICER_ACCESS_KEY is shorter than 24 characters.")
+    for name, sep, value in named:
+        if not sep or not name.strip() or not value.strip():
+            err("OFFICER_ACCESS_KEYS must be 'name:key, name:key'.")
+        elif len(value.strip()) < 24:
+            err(f"OFFICER_ACCESS_KEYS: the key for '{name.strip()}' is shorter than 24 characters.")
+    names = [n.strip() for n, sep, _ in named if sep]
+    if len(names) != len(set(names)):
+        err("OFFICER_ACCESS_KEYS lists the same officer name twice.")
+    if officer_key and named:
+        warn("Both a shared OFFICER_ACCESS_KEY and named keys are set: actions with the shared key "
+             "are audited under the typed officer ID. Remove the shared key once every officer has one.")
     if "sanket_dev_password" in s.database_url:
         err("DATABASE_URL still uses the development password.")
 

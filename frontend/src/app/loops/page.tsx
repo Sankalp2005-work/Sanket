@@ -45,6 +45,12 @@ const CHANNEL_LABEL: Record<string, string> = {
   web_no_number: "🌐 Web, no number",
 };
 
+const SOURCE_LABEL: Record<string, string> = {
+  qr: "📷 QR poster",
+  pwa: "📲 Installed app (PWA)",
+  web: "🌐 Web browser",
+};
+
 function pct(v: number | null | undefined): string {
   return v === null || v === undefined ? "—" : `${Math.round(v * 100)}%`;
 }
@@ -238,6 +244,35 @@ export default function LoopHealthPage() {
                   ))}
               </tbody>
             </table>
+            <div style={{ display: "grid", gap: 6, paddingTop: 6, borderTop: "1px solid var(--border-subtle)" }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                Web entry points (tracked per submitted complaint)
+              </span>
+              {Object.keys(data.by_source ?? {}).length === 0 ? (
+                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
+                  No source-tagged web filings yet (QR posters and installed-app filings appear here).
+                </span>
+              ) : (
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: "0.8125rem" }}>
+                  {Object.entries(data.by_source ?? {})
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([src, count]) => (
+                      <span
+                        key={src}
+                        data-testid={`source-${src}`}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: "var(--radius-pill)",
+                          border: "1px solid var(--border-subtle)",
+                          backgroundColor: "var(--bg-canvas)",
+                        }}
+                      >
+                        {SOURCE_LABEL[src] ?? src}: <strong style={{ fontFamily: "var(--font-mono)" }}>{count}</strong>
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
           </section>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, alignItems: "start" }}>

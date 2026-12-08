@@ -12,10 +12,10 @@
 | 2 | Second domain taxonomy (UP Tourism) | `config/domains/up_tourism.yaml` | Team-written | 6 departments, 20 categories |
 | 3 | Sentinel training examples | `examples:` blocks in the two YAML files | Team-written (Hindi, Hinglish, Awadhi, Bhojpuri, English; no district names) | 257 (1076), 120 (Tourism) |
 | 4 | District boundaries for the heatmap | `backend/assets/up_districts.geojson` | Simplified public boundary file, bundled for offline use | 75 districts |
-| 5 | Place-name gazetteer | `backend/app/services/geo_gazetteer.py` | Team-curated Latin and Devanagari spellings, including renamed districts (Prayagraj, Ayodhya) | 75 districts + seeded blocks |
+| 5 | Place-name gazetteer | `backend/app/services/geo_gazetteer.py`, `backend/assets/up_localities.tsv` | Team-curated district aliases and Local Government Directory snapshots dated 8 December 2026 | 75 districts, 826 development blocks, 350 tehsils |
 | 6 | Reference districts and blocks | `backend/scripts/seed_db.py` | Team-written; LGD codes are **placeholders** (`PLACEHOLDER_LGD_*`) | 5 districts, 12 blocks |
 | 7 | Gold evaluation set | `eval/gold_set.jsonl` (`eval/build_gold_set.py`) | Synthetic, generated from team-written templates | 150 cases |
-| 8 | Adversarial stress set | `eval/stress_set.jsonl` | Team-written by hand after the training examples were frozen | 56 cases |
+| 8 | Adversarial stress set | `eval/stress_set.jsonl` | Team-written after the Sentinel training examples were frozen. Emergency misses informed safety-rule fixes. | 74 cases |
 | 9 | Demo corpus | generated at seed time by `backend/scripts/seed_demo.py` (not stored as a file) | Synthetic | 1,500 complaints + officer replies, citizen outcomes, AI-call traces |
 
 There are **no audio recordings, no photographs and no scraped or downloaded grievance records** in the repository.
@@ -33,6 +33,7 @@ There are **no audio recordings, no photographs and no scraped or downloaded gri
 ### 2.2 District boundaries and gazetteer (sources 4–5)
 - **What:** 75 district polygons (properties `name`, `lgd_code`, `centroid`) for the offline Leaflet choropleth, and a deterministic gazetteer that resolves district and block mentions in either script.
 - **Names:** the boundary file uses pre-rename names (e.g. *Allahabad*, *Faizabad*); the gazetteer maps them to current official names, which the UI shows.
+- **Localities:** the TSV combines the LGD development-block and subdistrict snapshots for Uttar Pradesh (state code 9). District names were reconciled with the existing boundary names. The rows retain their source locality codes. The gazetteer uses an explicit block or tehsil marker to infer a district and sends ambiguous matches to review. This lookup does not create block records in the database. [Ministry of Panchayati Raj LGD](https://panchayat.gov.in/lgd/) · [Block snapshot](https://ramseraph.github.io/opendata/lgd/data/blocks.92b0af2b1dae262e.parquet) · [Subdistrict snapshot](https://ramseraph.github.io/opendata/lgd/data/subdistricts.a88e85776929b503.parquet)
 - **Open item:** the boundary file's original source and licence are not recorded in the repository, and its `lgd_code` values have not been checked against the Local Government Directory (`lgdirectory.gov.in`). Both must be done before any use beyond the hackathon.
 
 ### 2.3 Reference districts and blocks (source 6)
@@ -45,8 +46,8 @@ There are **no audio recordings, no photographs and no scraped or downloaded gri
 - **Limitation:** the templates are keyword-rich, so every method scores high, including the keyword baseline. See `03_eval_plan.md`.
 
 ### 2.5 Adversarial stress set (source 8)
-- **What:** 56 hard cases: paraphrases without template keywords (37, covering all 10 departments), misleading cues (7), typos (2), injection attempts (4) and requests outside the taxonomy (6). Each record has `kind` and `provenance` fields.
-- **Rule:** written after the training examples were frozen and never used to tune them. One case (STRESS-014) has 0.45 word overlap with a training example; it is disclosed rather than reworded.
+- **What:** 74 hard cases: paraphrases (37), misleading cues (7), typos (2), prompt injections (4), out-of-scope requests (14), and emergencies (10). Each record has `kind` and `provenance` fields.
+- **Use:** Sentinel training examples were frozen before these cases were added. Four emergency misses prompted changes to the deterministic safety rules, so the emergency score is a regression result. STRESS-014 has 0.45 word overlap with a Sentinel training example.
 
 ### 2.6 Demo corpus (source 9)
 - **What:** `npm start -- --seed` (or `cd backend; python -m scripts.seed_demo`) resets the application tables and generates, deterministically:

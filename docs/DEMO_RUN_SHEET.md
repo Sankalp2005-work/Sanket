@@ -1,6 +1,17 @@
 # SANKET — Judge Demo Run Sheet
 
-Cross-referenced to **Part C** of `SANKET_MASTER_IMPLEMENTATION_PLAYBOOK.md`.
+## Six-Minute Judge Demo
+
+| Time | Show | What to say |
+| --- | --- | --- |
+| 0:00–0:45 | Home and `/intake`. Type the Chinhat handpump complaint from T1. | Citizens can type, speak or send a photo. The preview shows a suggested destination and masks the synthetic phone number. |
+| 0:45–1:35 | Remove the place name, then use S1 or the threat example to show the review and emergency states. | Sentinel checks routing evidence. Uncertain cases go to an officer. An emergency gets 112 advice and an immediate review flag. |
+| 1:35–3:05 | Open the prepared officer ticket and replace the stock reply with the specific reply from L2. | The officer can see why the ticket was routed. A specific resolution tells the citizen what work was done. |
+| 3:05–4:45 | Use the WhatsApp simulator to link the ticket and show how the citizen confirms or reopens it. | The same ticket works across the web and phone channels. A citizen confirmation closes the ticket. |
+| 4:45–5:40 | Open `/eval` and point out the 74-case scorecard and its misses. | These are offline results on team-written examples. The emergency cases are regression checks. |
+| 5:40–6:00 | Open the heatmap and point out the Hindi briefing. | The map and briefing help officers spot repeated complaints. |
+
+For the offline demo, open the WhatsApp and phone simulators beforehand. Use a seeded or freshly filed synthetic ticket throughout. If a live provider fails, continue with the simulator and the offline scorecard.
 
 ## Pre-Demo Reset (One Command, ~3s)
 ```powershell
@@ -74,7 +85,7 @@ Prepare before judging: note one **auto-routed** ticket ID (dashboard, status fi
 | L4 | Citizen says no | **LIVE** | **नहीं · No** → pick a reason (e.g. *no one visited*) → optional comment with a phone number → **Reopen** | Status *reopened*; back on the ticket, the audit timeline shows `reopened` (actor `citizen`) with the phone number redacted. |
 | L5 | Resolve again and confirm | **LIVE** | Repeat L2 → `/track` → **हाँ, हल हो गई · Yes, solved** | Status **Closed**. Say: *"Only the citizen's yes closes a complaint. There is exactly one function in the code that can do it, and a test enforces that."* |
 | L6 | Dashboard → **Disposal quality** panel | **PRE-SEEDED** | `/dashboard`, top | Replies graded, flagged share, copy-paste stock replies, reopen rate, per-department bars and the most repeated stock replies. Say it is **synthetic seed data** showing the analysis, not a finding. |
-| L7 | `/eval` → **Stress test** card | **PRE-SEEDED** | `/eval`, Trust layer | 56 hard cases: top-1 0.86 / top-3 0.94, 27/28 correct among auto-routed, 6/6 out-of-scope and 4/4 injections held for review, misses listed (STRESS-009 is the ambulance-road case). |
+| L7 | `/eval` → **Stress test** card | **PRE-SEEDED** | `/eval`, Trust layer | 74 hard cases. Top-1 0.86 and 27/28 correct among auto-routed in-scope cases. All 14 out-of-scope cases, four injections and 10 emergency cases were held. The scorecard lists classification misses. |
 
 ## Sahayak 24×7: the citizen calls the AI (added 8 Dec)
 

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,10 @@ class Settings(BaseSettings):
     # Officers' shared access key (X-Officer-Key). Empty: officer routes are open, which is
     # only acceptable on a developer machine. Make one: python -c "import secrets; print(secrets.token_urlsafe(32))"
     officer_access_key: str = ""
+    # One key per named officer, "name:key, name:key": verified identity in the audit trail.
+    officer_access_keys: str = ""
+    # Public-route rate limits: None = on for APP_ENV=production/demo, off in development.
+    rate_limit_enabled: Optional[bool] = None
 
     llm_api_key: str = ""
     llm_base_url: str = "https://api.openai.com/v1"

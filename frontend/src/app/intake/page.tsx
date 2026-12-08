@@ -27,12 +27,18 @@ import {
   submitVoiceTranscript,
   type GrievanceCreateResponse,
   type FilingContact,
+  type FilingSource,
   type GrievanceDetail,
   type IntakeLanguage,
 } from "@/lib/api";
 import { displayDistrict } from "@/lib/districts";
 
 type InputTab = "text" | "voice" | "photo";
+const INTAKE_MODES = [
+  { id: "text", label: "लिखकर · Text" },
+  { id: "voice", label: "बोलकर · Voice Note" },
+  { id: "photo", label: "फ़ोटो · Photo" },
+] as const;
 
 // A QR poster or a link from a CSC/office can name the place: /intake?district=Lucknow&ward=12.
 // It only pre-fills the start of the text; the citizen can change it. Letters, digits,
@@ -45,6 +51,19 @@ function placePrefix(params: URLSearchParams): string {
   const ward = cleanPlace(params.get("ward"));
   if (!district) return "";
   return ward ? `${district} ward ${ward}: ` : `${district}: `;
+}
+
+function detectFilingSource(params: URLSearchParams): FilingSource {
+  const raw = params.get("source");
+  if (raw === "qr" || raw === "pwa" || raw === "web") return raw;
+  if (
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(display-mode: standalone)").matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone))
+  ) {
+    return "pwa";
+  }
+  return "web";
 }
 const MAX_CHARS = 5000;
 const EMPTY_DICTATION: DictationValue = { text: "", confidence: null, edited: false };
@@ -62,6 +81,7 @@ const safetyBanner = {
 export default function IntakePage() {
   const [params] = useSearchParams();
   const prefix = placePrefix(params);
+  const filingSource = detectFilingSource(params);
   const [activeTab, setActiveTab] = useState<InputTab>(() => {
     const mode = params.get("mode");
     return mode === "voice" || mode === "photo" ? mode : "text";
@@ -108,6 +128,11 @@ export default function IntakePage() {
           message:
             "आपकी शिकायत अभी सेव नहीं हो पाई। थोड़ी देर बाद फिर भेजें या 1076 पर कॉल करें। · Your complaint could not be saved. Please try again in a moment or call 1076.",
         });
+      } else if (err.statusCode === 429) {
+        setErrorState({
+          title: "थोड़ी देर रुकें · Please slow down (429)",
+          message: err.message,
+        });
       } else {
         setErrorState({
           title: `कृपया जाँचें · Please check (${err.statusCode})`,
@@ -126,8 +151,13 @@ export default function IntakePage() {
   const contactPayload = (): FilingContact => {
     const phone = (contact.contact_phone ?? "").trim();
     return phone
-      ? { contact_phone: phone, contact_consent: Boolean(contact.contact_consent), assisted: Boolean(contact.assisted) }
-      : { assisted: Boolean(contact.assisted) };
+      ? {
+          contact_phone: phone,
+          contact_consent: Boolean(contact.contact_consent),
+          assisted: Boolean(contact.assisted),
+          source: filingSource,
+        }
+      : { assisted: Boolean(contact.assisted), source: filingSource };
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -320,20 +350,14 @@ export default function IntakePage() {
   };
 
   return (
-    <div style={{ display: "grid", gap: 20, maxWidth: 840 }}>
-      <header>
-        <h1 style={{ fontSize: "1.5rem", margin: 0 }}>
+    <div className="sanket-journey">
+      <header className="sanket-journey-heading">
+        <h1>
           शिकायत दर्ज करें · File a complaint
         </h1>
-        <p
-          style={{
-            margin: "6px 0 0",
-            fontSize: "0.875rem",
-            color: "var(--text-muted)",
-          }}
-        >
-          लिखकर, बोलकर या फ़ोटो भेजकर, अपनी भाषा में। आपका नाम और नंबर AI को नहीं भेजा जाता। · Write, speak
-          or send a photo, in your own language. Your name and number are never sent to the AI.
+        <p>
+          समस्या, जगह और कब से दिक्कत है, बताइए।{" "}
+          <span lang="en">Describe what happened, where it happened and when it started.</span>
         </p>
       </header>
 
@@ -349,39 +373,39 @@ export default function IntakePage() {
       {!receipt ? (
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "var(--radius-md)",
-            padding: 20,
-            display: "grid",
-            gap: 16,
-          }}
+          className="sanket-intake-form"
         >
-          {/* Mode Tabs */}
           <div
+            className="sanket-intake-modes"
             role="tablist"
-            aria-label="How do you want to tell us?"
-            style={{
-              display: "flex",
-              gap: 8,
-              borderBottom: "1px solid var(--border-subtle)",
-              paddingBottom: 12,
-              flexWrap: "wrap",
+            aria-label="शिकायत का तरीका · Complaint format"
+            onKeyDown={(event) => {
+              if (submitting) return;
+              const index = INTAKE_MODES.findIndex((mode) => mode.id === activeTab);
+              const last = INTAKE_MODES.length - 1;
+              const nextIndex = {
+                ArrowLeft: index === 0 ? last : index - 1,
+                ArrowRight: index === last ? 0 : index + 1,
+                Home: 0,
+                End: last,
+              }[event.key];
+              if (nextIndex === undefined) return;
+              event.preventDefault();
+              const next = INTAKE_MODES[nextIndex].id;
+              setActiveTab(next);
+              setErrorState(null);
+              document.getElementById(`intake-mode-${next}`)?.focus();
             }}
           >
-            {(
-              [
-                { id: "text", label: "✍️ लिखकर · Text" },
-                { id: "voice", label: "🎤 बोलकर · Voice Note" },
-                { id: "photo", label: "📷 फ़ोटो · Photo" },
-              ] as const
-            ).map((tab) => (
+            {INTAKE_MODES.map((tab) => (
               <Button
                 key={tab.id}
+                id={`intake-mode-${tab.id}`}
                 type="button"
                 role="tab"
+                aria-controls="intake-mode-panel"
                 aria-selected={activeTab === tab.id}
+                tabIndex={activeTab === tab.id ? 0 : -1}
                 variant={activeTab === tab.id ? "primary" : "secondary"}
                 size="md"
                 disabled={submitting}
@@ -396,144 +420,171 @@ export default function IntakePage() {
             ))}
           </div>
 
-          {activeTab === "text" && (
-            <>
-              <div style={{ display: "grid", gap: 6 }}>
-                <label
-                  htmlFor="grievance-language"
-                  style={{
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  भाषा · Language
-                </label>
-                <select
-                  id="grievance-language"
-                  value={language}
-                  onChange={(e) =>
-                    setLanguage(e.target.value as IntakeLanguage)
-                  }
-                  disabled={submitting}
-                  style={{
-                    backgroundColor: "var(--bg-canvas)",
-                    color: "var(--text-primary)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "9px 12px",
-                    fontSize: "0.875rem",
-                    maxWidth: 280,
-                  }}
-                >
-                  <option value="auto">अपने आप पहचानें · Auto-detect</option>
-                  <option value="hi">Hindi (हिन्दी)</option>
-                  <option value="en">English</option>
-                  <option value="ur">Urdu (اردو)</option>
-                  <option value="awadhi">Awadhi (अवधी)</option>
-                  <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
-                </select>
-              </div>
-
-              <div style={{ display: "grid", gap: 6 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
+          <div id="intake-mode-panel" role="tabpanel" aria-labelledby={`intake-mode-${activeTab}`} className="sanket-intake-panel">
+            {activeTab === "text" && (
+              <>
+                <div style={{ display: "grid", gap: 6 }}>
                   <label
-                    htmlFor="grievance-text"
+                    htmlFor="grievance-language"
                     style={{
                       fontSize: "0.875rem",
                       fontWeight: 600,
                       color: "var(--text-secondary)",
                     }}
                   >
-                    आपकी समस्या क्या है? · Your complaint
+                    भाषा · Language
                   </label>
-                  <span
+                  <select
+                    id="grievance-language"
+                    value={language}
+                    onChange={(e) =>
+                      setLanguage(e.target.value as IntakeLanguage)
+                    }
+                    disabled={submitting}
                     style={{
-                      fontSize: "0.75rem",
-                      fontFamily: "var(--font-mono)",
-                      color:
-                        trimmedLength > MAX_CHARS
-                          ? "var(--error-text)"
-                          : "var(--text-muted)",
+                      backgroundColor: "var(--bg-canvas)",
+                      color: "var(--text-primary)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: "9px 12px",
+                      fontSize: "0.875rem",
+                      maxWidth: 280,
                     }}
                   >
-                    {trimmedLength} / {MAX_CHARS}
-                  </span>
+                    <option value="auto">अपने आप पहचानें · Auto-detect</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="en">English</option>
+                    <option value="ur">Urdu (اردو)</option>
+                    <option value="awadhi">Awadhi (अवधी)</option>
+                    <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
+                  </select>
                 </div>
 
-                <textarea
-                  id="grievance-text"
-                  rows={6}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  disabled={submitting}
-                  placeholder="अपनी शिकायत यहाँ लिखें (उदाहरण: वार्ड 12 का हैंडपंप 3 महीने से खराब है)..."
-                  style={{
-                    width: "100%",
-                    backgroundColor: "var(--bg-canvas)",
-                    color: "var(--text-primary)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: 12,
-                    fontSize: "0.9375rem",
-                    fontFamily: "var(--font-sans)",
-                    resize: "vertical",
-                  }}
+                <div style={{ display: "grid", gap: 6 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <label
+                      htmlFor="grievance-text"
+                      style={{
+                        fontSize: "0.875rem",
+                        fontWeight: 600,
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      आपकी समस्या क्या है? · Your complaint
+                    </label>
+                    <span
+                      style={{
+                        fontSize: "0.75rem",
+                        fontFamily: "var(--font-mono)",
+                        color:
+                          trimmedLength > MAX_CHARS
+                            ? "var(--error-text)"
+                            : "var(--text-muted)",
+                      }}
+                    >
+                      {trimmedLength} / {MAX_CHARS}
+                    </span>
+                  </div>
+
+                  <textarea
+                    id="grievance-text"
+                    rows={6}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    disabled={submitting}
+                    placeholder="अपनी शिकायत यहाँ लिखें (उदाहरण: वार्ड 12 का हैंडपंप 3 महीने से खराब है)..."
+                    style={{
+                      width: "100%",
+                      backgroundColor: "var(--bg-canvas)",
+                      color: "var(--text-primary)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: 12,
+                      fontSize: "0.9375rem",
+                      fontFamily: "var(--font-sans)",
+                      resize: "vertical",
+                    }}
+                  />
+                </div>
+
+                <LiveTriagePreview
+                  text={text}
+                  citizen
+                  title="आपकी शिकायत कहाँ जाएगी · Where it will go"
+                  subtitle="लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता · Live preview; nothing is saved until you submit"
                 />
-              </div>
+              </>
+            )}
 
-              <LiveTriagePreview
-                text={text}
-                citizen
-                title="आपकी शिकायत कहाँ जाएगी · Where it will go"
-                subtitle="लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता · Live preview; nothing is saved until you submit"
-              />
-            </>
-          )}
+            {activeTab === "voice" && (
+              <div style={{ display: "grid", gap: 14 }}>
+                <div style={{ display: "grid", gap: 6 }}>
+                  <label
+                    htmlFor="voice-dialect"
+                    style={{
+                      fontSize: "0.875rem",
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    आप किस भाषा में बोलेंगे? · Spoken language
+                  </label>
+                  <select
+                    id="voice-dialect"
+                    value={voiceDialect}
+                    onChange={(e) => setVoiceDialect(e.target.value)}
+                    disabled={submitting}
+                    style={{
+                      backgroundColor: "var(--bg-canvas)",
+                      color: "var(--text-primary)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: "9px 12px",
+                      fontSize: "0.875rem",
+                      maxWidth: 280,
+                    }}
+                  >
+                    <option value="auto">अपने आप पहचानें · Auto-detect</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="awadhi">Awadhi (अवधी)</option>
+                    <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
 
-          {activeTab === "voice" && (
-            <div style={{ display: "grid", gap: 14 }}>
-              <div style={{ display: "grid", gap: 6 }}>
-                <label
-                  htmlFor="voice-dialect"
-                  style={{
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  आप किस भाषा में बोलेंगे? · Spoken language
-                </label>
-                <select
-                  id="voice-dialect"
-                  value={voiceDialect}
-                  onChange={(e) => setVoiceDialect(e.target.value)}
-                  disabled={submitting}
-                  style={{
-                    backgroundColor: "var(--bg-canvas)",
-                    color: "var(--text-primary)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "9px 12px",
-                    fontSize: "0.875rem",
-                    maxWidth: 280,
-                  }}
-                >
-                  <option value="auto">अपने आप पहचानें · Auto-detect</option>
-                  <option value="hi">Hindi (हिन्दी)</option>
-                  <option value="awadhi">Awadhi (अवधी)</option>
-                  <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
-                  <option value="en">English</option>
-                </select>
-              </div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: "0.875rem",
+                      fontWeight: 600,
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    माइक दबाकर बोलें · Tap the mic and speak
+                  </span>
+                  <BrowserDictation
+                    value={dictation}
+                    onChange={setDictation}
+                    lang={voiceDialect === "en" ? "en-IN" : "hi-IN"}
+                    disabled={submitting || voiceFile !== null}
+                  />
+                </div>
 
-              <div style={{ display: "grid", gap: 8 }}>
+                {dictation.text.trim().length > 0 && !voiceFile && (
+                  <LiveTriagePreview
+                    text={dictation.text}
+                    citizen
+                    title="आपकी शिकायत कहाँ जाएगी · Where it will go"
+                    subtitle="भेजने तक कुछ सेव नहीं होता · Nothing is saved until you submit"
+                  />
+                )}
+
                 <span
                   style={{
                     fontSize: "0.875rem",
@@ -541,59 +592,34 @@ export default function IntakePage() {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  माइक दबाकर बोलें · Tap the mic and speak
+                  या आवाज़ रिकॉर्ड करके भेजें · Or record a voice note
                 </span>
-                <BrowserDictation
-                  value={dictation}
-                  onChange={setDictation}
-                  lang={voiceDialect === "en" ? "en-IN" : "hi-IN"}
-                  disabled={submitting || voiceFile !== null}
+                <VoiceRecorder
+                  disabled={submitting}
+                  selectedFilename={voiceFilename}
+                  onSelectAudio={(blob, name) => {
+                    setVoiceFile(blob);
+                    setVoiceFilename(name);
+                  }}
                 />
               </div>
+            )}
 
-              {dictation.text.trim().length > 0 && !voiceFile && (
-                <LiveTriagePreview
-                  text={dictation.text}
-                  citizen
-                  title="आपकी शिकायत कहाँ जाएगी · Where it will go"
-                  subtitle="भेजने तक कुछ सेव नहीं होता · Nothing is saved until you submit"
-                />
-              )}
-
-              <span
-                style={{
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  color: "var(--text-secondary)",
-                }}
-              >
-                या आवाज़ रिकॉर्ड करके भेजें · Or record a voice note
-              </span>
-              <VoiceRecorder
+            {activeTab === "photo" && (
+              <PhotoUpload
                 disabled={submitting}
-                selectedFilename={voiceFilename}
-                onSelectAudio={(blob, name) => {
-                  setVoiceFile(blob);
-                  setVoiceFilename(name);
-                }}
+                selectedFile={photoFile}
+                caption={photoCaption}
+                onSelectFile={setPhotoFile}
+                onCaptionChange={setPhotoCaption}
               />
-            </div>
-          )}
-
-          {activeTab === "photo" && (
-            <PhotoUpload
-              disabled={submitting}
-              selectedFile={photoFile}
-              caption={photoCaption}
-              onSelectFile={setPhotoFile}
-              onCaptionChange={setPhotoCaption}
-            />
-          )}
+            )}
+          </div>
 
           <FilingContactFields value={contact} onChange={setContact} disabled={submitting} />
 
           {submitting && (
-            <div style={{ display: "grid", gap: 8 }}>
+            <div role="status" style={{ display: "grid", gap: 8 }}>
               {stageLabel && (
                 <div
                   style={{
@@ -609,7 +635,7 @@ export default function IntakePage() {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+          <div className="sanket-intake-actions">
             <Button
               type="button"
               variant="secondary"

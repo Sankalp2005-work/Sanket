@@ -11,8 +11,10 @@ printed. Restart the API after changing backend/.env so it picks up the key.
 Usage:  cd backend; .venv/Scripts/python ../scripts/e2e/provider_check.py
 """
 
+import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -35,7 +37,7 @@ from app.services.asr import get_asr_client  # noqa: E402
 from app.services.llm_client import get_llm_client  # noqa: E402
 from app.services.vision_tagger import get_vision_tagger_client, strip_exif_and_validate_image  # noqa: E402
 
-API = "http://127.0.0.1:8001"
+API = os.environ.get("SANKET_API_URL", "http://127.0.0.1:8001").rstrip("/")
 SPOKEN = ("The hand pump in Chinhat block of Lucknow district has been broken for three days. "
           "There is no drinking water for the families in our lane.")
 RESULTS: list[tuple[str, bool]] = []
@@ -114,12 +116,16 @@ def wait_decided(gid, timeout=90):
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--direct-only", action="store_true",
+                        help="Check providers without filing test complaints through the API.")
+    args = parser.parse_args()
     settings = get_settings()
     key = first_configured_key(settings.llm_api_key)
     if not key:
         print("No real LLM_API_KEY in backend/.env (placeholder or empty). Paste your Groq key there first.")
         return 2
-    print(f"Provider: {settings.llm_base_url}  (key …{key[-4:]})")
+    print(f"Provider: {settings.llm_base_url}")
     print(f"Models:   LLM {settings.llm_model} · ASR {settings.asr_model} · vision {settings.vision_model}\n")
 
     # ------------------------------------------------------------ 1. providers directly
@@ -170,12 +176,15 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         check("vision tags a civic image", False, str(exc)[:200])
 
+    if args.direct_only:
+        return _summary()
+
     # ------------------------------------------------------------ 2. through the API
     print("\n== 2. Full pipeline through the running API")
     try:
         api("GET", "/health")
     except Exception:  # noqa: BLE001
-        print("API not running on :8001; skipped. Start it with `npm start`.")
+        print(f"API unreachable at {API}; skipped the filing checks.")
         return _summary()
 
     s, r = api("POST", "/grievances/text", {"text": "Gorakhpur ke Campierganj block mein bijli ka transformer "

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
-from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
+from app.models.schemas import FilingSource, GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
 from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
 from app.services import contact_vault, registration
 from app.services.canonicaliser import run_canonicalisation_background
@@ -144,10 +144,22 @@ def _filing_contact(
     return phone
 
 
+FILING_SOURCES = {"web", "qr", "pwa"}
+
+
 def _attach_contact(
-    db: Session, response: GrievanceCreateResponse, phone: Optional[str], assisted: bool
+    db: Session,
+    response: GrievanceCreateResponse,
+    phone: Optional[str],
+    assisted: bool,
+    source: Optional[str] = None,
 ) -> GrievanceCreateResponse:
-    """Link the number typed at filing (unverified) and send the WhatsApp receipt."""
+    """Record where the filing came from, link the number typed at filing (unverified) and
+    send the receipt."""
+    if source in FILING_SOURCES:
+        db.add(AuditLog(grievance_id=response.grievance_id, action="filing_source", actor="citizen",
+                        reason=f"source={source}"))
+        db.commit()
     if not phone:
         return response
     grievance = db.get(Grievance, response.grievance_id)
@@ -201,7 +213,7 @@ def submit_text_grievance(
         detected_language=grievance.language,
         redacted_text=grievance.raw_text_redacted,
     )
-    return _attach_contact(db, response, payload.contact_phone, payload.assisted)
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
 
 
 async def _submit_voice_grievance_impl(
@@ -348,7 +360,7 @@ def submit_voice_transcript(
         redacted_text=grievance.raw_text_redacted,
         transcription_confidence=confidence,
     )
-    return _attach_contact(db, response, payload.contact_phone, payload.assisted)
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
 
 
 async def _submit_photo_grievance_impl(
@@ -495,6 +507,7 @@ async def submit_voice_grievance(
     contact_phone: Optional[str] = Form(None),
     contact_consent: bool = Form(False),
     assisted: bool = Form(False),
+    source: Optional[FilingSource] = Form(None),
     db: Session = Depends(get_db),
     asr_client: ASRClient = Depends(get_asr_dependency),
 ) -> GrievanceCreateResponse:
@@ -503,7 +516,7 @@ async def submit_voice_grievance(
     response = await _submit_voice_grievance_impl(
         background_tasks, audio=audio, language_hint=language_hint, db=db, asr_client=asr_client
     )
-    return _attach_contact(db, response, phone, assisted)
+    return _attach_contact(db, response, phone, assisted, source)
 
 
 @router.post(
@@ -518,6 +531,7 @@ async def submit_photo_grievance(
     contact_phone: Optional[str] = Form(None),
     contact_consent: bool = Form(False),
     assisted: bool = Form(False),
+    source: Optional[FilingSource] = Form(None),
     db: Session = Depends(get_db),
     vision_client: VisionTaggerClient = Depends(get_vision_dependency),
 ) -> GrievanceCreateResponse:
@@ -526,4 +540,4 @@ async def submit_photo_grievance(
     response = await _submit_photo_grievance_impl(
         background_tasks, photo=photo, caption=caption, db=db, vision_client=vision_client
     )
-    return _attach_contact(db, response, phone, assisted)
+    return _attach_contact(db, response, phone, assisted, source)

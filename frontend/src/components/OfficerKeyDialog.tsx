@@ -10,7 +10,7 @@ const isCitizenPage = (path: string) => path === "/" || CITIZEN_PATHS.some((p) =
 
 /**
  * Shown when the server answers "officer access key required" on an officer page. The key
- * is the deployment's OFFICER_ACCESS_KEY, given to officers by the administrator.
+ * is a shared OFFICER_ACCESS_KEY or a personal OFFICER_ACCESS_KEYS entry from the administrator.
  */
 export function OfficerKeyDialog() {
   const { pathname } = useLocation();
@@ -71,7 +71,7 @@ export function OfficerKeyDialog() {
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
           {hadKey
             ? "The saved access key was not accepted. Enter the current key."
-            : "This page is for officers. Enter the access key your administrator gave you."}{" "}
+            : "This page is for officers. Enter your shared or personal access key given by your administrator."}{" "}
           Citizens can file and track complaints without it.
         </p>
         <input

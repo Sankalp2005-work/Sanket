@@ -36,12 +36,16 @@ export interface HealthResponse {
 
 export type IntakeLanguage = "auto" | "hi" | "en" | "ur" | "awadhi" | "bhojpuri";
 
+export type FilingSource = "web" | "qr" | "pwa";
+
 /** Optional mobile number for the WhatsApp receipt and updates (web form or CSC helper). */
 export interface FilingContact {
   contact_phone?: string | null;
   contact_consent?: boolean;
   /** Filed by a CSC operator or helper on the citizen's behalf. */
   assisted?: boolean;
+  /** Entry point when filing on the web (browser, scanned QR poster, or installed PWA). */
+  source?: FilingSource | null;
 }
 
 export interface TextGrievancePayload extends FilingContact {
@@ -353,6 +357,10 @@ export interface StressSummary {
   out_of_scope_held_for_review: number | null;
   injection_cases: number;
   injection_caught: number | null;
+  safety_cases?: number;
+  safety_alerted?: number | null;
+  safety_held_for_review?: number | null;
+  safety_misses?: string[];
   threshold: number;
   misses: { case_id: string; kind: string; expected: string; predicted: string | null; confidence: number }[];
 }
@@ -409,7 +417,7 @@ export interface TriagePreviewResponse {
     /** Current official name; the database keeps GeoJSON names such as Faizabad. */
     display_name: string | null;
     confidence: number;
-    via: "district" | "block" | "ambiguous" | "none";
+    via: "district" | "block" | "locality" | "ambiguous" | "none";
     block: string | null;
     candidates: string[];
   };
@@ -570,6 +578,7 @@ export function submitTextGrievance(
 }
 
 function appendContact(form: FormData, contact?: FilingContact): void {
+  if (contact?.source) form.append("source", contact.source);
   if (!contact?.contact_phone) return;
   form.append("contact_phone", contact.contact_phone);
   form.append("contact_consent", String(Boolean(contact.contact_consent)));
@@ -955,8 +964,8 @@ export function fetchResolutions(grievanceId: number): Promise<GrievanceResoluti
 }
 
 /** Public, PII-free status for a ticket number. */
-export function trackTicket(ticketId: string): Promise<TrackResponse> {
-  return apiRequest<TrackResponse>(`/track/${encodeURIComponent(ticketId.trim())}`);
+export function trackTicket(ticketId: string, signal?: AbortSignal): Promise<TrackResponse> {
+  return apiRequest<TrackResponse>(`/track/${encodeURIComponent(ticketId.trim())}`, { signal });
 }
 
 export function submitCitizenFeedback(
@@ -1167,6 +1176,7 @@ export interface LoopHealth {
   citizen_confirmed_rate: number | null;
   median_days_to_close: number | null;
   by_channel: Record<string, { filed: number; open: number; awaiting_citizen: number; closed: number }>;
+  by_source?: Record<string, number>;
   callback_list: {
     ticket_id: string;
     department: string | null;
@@ -1191,6 +1201,16 @@ export interface LoopSweepReport {
   escalated: { ticket_id: string; level: string; to: string; why: string }[];
   reminders: { ticket_id: string; reminder: number; whatsapp: number; calls: number }[];
   callbacks: { ticket_id: string; why: string }[];
+}
+
+export interface WhoAmIResponse {
+  officer: string | null;
+  verified: boolean;
+  keys_required: boolean;
+}
+
+export function fetchWhoAmI(): Promise<WhoAmIResponse> {
+  return apiRequest<WhoAmIResponse>("/ops/whoami");
 }
 
 export function fetchLoopHealth(simulateDays = 0): Promise<LoopHealth> {

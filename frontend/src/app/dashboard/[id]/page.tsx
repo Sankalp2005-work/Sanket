@@ -22,6 +22,7 @@ import {
   fetchFilterMeta,
   fetchGrievanceAudit,
   fetchGrievanceById,
+  fetchWhoAmI,
   overrideGrievance,
   type AuditLogEntry,
   type FilterMetaResponse,
@@ -42,6 +43,7 @@ export default function GrievanceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
+  const [verifiedOfficer, setVerifiedOfficer] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!Number.isFinite(grievanceId) || grievanceId <= 0) {
@@ -52,14 +54,16 @@ export default function GrievanceDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [g, audit, filterMeta] = await Promise.all([
+      const [g, audit, filterMeta, me] = await Promise.all([
         fetchGrievanceById(grievanceId),
         fetchGrievanceAudit(grievanceId),
         fetchFilterMeta(),
+        fetchWhoAmI().catch(() => null),
       ]);
       setDetail(g);
       setAuditEntries(audit);
       setMeta(filterMeta);
+      setVerifiedOfficer(me?.officer ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load grievance detail."
@@ -387,6 +391,7 @@ export default function GrievanceDetailPage() {
               districts={meta.districts}
               currentDepartmentId={detail.department_id}
               currentDistrictId={detail.district_id}
+              verifiedOfficer={verifiedOfficer}
               submitting={overriding}
               onSubmit={handleOverride}
             />
@@ -396,6 +401,7 @@ export default function GrievanceDetailPage() {
             grievanceId={detail.id}
             ticketId={detail.ticket_id}
             status={detail.status}
+            verifiedOfficer={verifiedOfficer}
             onResolved={() => void loadAll()}
           />
 

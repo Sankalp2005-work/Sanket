@@ -17,11 +17,12 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.core.access import officer_actor
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Department, Grievance, GrievanceResolution, GrievanceStatusEnum
@@ -249,7 +250,7 @@ def check_resolution(
 
 @router.post("/grievances/{grievance_id}/resolve", response_model=ResolveResponse)
 def resolve_grievance(
-    grievance_id: int, payload: ResolveRequest, db: Session = Depends(get_db)
+    grievance_id: int, payload: ResolveRequest, request: Request, db: Session = Depends(get_db)
 ) -> ResolveResponse:
     """Record an officer's resolution. The ticket waits for the citizen to confirm it."""
     grievance = _get_grievance(db, grievance_id)
@@ -270,7 +271,7 @@ def resolve_grievance(
             },
         )
 
-    actor = (payload.officer_id or "").strip() or "officer_1076_mvp"
+    actor = officer_actor(request, payload.officer_id)
     resolution = GrievanceResolution(
         grievance_id=grievance.id,
         officer_id=actor,

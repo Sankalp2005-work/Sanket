@@ -48,6 +48,9 @@ _SAFETY_KEYWORDS = [
     "baadh", "badh ka paani", "flood*", "doob*", "dub gay*", "phanse", "phans gay*", "fanse", "trapped",
     "landslide", "दब गए", "dab gaye", "malbe me",
     "बाढ", "डूब*", "फंसे", "फंस गए", "मलबे",
+    "fell into a well", "fell into an uncovered well", "कुएं में गिर*",
+    "live electrical cable", "exposed live wire", "nadi ka paani badh*",
+    "waiting outside with a knife", "threaten* with a knife",
     # life-threatening health events
     "maut", "mar gaya", "mar gayi", "mar gaye", "death", "died", "dead", "behosh", "unconscious",
     "saanp", "sanp", "snake*", "bijli gir*", "lightning", "gas leak*", "cylinder phat*", "blast", "visphot",

@@ -52,7 +52,7 @@ substance, and **only the citizen can close the complaint**.
 | 📞 **Every citizen, every channel, every loop closed** | A citizen with only a keypad phone calls, says the problem, presses 1 and hears the ticket's phone code; a WhatsApp user just describes the problem in chat; a CSC operator files for someone without a phone and enters a family number. All three go through the same redaction, triage and audit. A **loop watchdog** escalates overdue complaints (L2 district → L3 DM → L4 state), reminds silent citizens on WhatsApp or by an automated call with a keypad answer, and puts the rest on the helpline's callback list. Nothing closes without the citizen's own "yes". | `/demo/phone`, `/loops`, [END_TO_END_LOOPS.md](docs/END_TO_END_LOOPS.md) |
 | 💬 **WhatsApp, phone line and OTP, free for the demo** | The citizen links a complaint on WhatsApp (`START <ticket>`), gets every status change, replies `1`/`2` to confirm or reopen a fix and asks questions answered by Sahayak. Before confirming, reopening or adding details they verify their number with a one-time code sent on WhatsApp (no SMS, so no DLT). A Twilio trial line lets Sahayak talk by phone in Hindi. Numbers are hashed and encrypted, never logged. Without any account everything runs in demo mode with a WhatsApp simulator. | `/demo/whatsapp`, the verification card on `/track/:ticket`, [setup guide](docs/DEMO_SETUP_WHATSAPP_PHONE.md) |
 | 🛡️ **Prompt-injection shield** | The complaint is fenced off in the LLM prompt, a deterministic guard (Hindi, Hinglish, English) spots text addressed to the AI and forces human review, and the offline second key can't be prompted at all. | Type *"ignore previous instructions"* on `/intake` |
-| 🧪 **Hard, honest testing** | Besides the gold set, a 56-case adversarial stress set (paraphrases, misleading cues, typos, out-of-scope requests, injections) is reported with its misses: top-1 0.86, 96.4% precision on what auto-routes, 6/6 out-of-scope and 4/4 injections held for a human. | `/eval` → Stress test |
+| 🧪 **Adversarial stress test** | Across 74 team-written cases, offline Sentinel achieved 86% top-1 accuracy and 96.4% precision on in-scope cases it would auto-route. All 14 out-of-scope requests and four prompt injections were held for review. All 10 emergency cases triggered an alert and were held. | `/eval` → Stress test |
 | 🚨 **Safety alert & 112 escalation** | Complaints mentioning violence, threats, harassment, active floods, trapped people or life-threatening hazards never auto-route (held for immediate officer action with a `safety_alert` audit) and display the 112 emergency advice live on `/intake`, `/track` and in Sahayak. | Type *"padosi jaan se maarne ki dhamki de raha hai"* on `/intake` |
 | 🔌 **Zero-code domain adapters** | One YAML file defines a department taxonomy (10 UP departments, 41 categories for 1076), SLAs, thresholds **and the training examples** for the offline model. Switch 1076 → UP Tourism live with no restart. | `/admin/domain`, `config/domains/*.yaml` |
 
@@ -118,10 +118,10 @@ the officer workspace, and `/about` explains how SANKET works. Other commands:
 | Command | What it does |
 |---|---|
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
-| `npm test` | Bootstrap everything, then run the backend test suite (245 tests) |
+| `npm test` | Bootstrap everything, then run the backend test suite |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 102-check end-to-end run against the live API, including OTP, WhatsApp, the phone line, filing by phone/WhatsApp/CSC and the loop watchdog (re-seed afterwards) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 38-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | End-to-end API checks for safety, location lookup, OTP, phone and WhatsApp filing, CSC intake, and the loop watchdog. Use a seeded test database. |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | Browser checks in headless Edge with screenshots in a temp folder. Use a seeded test database. |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/provider_check.py` | Live check of the real providers in `backend/.env`: LLM, Whisper on real speech, vision, then the full pipeline |
 | `$env:SANKET_WEB_PORT=3100; npm start` | Serve the UI on another port when 3000 is taken |
 | `$env:SANKET_API_RELOAD=1; npm start` | Development: restart the API automatically when backend code changes |
@@ -164,7 +164,8 @@ SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --prof
 ```
 
 With `APP_ENV=production` the API refuses to start with demo settings, a missing encryption
-key or open officer routes. Officers enter a shared access key once; citizens never need one.
+key or open officer routes. Officers sign in with a named or shared access key. Named keys
+attribute overrides and resolutions to the authenticated officer. Citizen pages require no officer key.
 CI builds both images and smoke-tests the production stack on every push. For a public
 demo with synthetic data use `APP_ENV=demo SEED_DEMO=true` (same hardening, simulators on,
 a "demo data" banner on every page). The site installs as an app on Android (PWA) and

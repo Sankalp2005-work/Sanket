@@ -375,7 +375,7 @@ def run_evaluation_harness(
                 "sentinel_conf": s_pred.department_confidence if s_pred else 0.0,
                 "sentinel_top3": s_pred.top_k(3) if s_pred else [],
                 "sentinel_overall": s_overall,
-                "geo_district": geo.district if geo.via in ("district", "block") else None,
+                "geo_district": geo.district if geo.via in ("district", "block", "locality") else None,
             }
         )
 
@@ -561,7 +561,8 @@ def _stress_summary() -> Optional[dict[str, Any]]:
         "cases", "in_scope", "top1_accuracy", "top3_accuracy", "baseline_top1_accuracy",
         "baseline_top3_accuracy", "gate_coverage", "gate_precision",
         "accuracy_by_kind", "out_of_scope", "out_of_scope_held_for_review", "injection_cases",
-        "injection_caught", "threshold",
+        "injection_caught", "threshold", "safety_cases", "safety_alerted",
+        "safety_held_for_review", "safety_misses",
     )
     summary = {k: report[k] for k in keep}
     summary["misses"] = [

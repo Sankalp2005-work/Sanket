@@ -5,13 +5,16 @@ phone webhooks are public (citizen actions on a complaint need the OTP token, an
 check the provider's signature). Everything else is the officers' workspace.
 
 When ``OFFICER_ACCESS_KEY`` is set (required with ``APP_ENV=production``), officer routes
-need that key in the ``X-Officer-Key`` header. A citizen who just filed a complaint may
+need that key in the ``X-Officer-Key`` header. ``OFFICER_ACCESS_KEYS`` adds one key per
+named officer (``name:key, name:key``): a named key also proves *who* acted, so overrides
+and replies are audited under that name instead of the officer ID typed into the form. A citizen who just filed a complaint may
 read it back (to see the AI's routing) with the receipt token returned at filing, which is
 valid for that one complaint only.
 """
 
 import hmac
 import re
+from typing import Optional
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -48,8 +51,18 @@ _PUBLIC: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
 _OWN_GRIEVANCE = re.compile(r"^/grievances/(\d+)$")
 
 
+def named_officer_keys() -> dict[str, str]:
+    """``OFFICER_ACCESS_KEYS="sdm_chinhat:key1, je_jal_nigam_lko:key2"`` -> {key: name}."""
+    keys: dict[str, str] = {}
+    for item in get_settings().officer_access_keys.split(","):
+        name, sep, key = item.strip().partition(":")
+        if sep and name.strip() and key.strip():
+            keys[key.strip()] = name.strip()
+    return keys
+
+
 def officer_key_configured() -> bool:
-    return bool(get_settings().officer_access_key.strip())
+    return bool(get_settings().officer_access_key.strip()) or bool(named_officer_keys())
 
 
 def is_public(method: str, path: str) -> bool:
@@ -60,15 +73,38 @@ def _matches(given: str | None, expected: str) -> bool:
     return bool(given) and hmac.compare_digest(given.strip().encode(), expected.encode())
 
 
-def is_officer(request: Request) -> bool:
-    expected = get_settings().officer_access_key.strip()
-    if not expected:
-        return True
+def _given_key(request: Request) -> Optional[str]:
     given = request.headers.get(OFFICER_HEADER)
     if not given:
         auth = request.headers.get("Authorization", "")
         given = auth[7:] if auth.lower().startswith("bearer ") else None
-    return _matches(given, expected)
+    return given
+
+
+def officer_identity(request: Request) -> Optional[str]:
+    """The named officer whose key was sent; "" for the shared key; None for no valid key."""
+    given = _given_key(request)
+    if not given:
+        return None
+    for key, name in named_officer_keys().items():
+        if _matches(given, key):
+            return name
+    shared = get_settings().officer_access_key.strip()
+    if shared and _matches(given, shared):
+        return ""
+    return None
+
+
+def is_officer(request: Request) -> bool:
+    if not officer_key_configured():
+        return True
+    return officer_identity(request) is not None
+
+
+def officer_actor(request: Request, typed: Optional[str]) -> str:
+    """Who to audit: the verified name of a named key, else the typed officer ID."""
+    verified = officer_identity(request) if officer_key_configured() else None
+    return verified or (typed or "").strip() or "officer_1076_mvp"
 
 
 def receipt_token(grievance_id: int) -> str:

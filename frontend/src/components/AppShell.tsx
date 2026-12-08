@@ -1,12 +1,10 @@
 import { motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { fetchDomainConfigs, fetchHealth } from "@/lib/api";
+import { fetchDomainConfigs, fetchHealth, fetchWhoAmI, getOfficerKey, setOfficerKey, type WhoAmIResponse } from "@/lib/api";
 import { AmbientBackdrop } from "./AmbientBackdrop";
-import { Button } from "./Button";
 import { OfficerKeyDialog } from "./OfficerKeyDialog";
 import { SanketLogo } from "./SanketLogo";
-import { SplashScreen } from "./SplashScreen";
 
 interface NavItem {
   href: string;
@@ -24,16 +22,19 @@ const CITIZEN_NAV: NavItem[] = [
 ];
 
 const OFFICER_NAV: NavItem[] = [
-  { href: "/about", label: "Overview" },
   { href: "/dashboard", label: "Queue" },
-  { href: "/loops", label: "Loops" },
+  { href: "/loops", label: "Follow-ups" },
   { href: "/heatmap", label: "Heatmap" },
   { href: "/briefing", label: "Briefing" },
-  { href: "/eval", label: "Eval" },
+];
+
+const OFFICER_TOOLS: NavItem[] = [
+  { href: "/eval", label: "Evaluation" },
+  { href: "/admin/domain", label: "Routing domain" },
   { href: "/poster", label: "QR posters" },
   { href: "/demo/whatsapp", label: "WhatsApp demo" },
   { href: "/demo/phone", label: "Phone demo" },
-  { href: "/admin/domain", label: "Domain" },
+  { href: "/about", label: "Project overview" },
 ];
 
 const OFFICER_PREFIXES = ["/about", "/dashboard", "/loops", "/heatmap", "/briefing", "/eval", "/poster", "/demo", "/admin"];
@@ -58,12 +59,15 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [activeDomainLabel, setActiveDomainLabel] =
     useState<string>("jansunwai_1076");
   const [demoServer, setDemoServer] = useState(false);
+  const [whoami, setWhoami] = useState<WhoAmIResponse | null>(null);
   const officerMode = isOfficerPath(pathname);
   const navItems = officerMode ? OFFICER_NAV : CITIZEN_NAV;
+  const officerSignedIn = Boolean(whoami?.officer || getOfficerKey());
 
   // Screen readers and translators: citizen pages are Hindi-first, officer pages English.
   useEffect(() => {
@@ -95,6 +99,9 @@ export function AppShell({ children }: AppShellProps) {
         });
     };
     syncActiveDomain();
+    void fetchWhoAmI()
+      .then(setWhoami)
+      .catch(() => setWhoami(null));
     window.addEventListener("sanket:domain-switched", syncActiveDomain);
     return () => {
       window.removeEventListener("sanket:domain-switched", syncActiveDomain);
@@ -111,8 +118,10 @@ export function AppShell({ children }: AppShellProps) {
   }, []);
 
   return (
-    <div className="sanket-shell">
-      <SplashScreen />
+    <div className="sanket-shell" data-officer={officerMode}>
+      <a className="sanket-skip-link" href="#sanket-main">
+        {officerMode ? "Skip to content" : "मुख्य सामग्री पर जाएँ · Skip to content"}
+      </a>
       <AmbientBackdrop />
 
       {demoServer && (
@@ -136,9 +145,14 @@ export function AppShell({ children }: AppShellProps) {
       )}
 
       {/* Clean Stone Editorial Navbar (matching mockup) */}
-      <header className="sanket-header" data-scrolled={scrolled}>
+      <header className="sanket-header" data-scrolled={scrolled} onKeyDown={(event) => {
+        if (event.key === "Escape" && drawerOpen) {
+          setDrawerOpen(false);
+          menuToggle.current?.focus();
+        }
+      }}>
         <div className="sanket-header-inner">
-          <Link to={officerMode ? "/about" : "/"} aria-label="SANKET Home">
+          <Link to={officerMode ? "/dashboard" : "/"} aria-label={officerMode ? "SANKET officer queue" : "SANKET Home"}>
             <SanketLogo size="sm" />
           </Link>
 
@@ -218,36 +232,77 @@ export function AppShell({ children }: AppShellProps) {
               </Link>
             )}
 
+            {officerMode && officerSignedIn && (
+              <span
+                className="sanket-hide-narrow"
+                data-testid="officer-identity"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "5px 10px",
+                  borderRadius: "var(--radius-pill)",
+                  border: "1px solid var(--border-subtle)",
+                  backgroundColor: "var(--bg-canvas)",
+                  fontSize: "0.75rem",
+                  color: "var(--text-secondary)",
+                  fontFamily: "var(--font-mono)",
+                }}
+                title={whoami?.officer ? "Verified personal officer key" : "Signed in with officer key"}
+              >
+                {whoami?.officer ? `👤 ${whoami.officer}` : "🔑 Officer key"}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfficerKey(null);
+                    window.location.reload();
+                  }}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    padding: 0,
+                    cursor: "pointer",
+                    color: "var(--accent-primary)",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  Sign out
+                </button>
+              </span>
+            )}
+
             {officerMode ? (
-              <Link to="/" className="sanket-hide-narrow" style={{ display: "inline-flex" }}>
-                <Button size="sm" variant="secondary">Citizen site</Button>
-              </Link>
-            ) : (
-              <Link to="/intake" style={{ display: "inline-flex" }} data-testid="header-file">
-                <Button size="sm">शिकायत करें</Button>
+              <Link to="/" className="sanket-hide-narrow sanket-header-action">Citizen site</Link>
+            ) : pathname !== "/" && pathname !== "/intake" && (
+              <Link to="/intake" className="sanket-hide-narrow sanket-header-action" data-testid="header-file">
+                शिकायत करें
               </Link>
             )}
 
-            <Button
-              variant="secondary"
-              size="sm"
+            <button
+              ref={menuToggle}
+              type="button"
               className="sanket-nav-toggle"
-              aria-label="Toggle navigation menu"
+              aria-label={officerMode ? "Officer tools and navigation" : "मेनू · Toggle navigation menu"}
               aria-expanded={drawerOpen}
+              aria-controls="sanket-navigation-drawer"
               onClick={() => setDrawerOpen((prev) => !prev)}
             >
-              {drawerOpen ? "बंद · Close" : "मेनू · Menu"}
-            </Button>
+              {officerMode ? (drawerOpen ? "Close" : "More") : (drawerOpen ? "बंद · Close" : "मेनू · Menu")}
+            </button>
           </div>
         </div>
 
         <nav
+          id="sanket-navigation-drawer"
           className="sanket-mobile-drawer"
           data-open={drawerOpen}
-          aria-label="Mobile navigation"
+          aria-label={officerMode ? "Officer tools and shortcuts" : "Citizen menu"}
         >
           {[
             ...navItems,
+            ...(officerMode ? OFFICER_TOOLS : []),
             officerMode
               ? { href: "/", label: "← नागरिक साइट · Citizen site" }
               : { href: "/dashboard", label: "अधिकारी · Officer console →" },
@@ -259,6 +314,7 @@ export function AppShell({ children }: AppShellProps) {
                 key={item.href}
                 to={item.href}
                 aria-current={isActive ? "page" : undefined}
+                className={officerMode && navItems.includes(item) ? "sanket-drawer-primary" : undefined}
                 onClick={() => setDrawerOpen(false)}
                 style={{
                   padding: "10px 14px",
@@ -277,11 +333,33 @@ export function AppShell({ children }: AppShellProps) {
               </Link>
             );
           })}
+          {officerMode && officerSignedIn && (
+            <button
+              type="button"
+              onClick={() => {
+                setOfficerKey(null);
+                window.location.reload();
+              }}
+              style={{
+                padding: "10px 14px",
+                borderRadius: "var(--radius-sm)",
+                border: "none",
+                background: "transparent",
+                textAlign: "left",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "var(--accent-primary)",
+                cursor: "pointer",
+              }}
+            >
+              Sign out officer{whoami?.officer ? ` (${whoami.officer})` : ""}
+            </button>
+          )}
         </nav>
       </header>
 
       <div className="sanket-main-wrap">
-        <main className="sanket-content">{children}</main>
+        <main id="sanket-main" className="sanket-content" tabIndex={-1}>{children}</main>
         <OfficerKeyDialog />
 
         <footer

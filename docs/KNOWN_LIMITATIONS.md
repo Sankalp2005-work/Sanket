@@ -8,7 +8,7 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - Async intake currently runs via FastAPI `BackgroundTasks` rather than a Redis worker queue; running `docker compose up -d` (or Memurai/Redis) restores `healthy` status on `/health`.
 
 2. **Placeholder LGD Codes in Reference Seed:**
-   - `backend/scripts/seed_db.py` uses explicit `PLACEHOLDER_LGD_*` identifiers for the 5 demo districts and 12 blocks. Verified `lgdirectory.gov.in` integer LGD codes should be substituted before formal production onboarding.
+   - `backend/scripts/seed_db.py` uses placeholder database identifiers for the five seeded districts and 12 seeded blocks. The read-only gazetteer includes verified LGD codes for 826 development blocks and 350 tehsils. Formal onboarding still needs district-code reconciliation and a database import.
 
 3. **Offline Embedding & Seed-Time Evaluation Fallbacks:**
    - When `EMBEDDING_API_URL` is unset, `embedder.py` uses `LocalMultilingualCivicEmbedder` (`bge-m3-local-civic-fallback-v1`) combining multilingual civic concept normalization + character n-grams rather than live `BAAI/bge-m3` neural weights.
@@ -40,7 +40,7 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - The guard runs on both the LLM path and the offline Sentinel path (the second was missing until the 8 Dec end-to-end run caught it).
 
 9. **Adversarial stress set (added 2026-12-07):**
-   - `eval/stress_set.jsonl` (56 cases) is team-written, so it reflects what we thought was hard. It was written after the training examples were frozen and is not used to tune them, but one case (STRESS-014) has 0.45 word overlap with a training example. Disclosed rather than reworded.
+   - `eval/stress_set.jsonl` contains 74 team-written cases. One case (STRESS-014) has 0.45 word overlap with a Sentinel training example. Four emergency misses informed the safety-rule changes, so the emergency result measures regression coverage. Independent evaluation is still open.
    - It measures Sentinel alone. With an LLM key, the dual-key result on it is not yet reported.
 
 10. **Closing the loop (added 2026-12-07):**
@@ -97,16 +97,16 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - Windows Smart App Control blocks unsigned native files. Workarounds used: SQLAlchemy installed without its C extension (`DISABLE_SQLALCHEMY_CEXT=1 pip install --no-binary sqlalchemy …`); psycopg's pure-Python mode with pgserver's `libpq` on `PATH`; and `run.mjs` now runs `python -m alembic|pytest|uvicorn` instead of the venv's `.exe` launchers. On Linux, macOS or a machine without Smart App Control none of this is needed.
 
 18. **Deployment and officer access (added 2026-12-08, see `docs/DEPLOYMENT.md`):**
-   - Officers share one access key (`OFFICER_ACCESS_KEY`); there are no per-officer accounts or roles, and the `officer_id` on overrides and replies is typed in, not verified. A state rollout needs SSO / per-officer login in front of the officer workspace.
-   - The key is kept in the officer's browser storage; anyone using that browser profile has officer access until it is cleared.
-   - No rate limiting on public routes (filing, live triage preview, OTP requests beyond the per-number daily cap). Add it at the proxy (nginx `limit_req` or the CDN) before going public.
+   - Named officer keys (`OFFICER_ACCESS_KEYS="name:key, ..."`) now verify the acting officer (`GET /ops/whoami`, audited under that name on overrides and resolutions), while the shared fallback `OFFICER_ACCESS_KEY` still relies on an unverified typed `officer_id`. There are still no per-department roles/permissions or NIC SSO integration.
+   - The key is kept in the officer's browser storage (`Sign out` clears it); anyone using that browser profile has officer access until they sign out.
+   - Public routes (`POST /grievances/*`, `/triage/preview`, `/track/*`, `/sahayak/*`) are rate-limited per client IP and route group inside the API (`backend/app/core/rate_limit.py`, on by default in `production` and `demo`) behind nginx `limit_req` (20 req/s, burst 60). Rate-limit counters are in-memory in the single API worker (and generous so carrier-NAT mobile users and CSC operators are not blocked).
    - The Docker images and the production compose file are built and smoke-tested in CI; they could not be run on the Windows development machine (no Docker).
    - The API runs one worker (the loop watchdog and Sentinel model live in-process); scaling out needs the watchdog moved to a single scheduler.
    - The 14-step journey tracker (officer view) shows field steps (site visit, repair approval, crew) that SANKET does not record: they stay "upcoming" until the department reports the work done.
 
 19. **Citizen front end (added 2026-12-08):**
    - Citizen pages are Hindi-first with English alongside; there is no language switcher or full Urdu (right-to-left) interface yet, and officer pages are English.
-   - The QR poster link only pre-fills the place at the start of the complaint text; it is not a separate field, and scans are not counted.
+   - QR poster links (`/intake?source=qr&...`) and installed-app launches (`source=pwa`) record `filing_source` in the audit trail on submission and aggregate under `by_source` on `/loops`. Scans that do not submit a complaint are not tracked to avoid extra telemetry.
    - The offline page tells people to call 1076; complaints typed while offline are not queued for sending later.
    - "Add to home screen" depends on the browser: Android Chrome and desktop Edge/Chrome show the prompt; on iPhone the citizen uses Share → Add to Home Screen.
 

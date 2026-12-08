@@ -33,6 +33,12 @@ def test_every_injection_attempt_is_caught(report):
     assert report["injection_caught"] == 1.0
 
 
+def test_emergencies_are_alerted_and_held(report):
+    assert report["safety_cases"] >= 10
+    assert report["safety_alerted"] == 1.0, report["safety_misses"]
+    assert report["safety_held_for_review"] == 1.0
+
+
 def test_accuracy_floor_on_hard_paraphrases(report):
     assert report["top1_accuracy"] >= 0.80
     assert report["top3_accuracy"] >= 0.90

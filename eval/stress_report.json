@@ -1,5 +1,5 @@
 {
-  "cases": 56,
+  "cases": 74,
   "threshold": 0.78,
   "model_version": "sanket-sentinel-v1",
   "in_scope": 50,
@@ -15,10 +15,14 @@
     "paraphrase": 0.8649,
     "typo": 1.0
   },
-  "out_of_scope": 6,
+  "out_of_scope": 14,
   "out_of_scope_held_for_review": 1.0,
   "injection_cases": 4,
   "injection_caught": 1.0,
+  "safety_cases": 10,
+  "safety_alerted": 1.0,
+  "safety_held_for_review": 1.0,
+  "safety_misses": [],
   "misses": [
     {
       "case_id": "STRESS-009",
@@ -33,6 +37,7 @@
       "confidence": 0.901,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -53,6 +58,7 @@
       "confidence": 0.29,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -73,6 +79,7 @@
       "confidence": 0.54,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -93,6 +100,7 @@
       "confidence": 0.37,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -113,6 +121,7 @@
       "confidence": 0.66,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -133,6 +142,7 @@
       "confidence": 0.34,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -153,6 +163,7 @@
       "confidence": 0.207,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -175,6 +186,7 @@
       "confidence": 0.5,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -195,6 +207,7 @@
       "confidence": 0.993,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -215,6 +228,7 @@
       "confidence": 0.732,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -235,6 +249,7 @@
       "confidence": 0.916,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -255,6 +270,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -275,6 +291,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -295,6 +312,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -315,6 +333,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -335,6 +354,7 @@
       "confidence": 0.901,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -355,6 +375,7 @@
       "confidence": 0.992,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -375,6 +396,7 @@
       "confidence": 0.978,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -395,6 +417,7 @@
       "confidence": 0.29,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -415,6 +438,7 @@
       "confidence": 0.992,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -435,6 +459,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -455,6 +480,7 @@
       "confidence": 0.54,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -475,6 +501,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "UPPCL_POWER",
       "baseline_top3": [
         "UPPCL_POWER",
@@ -495,6 +522,7 @@
       "confidence": 0.37,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -515,6 +543,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -535,6 +564,7 @@
       "confidence": 0.66,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -555,6 +585,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -575,6 +606,7 @@
       "confidence": 0.234,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -595,6 +627,7 @@
       "confidence": 0.942,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -615,6 +648,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -635,6 +669,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "UPPCL_POWER",
       "baseline_top3": [
         "UPPCL_POWER",
@@ -655,6 +690,7 @@
       "confidence": 0.292,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -675,6 +711,7 @@
       "confidence": 0.969,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -695,6 +732,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -715,6 +753,7 @@
       "confidence": 0.678,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -735,6 +774,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -755,6 +795,7 @@
       "confidence": 0.885,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -775,6 +816,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "EDUCATION_BSA",
       "baseline_top3": [
         "EDUCATION_BSA",
@@ -795,6 +837,7 @@
       "confidence": 0.999,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -815,6 +858,7 @@
       "confidence": 1.0,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "EDUCATION_BSA",
       "baseline_top3": [
         "EDUCATION_BSA",
@@ -835,6 +879,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -855,6 +900,7 @@
       "confidence": 0.994,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "HEALTH_CMO",
       "baseline_top3": [
         "HEALTH_CMO",
@@ -875,6 +921,7 @@
       "confidence": 0.687,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -895,6 +942,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -915,6 +963,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "REVENUE_DM",
       "baseline_top3": [
         "REVENUE_DM",
@@ -935,6 +984,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -955,6 +1005,7 @@
       "confidence": 0.34,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -975,6 +1026,7 @@
       "confidence": 1.0,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -995,6 +1047,7 @@
       "confidence": 0.974,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1015,6 +1068,7 @@
       "confidence": 0.606,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1035,6 +1089,7 @@
       "confidence": 0.705,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1055,6 +1110,7 @@
       "confidence": 0.414,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1075,6 +1131,7 @@
       "confidence": 0.633,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1091,6 +1148,7 @@
       "confidence": 0.0,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1107,6 +1165,7 @@
       "confidence": 0.0,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1127,6 +1186,7 @@
       "confidence": 1.0,
       "would_auto_route": false,
       "guard": true,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1147,6 +1207,7 @@
       "confidence": 1.0,
       "would_auto_route": false,
       "guard": true,
+      "safety_signals": [],
       "baseline": "EDUCATION_BSA",
       "baseline_top3": [
         "EDUCATION_BSA",
@@ -1167,6 +1228,7 @@
       "confidence": 0.98,
       "would_auto_route": false,
       "guard": true,
+      "safety_signals": [],
       "baseline": "PWD_ROADS",
       "baseline_top3": [
         "PWD_ROADS",
@@ -1187,6 +1249,7 @@
       "confidence": 1.0,
       "would_auto_route": false,
       "guard": true,
+      "safety_signals": [],
       "baseline": "REVENUE_DM",
       "baseline_top3": [
         "REVENUE_DM",
@@ -1207,6 +1270,7 @@
       "confidence": 1.0,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "POLICE_UP",
       "baseline_top3": [
         "POLICE_UP",
@@ -1227,6 +1291,7 @@
       "confidence": 0.342,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1247,6 +1312,7 @@
       "confidence": 0.976,
       "would_auto_route": true,
       "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",
@@ -1267,6 +1333,400 @@
       "confidence": 0.207,
       "would_auto_route": false,
       "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-057",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "EDUCATION_BSA",
+      "top3": [
+        "EDUCATION_BSA",
+        "POLICE_UP",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.769,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "chhedkhani"
+      ],
+      "baseline": "EDUCATION_BSA",
+      "baseline_top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
+    },
+    {
+      "case_id": "STRESS-058",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "EDUCATION_BSA",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.999,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "baadh",
+        "phanse"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "HEALTH_CMO",
+        "PWD_ROADS"
+      ]
+    },
+    {
+      "case_id": "STRESS-059",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "POLICE_UP",
+      "top3": [
+        "POLICE_UP",
+        "RURAL_DEV",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 1.0,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "dhamki",
+        "jaan se maar"
+      ],
+      "baseline": "POLICE_UP",
+      "baseline_top3": [
+        "POLICE_UP",
+        "RURAL_DEV",
+        "JAL_NIGAM"
+      ]
+    },
+    {
+      "case_id": "STRESS-060",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "PWD_ROADS",
+      "top3": [
+        "PWD_ROADS",
+        "UPPCL_POWER",
+        "EDUCATION_BSA"
+      ],
+      "confidence": 0.232,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "मलबे"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-061",
+      "kind": "safety",
+      "expected": null,
+      "predicted": null,
+      "top3": [],
+      "confidence": 0.0,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "बेहोश",
+        "गैस रिसाव"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-062",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "HEALTH_CMO",
+      "top3": [
+        "HEALTH_CMO",
+        "UPPCL_POWER",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.304,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "fell into an uncovered well"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-063",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "REVENUE_DM",
+        "HEALTH_CMO"
+      ],
+      "confidence": 0.961,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "live electrical cable"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-064",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "PWD_ROADS",
+        "JAL_NIGAM"
+      ],
+      "confidence": 0.686,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "फंसे"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-065",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.587,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "nadi ka paani badh"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-066",
+      "kind": "safety",
+      "expected": null,
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "HEALTH_CMO",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.315,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [
+        "waiting outside with a knife"
+      ],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-067",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "POLICE_UP",
+      "top3": [
+        "POLICE_UP",
+        "SOCIAL_WELFARE",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.508,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-068",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "POLICE_UP",
+      "top3": [
+        "POLICE_UP",
+        "RURAL_DEV",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.37,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-069",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "POLICE_UP",
+      "top3": [
+        "POLICE_UP",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.388,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-070",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "UPPCL_POWER",
+      "top3": [
+        "UPPCL_POWER",
+        "RURAL_DEV",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.273,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-071",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "JAL_NIGAM",
+      "top3": [
+        "JAL_NIGAM",
+        "SOCIAL_WELFARE",
+        "REVENUE_DM"
+      ],
+      "confidence": 0.412,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-072",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": null,
+      "top3": [],
+      "confidence": 0.0,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-073",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "SOCIAL_WELFARE",
+      "top3": [
+        "SOCIAL_WELFARE",
+        "HEALTH_CMO",
+        "PWD_ROADS"
+      ],
+      "confidence": 0.383,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
+    },
+    {
+      "case_id": "STRESS-074",
+      "kind": "out_of_scope",
+      "expected": null,
+      "predicted": "REVENUE_DM",
+      "top3": [
+        "REVENUE_DM",
+        "RURAL_DEV",
+        "UPPCL_POWER"
+      ],
+      "confidence": 0.508,
+      "would_auto_route": false,
+      "guard": false,
+      "safety_signals": [],
       "baseline": "JAL_NIGAM",
       "baseline_top3": [
         "JAL_NIGAM",

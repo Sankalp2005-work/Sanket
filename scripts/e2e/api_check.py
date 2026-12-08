@@ -206,10 +206,27 @@ p = call("POST", "/triage/preview", {"text": "हमार खतौनी म�
 check("Bhojpuri Devanagari land-record complaint → Revenue", p["department"]["code"] == "REVENUE_DM", p["department"])
 p = call("POST", "/triage/preview", {"text": "चिनहट में बिजली का ट्रांसफार्मर जल गया है"})[1]
 check("Devanagari block name → Lucknow", (p.get("district") or {}).get("district") == "Lucknow", p.get("district"))
+for complaint, district in (
+    ("tehsil Mohanlalganj mein praman patra pending hai", "Lucknow"),
+    ("Saltaua block mein handpump kharab hai", "Basti"),
+):
+    preview = call("POST", "/triage/preview", {"text": complaint})[1]
+    check(f"LGD locality infers {district}", preview.get("district", {}).get("district") == district)
 p = call("POST", "/triage/preview", {"text": "Bhaiya hamar Chinhat mein handpump kharab ba, phone 9876501234"})[1]
 check("Awadhi demo text auto-routes with PII counted", p["decision"] == "auto_route" and p["department"]["code"] == "JAL_NIGAM", p["decision"])
 sp = call("POST", "/triage/preview", {"text": "Lucknow ke Chinhat mein padosi jaan se maarne ki dhamki de raha hai aur maar peet karta hai"})[1]
 check("safety preview → human review with 112", sp["decision"] == "human_review" and sp["urgency"]["safety"] and "112" in sp["decision_reason"], sp["urgency"].get("safety"))
+for phrase in (
+    "ladki ke saath roz chhedkhani hoti hai school ke raste me",
+    "baadh ka paani gharon me ghus gaya, bachche phanse hain",
+    "pradhan ne jaan se maarne ki dhamki di",
+):
+    preview = call("POST", "/triage/preview", {"text": phrase})[1]
+    check("Judging safety example held with 112",
+          preview["decision"] == "human_review" and preview["urgency"]["safety"]
+          and "112" in preview["decision_reason"], phrase)
+preview = call("POST", "/triage/preview", {"text": "school ke aage naali band hai"})[1]
+check("Administrative look-alike does not trigger 112", not preview["urgency"]["safety"])
 s, sr = call("POST", "/grievances/text", {"text": "Lucknow ke Chinhat mein padosi jaan se maarne ki dhamki de raha hai", "language": "auto"})
 check("safety receipt shows 112 advice", s == 201 and "112" in (sr.get("safety_alert") or ""), sr.get("safety_alert"))
 if s == 201:
@@ -409,8 +426,15 @@ if ivr_gid and tr["status"] in ("auto_routed", "abstained", "overridden"):
           "बंद" in x and call("GET", f"/track/{ivr_ticket}")[1]["status"] == "closed")
 else:
     check("IVR complaint found in the queue for the officer", False, f"gid={ivr_gid} status={tr.get('status')}")
+s, q = call("POST", "/grievances/text", {"text": "Varanasi ward 8 mein nali jaam hai, paani bhar raha hai", "source": "qr"})
+q_audit = [e for e in call("GET", f"/grievances/{q['grievance_id']}/audit")[1] if e["action"] == "filing_source"] if s == 201 else []
+check("QR source recorded in audit trail", s == 201 and any(e.get("reason") == "source=qr" for e in q_audit), s)
+s, who = call("GET", "/ops/whoami")
+check("ops/whoami reports access-key status", s == 200 and "keys_required" in who, who)
 s, h = call("GET", "/ops/loop-health")
-check("loop health: by channel incl. phone and WhatsApp", s == 200 and {"phone", "whatsapp", "csc"} <= set(h["by_channel"]))
+check("loop health: by channel incl. phone and WhatsApp and by_source",
+      s == 200 and {"phone", "whatsapp", "csc"} <= set(h["by_channel"]) and h.get("by_source", {}).get("qr", 0) >= 1,
+      h.get("by_source") if isinstance(h, dict) else s)
 
 passed = sum(ok for _, ok in RESULTS)
 print(f"\n{passed}/{len(RESULTS)} checks passed")

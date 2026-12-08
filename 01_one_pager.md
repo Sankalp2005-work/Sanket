@@ -53,7 +53,7 @@ Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hu
 
 ## 4. Metrics (measured)
 
-The 150-case gold set is synthetic and built from 30 keyword-rich templates, so every method scores high on it. The **56-case adversarial stress set** (paraphrases without keywords, misleading cues, typos, out-of-scope requests, prompt injections) is the harder test. Both were run with the offline Sentinel alone; with an LLM key, `/eval` re-runs the full LLM + dual-key pipeline.
+The 150-case gold set is synthetic and built from 30 keyword-rich templates. The **74-case adversarial stress set** includes paraphrases, misleading cues, typos, out-of-scope requests, prompt injections and emergency scenarios. The table reports offline Sentinel and deterministic safeguard results. The `/eval` button runs offline. With a configured LLM key, the `scripts.run_eval` CLI can evaluate the LLM + dual-key pipeline separately.
 
 | Metric | Keyword baseline | SANKET (offline Sentinel) |
 | :--- | :--- | :--- |
@@ -61,7 +61,8 @@ The 150-case gold set is synthetic and built from 30 keyword-rich templates, so 
 | **Top-1 / Top-3, stress set** | 48.0% / 74.0% | **86.0% / 94.0%** |
 | **Auto-route coverage at the configured threshold (0.78), gold** | 100% (always guesses) | 88.0% at 100% precision |
 | **Auto-routed on the stress set, share correct** | 48% (routes everything) | **96.4%** (27 of 28) |
-| **Out-of-scope requests held for a human** | 0 of 6 | **6 of 6** |
+| **Out-of-scope requests in the stress set held for a human** | 0 of 14 | **14 of 14** |
+| **Emergency scenarios alerted and held for review** | n/a | **10 of 10** |
 | **Prompt-injection attempts held for a human** | n/a | **4 of 4** (+ 8/8 attacks, 0/7 look-alikes in unit tests) |
 | **Urgency MAE (1–5), gold** | not supported | 0.37 |
 | **Duplicate cluster purity, gold** | not supported | 1.00 |
@@ -88,11 +89,12 @@ Weakest slice: Awadhi, where 70% of gold cases clear the auto-route threshold (a
 | IN SCOPE (Built & Demoed Live) | OUT OF SCOPE (Post-Hackathon Partnership) |
 | :--- | :--- |
 | Text, voice (browser dictation or Whisper) and photo intake (classified from the caption without a vision key) | Write-back to live 1076 / Jansunwai production APIs |
-| 10 core UP departments (41 categories), all 75 districts, 1,500 seeded synthetic complaints | Live IVRS / telephony integration |
-| Offline Sentinel + dual-key + calibrated abstention, safety-alert 112 hold, live explanations | OTP-verified citizen feedback and SMS/WhatsApp updates |
+| 10 core UP departments (41 categories), all 75 districts, 1,500 seeded synthetic complaints | Connecting SANKET to the live 1076 phone line |
+| Offline Sentinel, dual-key check, calibrated abstention, safety-alert 112 hold and live explanations | Evaluation on anonymised complaints from a department partner |
 | Resolution Integrity Check, `/track`, citizen confirm/reopen, disposal-quality panel, Sahayak 24×7 voice call | Learned urgency/SLA model (needs 1076 resolution logs) |
 | Duplicate clustering, heatmap, spike alerts, Hindi daily briefing | Bhashini integration for all 22 scheduled languages |
-| 150-case gold set + 56-case stress set, `/eval` scorecard, 186 automated tests | NIC SSO / multi-tenant officer authentication |
+| 150-case gold set, 74-case stress set, `/eval` scorecard and automated test suite | NIC SSO / multi-tenant officer authentication |
+| OTP-verified citizen feedback, WhatsApp and SMS delivery adapters, phone and WhatsApp simulators | Production messaging and telephony provider approvals |
 | PII redactor, injection guard, append-only audit, cost meter, 1076 ↔ UP Tourism switch | Fine-tuning on proprietary 1076 logs |
 
 ---

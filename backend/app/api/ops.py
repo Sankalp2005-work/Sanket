@@ -8,14 +8,22 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.access import officer_identity, officer_key_configured
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.services import loop_watchdog
 
 router = APIRouter(prefix="/ops", tags=["ops"])
+
+
+@router.get("/whoami")
+def whoami(request: Request) -> dict:
+    """Which officer the sent key belongs to (named keys only); the console shows the name."""
+    name = officer_identity(request) if officer_key_configured() else None
+    return {"officer": name or None, "verified": bool(name), "keys_required": officer_key_configured()}
 
 
 @router.get("/loop-health")

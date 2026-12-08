@@ -14,14 +14,14 @@ tested and rehearsed the same day.
 
 | Test (typed like a judge would) | Before the fixes on 8 Dec | Status |
 |---|---|---|
-| "ladki ke saath roz chhedkhani hoti hai school ke raste me" | Auto-routed to **Education**, urgency 3, by both the LLM and the offline model | Fix written: safety rule + Police department. **Verify (P0-1)** |
-| "baadh ka paani gharon me ghus gaya, bachche phanse hain" | Auto-routed to **Jal Nigam → Drainage**, urgency 3, 3-day deadline | Fix written: safety rule. **Verify** |
+| "ladki ke saath roz chhedkhani hoti hai school ke raste me" | Auto-routed to **Education**, urgency 3, by both the LLM and the offline model | Held for review with 112 advice in the isolated offline API check |
+| "baadh ka paani gharon me ghus gaya, bachche phanse hain" | Auto-routed to **Jal Nigam → Drainage**, urgency 3, 3-day deadline | Held for review with 112 advice in the isolated offline API check |
 | "school ke **aage** naali band hai" | Urgency **5 / 1 day**: "aage" (ahead) matched "aag" (fire) | Fixed: whole-word matching. Gold-set urgency MAE 0.400 → 0.333 |
 | "pradhan ne jaan se maarne ki dhamki di" | Urgency 3, because of "teacher" in the category name | Fixed: the text is read before the category; threats are safety signals |
-| Police, pension, municipal, PM Awas complaints | None recognised as outside the six departments; the ration complaint was auto-routed to Revenue | Four departments added in YAML. **Measure (P0-2)** |
-| "tehsil Mohanlalganj", "Basti, Saltaua block" | Held for an officer only because the district was not found | Open (P1-1) |
+| Police, pension, municipal, PM Awas complaints | None recognised as outside the six departments; the ration complaint was auto-routed to Revenue | Four departments added. Shared-label comparison below. |
+| "tehsil Mohanlalganj", "Basti, Saltaua block" | Held for an officer only because the district was not found | LGD lookup identifies Lucknow and Basti |
 | The six covered departments, 11 fresh complaints | 11/11 right department, 8 auto-routed | Strength; keep |
-| Officer and admin endpoints | Open to anyone who can reach the API | Open (P1-4) |
+| Officer and admin endpoints | Open to anyone who can reach the API | Named and shared officer keys supported. Production configuration requires a key. |
 
 ---
 
@@ -33,18 +33,18 @@ department partnership.
 
 | ID | Item | Why | Effort | Status |
 |---|---|---|---|---|
-| **P0-1** | Run all checks on the urgency and safety changes: backend tests, API and UI end-to-end, the four safety sentences above | Unverified code is the biggest demo risk | 30 min | Code written |
-| **P0-2** | Measure the offline model with 10 departments on the gold and hard-case sets; keep the new departments only if the six-department numbers do not drop | Adding classes can lower accuracy on the old ones | 30 min | YAML written |
-| **P0-3** | Re-seed the demo data, commit and push | Test complaints are in the database; work must not live on one laptop | 10 min | Last push `7957e1b` |
-| **P0-4** | Update claims in `01_one_pager.md` and `README.md`: test counts, OTP/WhatsApp/phone now built, "6/6 out-of-scope held" was only true on our own set, 10 departments | A judge who finds one false claim doubts the rest | 30 min | Open |
-| **P0-5** | Before sharing the repo with judges, move internal files out of it: `docs/WINNING_STRATEGY.md`, `docs/JUDGE_QA.md`, `SANKET_MASTER_IMPLEMENTATION_PLAYBOOK.md`, `PHASE_0_INSPECTION_REPORT.md`, `log.md` | They read as coaching notes ("say them before a judge does") | 10 min | Open |
+| **P0-1** | Run backend, API and browser checks, including the urgency and safety cases above | Verify the live workflow | 30 min | Passed in isolation. 253 backend, 110 API and 40 browser checks. |
+| **P0-2** | Compare the six- and ten-department models on shared-label gold and hard cases | Check the cost of adding departments | 30 min | Measured. Top-1 and stress routing metrics held. Stress top-3 fell by one case. |
+| **P0-3** | Re-seed the demo data, commit and push | Start judging with a clean dataset and a reproducible checkout | 10 min | Clean seed verified in a temporary database. Shared reset and publication pending. |
+| **P0-4** | Update `01_one_pager.md` and `README.md` with the implemented channels and team-written evaluation results | Keep demo claims accurate | 30 min | Updated |
+| **P0-5** | Prepare a judge-facing source package without internal planning notes | Keep the handoff focused on running and evaluating SANKET | 10 min | Clean source archive prepared locally. |
 | **P0-6** | Generate a fresh Meta WhatsApp token on the morning of the demo, if the real test number is used | The temporary token lasts 24 hours | 5 min | Open |
-| **P0-7** | Rehearse the 6-minute story twice, record a backup video, keep screenshots | The Windows demo machine is fragile | 1 h | Open |
-| **P1-1** | Place names: treat "block" and "tehsil" as context for Basti and Banda; add UP's ~350 tehsils and ~826 blocks from LGD | Correct complaints are held only for a missing district | 2–3 h | Open |
-| **P1-2** | Tell the LLM how to handle out-of-scope complaints: if no department fits, give department confidence ≤ 0.3 and name the right department in the category | Both models are otherwise forced to pick a wrong department | 30 min | Open |
-| **P1-3** | Add 15–20 safety and out-of-scope cases to the hard-case set and report the result on `/eval` | Turns today's failure into a measured strength | 1 h | Open |
-| **P1-4** | Simple officer login for the demo (one shared password per role, token in the browser) | "Anyone can resolve a complaint" is an easy judge question | 1.5 h | Open |
-| **P1-5** | Pitch focus: intake → two keys → close the loop → citizen on WhatsApp; heatmap and briefing get 20 seconds | Too many features dilute the story | 30 min | Open |
+| **P0-7** | Rehearse the six-minute story, prepare a backup video and keep screenshots | Keep a usable offline backup | 1 h | Browser walkthrough verified. Screenshot video and backup screenshots prepared. Presenter rehearsal pending. |
+| **P1-1** | Recognise block and tehsil context and load UP locality names from LGD | Fewer reviews caused by a missing district | 2–3 h | Verified with 826 blocks and 350 tehsils |
+| **P1-2** | Tell the LLM how to handle out-of-scope complaints: if no department fits, give department confidence ≤ 0.3 and name the responsible agency when known | Keep out-of-scope cases in review | 30 min | Prompt updated. Real-provider evaluation pending. |
+| **P1-3** | Expand the safety and out-of-scope stress set and report results on `/eval` | Measure emergency alert and review behavior | 1 h | Added 18 cases. All 10 emergency cases alerted and held, and all 14 out-of-scope cases held. |
+| **P1-4** | Gate officer routes with an access key and attribute actions for named officers | Protect officer actions and explain who took them | 1.5 h | Implemented and covered by backend tests |
+| **P1-5** | Pitch focus: intake → two keys → close the loop → citizen on WhatsApp; heatmap and briefing get 20 seconds | Keep the demo focused on the citizen's complaint | 30 min | [Six-minute run sheet](DEMO_RUN_SHEET.md#six-minute-judge-demo) |
 | **P2-1** | Learn from officers: each override becomes a reviewed training example | The second key improves with use | 0.5 day | Roadmap |
 | **P2-2** | SLA early warning: urgency × time to breach × cluster size | Moves from triage to operations | 0.5 day | Roadmap |
 | **P2-3** | Second reopen escalates up the departmental matrix, as IGRS does | Matches how UP works | 0.5 day | **Done 8 Dec** (loop watchdog; also SLA escalation L2 → L4, see END_TO_END_LOOPS.md §9) |
@@ -53,7 +53,7 @@ department partnership.
 | **P2-6** | Move chat sessions, call state, webhook de-duplication and the outbox to Redis or the database | They are lost on restart and break with several workers | 1 day | Open |
 | **P2-7** | Blind evaluation: 50–100 complaints written by people outside the team, scored once and published with the misses | Our gold set is synthetic and the hard set is ours | 1 day + volunteers | Open |
 | **P2-8** | Capture the citizen's number at intake (encrypted) and send the OTP only to it | Today the first verified number owns a complaint | 0.5 day | **Done 8 Dec** (web + CSC, with consent; it claims the complaint until verified) |
-| **P2-9** | Split the 1.2 MB frontend bundle by route; check citizen pages on a phone screen | Citizens use low-end phones | 0.5 day | Open |
+| **P2-9** | Split the 1.2 MB frontend bundle by route; check citizen pages on a phone screen | Citizens use low-end phones | 0.5 day | Route splitting is in place. Home, intake and Sahayak checked in a 320 px browser viewport. Physical-device testing pending. |
 | **P2-10** | Conformal routing: a stated maximum error rate among auto-routed complaints | A strong, rare statistical claim | 1 day | Roadmap |
 | **P3-1** | Real 1076 / Jansunwai data: anonymised tickets with resolutions, to retrain, evaluate and learn urgency | Every accuracy claim today is on synthetic data | Partnership | — |
 | **P3-2** | Read/write API to IGRS; NIC SSO and role-based access for officers | Production integration | Partnership | — |
@@ -64,6 +64,20 @@ department partnership.
 | **P3-7** | All UP departments, not ten; reconcile ration (Food & Civil Supplies vs Revenue) with the real IGRS taxonomy | "Universal" engine | Ongoing, YAML only | — |
 
 ---
+
+### Six- and ten-department comparison
+
+The historical six-department YAML from commit `fc3baad` and the current ten-department YAML were evaluated with the same Sentinel code and a 0.78 department/category gate. This comparison uses the shared department labels so both configurations can make the same predictions.
+
+| Shared dataset | Metric | Six departments | Ten departments |
+| --- | --- | ---: | ---: |
+| Gold (150) | Top-1 | 100% | 100% |
+| Gold (150) | Coverage at 100% routing precision | 82% | 88% |
+| Hard cases (46) | Top-1 | 87.0% | 87.0% |
+| Hard cases (46) | Top-3 | 95.7% | 93.5% |
+| Hard cases (46) | Coverage at 96.3% routing precision | 58.7% | 58.7% |
+
+The demo retains ten departments because shared-label top-1 and routing precision held. One additional hard case fell outside the top three. This comparison is offline and team-written.
 
 ## 3. Phase plan
 

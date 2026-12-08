@@ -18,6 +18,7 @@ export interface OverrideModalProps {
   districts: DistrictOption[];
   currentDepartmentId: number | null;
   currentDistrictId: number | null;
+  verifiedOfficer?: string | null;
   submitting?: boolean;
   onSubmit: (payload: {
     new_department_id: number;
@@ -32,6 +33,7 @@ export function OverrideModal({
   districts,
   currentDepartmentId,
   currentDistrictId,
+  verifiedOfficer,
   submitting = false,
   onSubmit,
 }: OverrideModalProps) {
@@ -99,7 +101,7 @@ export function OverrideModal({
       new_department_id: Number(selectedDeptId),
       new_district_id: selectedDistId ? Number(selectedDistId) : null,
       reason: combinedReason,
-      officer_id: officerId.trim() || "officer_1076_mvp",
+      officer_id: verifiedOfficer || officerId.trim() || "officer_1076_mvp",
     });
     setReasonCategory("");
     setCustomReason("");
@@ -215,12 +217,13 @@ export function OverrideModal({
             htmlFor="override-officer"
             style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}
           >
-            Officer ID (MVP)
+            {verifiedOfficer ? "Officer (verified by key)" : "Officer ID (MVP)"}
           </label>
           <input
             id="override-officer"
             type="text"
-            value={officerId}
+            value={verifiedOfficer || officerId}
+            readOnly={Boolean(verifiedOfficer)}
             onChange={(e) => setOfficerId(e.target.value)}
             disabled={submitting}
             style={{

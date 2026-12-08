@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 AllowedLanguage = Literal["auto", "hi", "en", "ur", "awadhi", "bhojpuri"]
 
 
+# Where a web filing came from (QR poster, installed app): counted on the loop-health page.
+FilingSource = Literal["web", "qr", "pwa"]
+
 class ContactFields(BaseModel):
     """Optional mobile number for a receipt and updates (web form or CSC helper).
 
@@ -17,6 +20,9 @@ class ContactFields(BaseModel):
         default=False, description="Citizen agrees to receive the receipt and updates on this number"
     )
     assisted: bool = Field(default=False, description="Filed by a CSC operator or helper for the citizen")
+    source: Optional[FilingSource] = Field(
+        default=None, description="Where the filer came from: a QR poster, the installed app, or the web site"
+    )
 
     @field_validator("contact_phone")
     @classmethod

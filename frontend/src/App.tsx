@@ -1,6 +1,5 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 
 // One chunk per page: a citizen filing a complaint on a slow mobile connection does not
@@ -22,20 +21,20 @@ const SahayakPage = lazy(() => import("./app/sahayak/page"));
 const HomePage = lazy(() => import("./app/page"));
 const TrackPage = lazy(() => import("./app/track/page"));
 
-function AnimatedRoutes() {
-  const location = useLocation();
+function AppRoutes() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+    document.getElementById("sanket-main")?.focus({ preventScroll: true });
+  }, [pathname, navigationType]);
 
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -6 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <Suspense fallback={<div aria-busy="true" style={{ minHeight: "40vh" }} />}>
-        <Routes location={location}>
+    <Suspense fallback={<p role="status">लोड हो रहा है · Loading…</p>}>
+        <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/poster" element={<PosterPage />} />
@@ -54,11 +53,16 @@ function AnimatedRoutes() {
           <Route path="/loops" element={<LoopHealthPage />} />
           <Route path="/demo/phone" element={<PhoneDemoPage />} />
           <Route path="/privacy" element={<PrivacyNoticePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={
+            <section className="sanket-journey">
+              <header className="sanket-journey-heading">
+                <h1>पेज नहीं मिला · Page not found</h1>
+              </header>
+              <Link to="/">मुख्य पेज पर जाएँ · Go to the home page →</Link>
+            </section>
+          } />
         </Routes>
-        </Suspense>
-      </motion.div>
-    </AnimatePresence>
+    </Suspense>
   );
 }
 
@@ -66,7 +70,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppShell>
-        <AnimatedRoutes />
+        <AppRoutes />
       </AppShell>
     </BrowserRouter>
   );
