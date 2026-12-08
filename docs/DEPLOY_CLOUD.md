@@ -45,6 +45,15 @@ private GitHub repository, use the GHCR and Vercel CLI setup in §8.
    You can also set `SEED_DEMO=true` in Render for the first deploy. The container migrates and
    initializes the database before it starts. Remove the variable after the first successful deploy.
 
+### Run a Neon CLI-linked checkout
+
+From the repository root, `neon deploy` writes the linked branch's database URLs to `.env.local`,
+or to `.env` when it already exists. `npm run build` type-checks and builds the Vite frontend.
+`npm start` reads the project database URLs, uses `DATABASE_URL_UNPOOLED` for Alembic, and uses
+`DATABASE_URL` for the FastAPI connection pool. Startup inserts missing department and location reference
+data to the configured database. With no database URL explicitly exported, `npm test` and
+`npm start -- --seed` use the local demo database.
+
 ## 2. Render API
 
 1. <https://dashboard.render.com> → **New → Blueprint** → connect GitHub and pick this

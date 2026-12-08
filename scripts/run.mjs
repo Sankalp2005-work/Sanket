@@ -4,6 +4,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,7 +28,7 @@ const OPEN_BROWSER = args.has("--open");
 
 const PG_HOST = "127.0.0.1";
 const PG_PORT = 5433;
-const API_PORT = 8001;
+const API_PORT = Number(process.env.SANKET_API_PORT) || 8001;
 // Frontend port: 3000 by default; set SANKET_WEB_PORT when 3000 is taken by another app.
 const WEB_PORT = Number(process.env.SANKET_WEB_PORT) || 3000;
 
@@ -171,6 +172,22 @@ function ensureEnvFiles() {
   if (!fs.existsSync(frontendEnv) && fs.existsSync(frontendExample)) {
     fs.copyFileSync(frontendExample, frontendEnv);
     logStep("Created frontend/.env.local from frontend/.env.example");
+  }
+}
+
+function loadProjectDatabase() {
+  if (process.env.DATABASE_URL || FORCE_SEED || RUN_TESTS) {
+    return;
+  }
+  // Neon CLI writes to .env.local, or updates .env when it exists.
+  for (const filename of [".env.local", ".env"]) {
+    const envPath = path.join(ROOT_DIR, filename);
+    if (!fs.existsSync(envPath)) continue;
+    const { DATABASE_URL, DATABASE_URL_UNPOOLED } = parseEnv(fs.readFileSync(envPath, "utf8"));
+    if (!DATABASE_URL) continue;
+    process.env.DATABASE_URL = DATABASE_URL;
+    if (DATABASE_URL_UNPOOLED) process.env.DATABASE_URL_UNPOOLED ??= DATABASE_URL_UNPOOLED;
+    return;
   }
 }
 
@@ -399,11 +416,17 @@ async function ensureDatabase() {
   logStep("Local PostgreSQL + pgvector is ready.");
 }
 
-function ensureSchemaAndSeed() {
+function ensureSchemaAndSeed(configuredDatabase) {
   logStep("Verifying database schema (alembic upgrade head)...");
   // "python -m" rather than the alembic.exe/pytest.exe/uvicorn.exe shims: Windows
   // Application Control (Smart App Control, WDAC) blocks those unsigned launchers.
   runChecked(VENV_PYTHON, ["-m", "alembic", "upgrade", "head"], { cwd: BACKEND_DIR });
+
+  if (configuredDatabase && !FORCE_SEED && !RUN_TESTS) {
+    logStep("Ensuring department and location reference data...");
+    runChecked(VENV_PYTHON, ["-m", "scripts.seed_db"], { cwd: BACKEND_DIR });
+    return;
+  }
 
   const countScript = `
 from sqlalchemy import text
@@ -411,9 +434,10 @@ from app.core.db import get_engine
 with get_engine().connect() as conn:
     print(conn.execute(text("SELECT count(*) FROM grievances")).scalar() or 0)
 `;
-  const countRes = spawnSync(VENV_PYTHON, ["-c", countScript], {
+  const countRes = runChecked(VENV_PYTHON, ["-c", countScript], {
     cwd: BACKEND_DIR,
     encoding: "utf-8",
+    stdio: ["ignore", "pipe", "inherit"],
   });
   const count = Number((countRes.stdout || "0").trim());
 
@@ -499,6 +523,7 @@ async function startServices() {
   }
   // The API's CORS allow-list must include the port the UI is served on.
   process.env.FRONTEND_ORIGIN = `http://localhost:${WEB_PORT}`;
+  if (API_PORT !== 8001) process.env.VITE_API_BASE_URL ??= `http://127.0.0.1:${API_PORT}`;
 
   process.on("SIGINT", () => shutdown(0));
   process.on("SIGTERM", () => shutdown(0));
@@ -576,8 +601,14 @@ async function startServices() {
 async function main() {
   ensureEnvFiles();
   ensureDependencies();
-  await ensureDatabase();
-  ensureSchemaAndSeed();
+  loadProjectDatabase();
+  const configuredDatabase = Boolean(process.env.DATABASE_URL);
+  if (configuredDatabase) {
+    logStep("Using the configured PostgreSQL database.");
+  } else {
+    await ensureDatabase();
+  }
+  ensureSchemaAndSeed(configuredDatabase);
 
   if (SEED_ONLY) {
     logStep("Seed complete (--seed-only).");

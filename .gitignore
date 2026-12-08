@@ -27,3 +27,4 @@ frontend/build/
 
 # Database dumps written by the backup service (docker-compose.prod.yml)
 backups/
+.neon

@@ -6,7 +6,12 @@
   "scripts": {
     "start": "node scripts/run.mjs",
     "dev": "node scripts/run.mjs",
+    "build": "npm --prefix frontend run typecheck && npm --prefix frontend run build",
     "seed": "node scripts/run.mjs --seed-only",
     "test": "node scripts/run.mjs --test"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21"
   }
 }

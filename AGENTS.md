@@ -88,3 +88,13 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) â
   frontend type-check and Vite build, and mocked deployment smoke checks. Initial local checks
   hit missing `cryptography` and `qrcode` packages. The checks above passed with temporary
   dependencies. The shared development database was not re-seeded. Live cloud deployment is pending.
+- **Codex, 9 Dec:** linked this checkout to Neon project `crimson-violet-59003224`, branch
+  `production`. `neon deploy` confirmed Postgres and wrote the ignored `.env.local`. The root
+  launcher uses the pooled URL for FastAPI and the direct URL for Alembic. It initializes only
+  reference data on the configured database. Added the root build command and verified Vite,
+  Alembic revision `0010_intake_callback`, PostgreSQL + pgvector health, and filing and tracking
+  synthetic ticket `SANKET-2026-866542` against Neon. Verified the Codex Neon plugin and OAuth
+  MCP entries. Installed the missing Gemini CLI and Antigravity skills with temporary Node
+  22.23.5 after the initial browser sign-in and Node 22.17 skill-install failures.
+  Before committing, reran TypeScript and all 270 backend tests. The backend suite used a
+  disposable PostgreSQL + pgvector container with the demo seed.
