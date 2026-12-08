@@ -14,6 +14,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/intake", label: "Intake" },
+  { href: "/track", label: "Track" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/heatmap", label: "Heatmap" },
   { href: "/briefing", label: "Briefing" },

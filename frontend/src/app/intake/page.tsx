@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
+  ComplaintJourneyTracker,
   ConfidenceBar,
   ErrorBanner,
   LoadingSkeleton,
@@ -52,6 +53,7 @@ export default function IntakePage() {
   const [receipt, setReceipt] = useState<GrievanceCreateResponse | null>(null);
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [showTracker, setShowTracker] = useState(false);
 
   const trimmedLength = text.trim().length;
 
@@ -104,6 +106,7 @@ export default function IntakePage() {
         const result = await submitTextGrievance({ text, language });
         setReceipt(result);
         setDetail(null);
+    setShowTracker(false);
       } catch (err) {
         handleApiError(err);
       } finally {
@@ -687,11 +690,28 @@ export default function IntakePage() {
             >
               Refresh Triage Status (GET)
             </Button>
-            <Button variant="primary" size="sm" onClick={handleReset}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setShowTracker(true)}
+            >
+              Track Live Journey (14-Step)
+            </Button>
+            <Button variant="secondary" size="sm" onClick={handleReset}>
               Submit Another Grievance
             </Button>
           </div>
         </section>
+      )}
+
+      {showTracker && receipt && (
+        <ComplaintJourneyTracker
+          grievanceId={receipt.grievance_id}
+          initialDetail={detail}
+          mode="modal"
+          onClose={() => setShowTracker(false)}
+          onUpdated={(updated) => setDetail(updated)}
+        />
       )}
     </div>
   );

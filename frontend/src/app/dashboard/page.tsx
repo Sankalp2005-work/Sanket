@@ -6,6 +6,7 @@ import {
   AuditTimeline,
   Button,
   ClusterDetailModal,
+  ComplaintJourneyTracker,
   ConfidenceBar,
   DataTable,
   EmptyState,
@@ -58,6 +59,7 @@ export default function DashboardPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
   const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
+  const [trackingId, setTrackingId] = useState<number | null>(null);
 
   useEffect(() => {
     void fetchFilterMeta()
@@ -632,6 +634,14 @@ export default function DashboardPage() {
                       {detail.duplicate_count} similar merged ? Inspect
                     </button>
                   )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setTrackingId(detail.id)}
+                  >
+                    Track Live Journey
+                  </Button>
                   <StatusChip status={detail.status} />
                   {detail.urgency_score && (
                     <UrgencyBadge
@@ -822,6 +832,19 @@ export default function DashboardPage() {
         clusterId={activeClusterId}
         onClose={() => setActiveClusterId(null)}
       />
+
+      {trackingId !== null && (
+        <ComplaintJourneyTracker
+          grievanceId={trackingId}
+          initialDetail={detail && detail.id === trackingId ? detail : null}
+          mode="modal"
+          onClose={() => setTrackingId(null)}
+          onUpdated={(updated) => {
+            if (detail && detail.id === updated.id) setDetail(updated);
+            void loadList();
+          }}
+        />
+      )}
     </div>
   );
 }

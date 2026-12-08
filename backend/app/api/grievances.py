@@ -24,6 +24,7 @@ from app.models.schemas import (
     GrievanceListItem,
     GrievanceListResponse,
     GrievanceOverrideRequest,
+    CitizenVerificationRequest,
 )
 from app.services.domain_loader import get_active_domain_runtime
 from app.services.router import compute_overall_confidence, load_routing_config
@@ -259,6 +260,29 @@ def list_grievances(
     return GrievanceListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/by-ticket/{ticket_id}", response_model=GrievanceDetailResponse)
+def get_grievance_by_ticket(
+    ticket_id: str,
+    db: Session = Depends(get_db),
+) -> GrievanceDetailResponse:
+    """Retrieve a stored grievance by its public ticket_id (case-insensitive)."""
+    cleaned = ticket_id.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ticket ID cannot be empty.",
+        )
+    grievance = db.execute(
+        select(Grievance).where(func.lower(Grievance.ticket_id) == cleaned.lower())
+    ).scalar_one_or_none()
+    if grievance is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Ticket '{cleaned}' not found",
+        )
+    return _build_detail_response(grievance, db)
+
+
 @router.get("/{grievance_id}", response_model=GrievanceDetailResponse)
 def get_grievance(
     grievance_id: int,
@@ -354,3 +378,42 @@ def get_grievance_audit_history(
         .all()
     )
     return [AuditLogEntryResponse.model_validate(entry) for entry in entries]
+
+
+@router.post("/{grievance_id}/verify", response_model=GrievanceDetailResponse)
+def verify_grievance_resolution(
+    grievance_id: int,
+    payload: CitizenVerificationRequest,
+    db: Session = Depends(get_db),
+) -> GrievanceDetailResponse:
+    """Citizen resolution verification: close on yes/partially or reopen on no."""
+    grievance = db.get(Grievance, grievance_id)
+    if grievance is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Grievance {grievance_id} not found",
+        )
+
+    note_suffix = f" | Note: {payload.note.strip()}" if payload.note and payload.note.strip() else ""
+    if payload.choice in {"yes", "partially"}:
+        grievance.status = GrievanceStatusEnum.closed
+        action = "citizen_verified_closed"
+        reason = f"Citizen verified resolution ({payload.choice}); ticket closed.{note_suffix}"
+    else:
+        grievance.status = GrievanceStatusEnum.pending
+        action = "citizen_reopened"
+        reason = f"Citizen flagged work unsatisfactory (no); ticket reopened for re-inspection.{note_suffix}"
+
+    db.add(
+        AuditLog(
+            grievance_id=grievance.id,
+            action=action,
+            actor="citizen_tracker",
+            model_version=None,
+            confidence_at_action=None,
+            reason=reason,
+        )
+    )
+    db.commit()
+    db.refresh(grievance)
+    return _build_detail_response(grievance, db)

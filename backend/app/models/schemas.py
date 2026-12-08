@@ -156,3 +156,12 @@ class FilterMetaResponse(BaseModel):
     active_domain: str
     departments: list[DepartmentOption]
     districts: list[DistrictOption]
+
+
+class CitizenVerificationRequest(BaseModel):
+    choice: Literal["yes", "partially", "no"]
+    note: Optional[str] = Field(
+        default=None,
+        max_length=500,
+        description="Optional citizen verification comment",
+    )

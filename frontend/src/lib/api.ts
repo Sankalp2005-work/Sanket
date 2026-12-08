@@ -572,3 +572,23 @@ export function fetchClusterDetail(
 ): Promise<ClusterDetailResponse> {
   return apiRequest<ClusterDetailResponse>(`/clusters/${clusterId}`);
 }
+
+
+export function fetchGrievanceByTicketId(
+  ticketId: string
+): Promise<GrievanceDetail> {
+  return apiRequest<GrievanceDetail>(
+    `/grievances/by-ticket/${encodeURIComponent(ticketId.trim())}`
+  );
+}
+
+export function verifyGrievanceResolution(
+  grievanceId: number,
+  choice: "yes" | "partially" | "no",
+  note?: string
+): Promise<GrievanceDetail> {
+  return apiRequest<GrievanceDetail>(`/grievances/${grievanceId}/verify`, {
+    method: "POST",
+    body: JSON.stringify({ choice, note: note ?? null }),
+  });
+}
