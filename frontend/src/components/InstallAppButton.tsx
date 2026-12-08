@@ -65,7 +65,7 @@ export function InstallAppButton() {
         <button type="button" style={style} onClick={() => setIosHint((v) => !v)}>{t("📲 फ़ोन पर ऐप की तरह जोड़ें", "Add to home screen")}</button>
         {iosHint && (
           <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-            Safari में Share ⬆️ दबाएँ, फिर “Add to Home Screen”.
+            {t("सफ़ारी में साझा करें ⬆️ दबाएँ, फिर ‘होम स्क्रीन पर जोड़ें’ चुनें।", "In Safari, tap Share ⬆️, then choose ‘Add to Home Screen’.")}
           </span>
         )}
       </span>

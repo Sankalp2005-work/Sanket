@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components";
-import { ApiError, callMe, clearOutbox, fetchOutbox, simulateWhatsApp, type OutboxItem } from "@/lib/api";
+import {
+  ApiError,
+  callMe,
+  clearOutbox,
+  fetchLinkedPhone,
+  fetchOutbox,
+  simulateMissedCall,
+  simulateSms,
+  simulateWhatsApp,
+  type LinkedPhoneStatus,
+  type OutboxItem,
+} from "@/lib/api";
 import { fmtTimeIN } from "@/lib/india";
 
 const DEMO_PHONE = "9000012345";
@@ -48,7 +59,13 @@ export default function WhatsAppDemoPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [callNote, setCallNote] = useState<string | null>(null);
+  const [channel, setChannel] = useState<"whatsapp" | "sms">(search.get("channel") === "sms" ? "sms" : "whatsapp");
+  const [linked, setLinked] = useState<LinkedPhoneStatus | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchLinkedPhone().then(setLinked).catch(() => setLinked(null));
+  }, []);
 
   const refresh = useCallback(async () => {
     if (phone.replace(/\D/g, "").length < 10) return;
@@ -86,7 +103,7 @@ export default function WhatsAppDemoPage() {
     if (!message) return;
     setBusy(true);
     try {
-      const r = await simulateWhatsApp(phone, message);
+      const r = channel === "sms" ? await simulateSms(phone, message) : await simulateWhatsApp(phone, message);
       setItems(r.items);
       if (!preset) setText("");
     } catch (err) {
@@ -97,6 +114,37 @@ export default function WhatsAppDemoPage() {
   };
 
   const quick = ["STATUS", "kab tak theek hoga?", "1", "2", "CODE", "STOP"];
+
+  const missedCall = async () => {
+    setBusy(true);
+    setCallNote(null);
+    try {
+      const r = await simulateMissedCall(phone);
+      setItems(r.items);
+      setCallNote(
+        r.outcome === "cooldown"
+          ? "Missed call noted; this number was answered a few minutes ago (cooldown)."
+          : r.outcome === "callback"
+            ? "SANKET is calling this number back with the keypad menu."
+            : "Missed call answered by SMS (see the chat)."
+      );
+    } catch (err) {
+      setCallNote(err instanceof ApiError ? err.message : "Could not simulate the missed call.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tab = (active: boolean): CSSProperties => ({
+    padding: "6px 14px",
+    borderRadius: 999,
+    border: "1px solid var(--border-strong)",
+    background: active ? "var(--accent-primary, #7a1f2b)" : "transparent",
+    color: active ? "#fff" : "var(--text-primary)",
+    fontSize: "0.8125rem",
+    fontWeight: 600,
+    cursor: "pointer",
+  });
 
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 720, margin: "0 auto", width: "100%" }}>
@@ -109,7 +157,25 @@ export default function WhatsAppDemoPage() {
             : " No WhatsApp credentials are set, so every message SANKET sends lands here (demo mode)."}{" "}
           Setup for a real phone: docs/DEMO_SETUP_WHATSAPP_PHONE.md.
         </p>
+        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
+          <strong>SMS / missed call:</strong> the same conversation over plain SMS to SANKET&apos;s linked phone (any
+          basic phone, no internet).{" "}
+          {linked?.live
+            ? `Linked phone is live: citizens can SMS or give a missed call to ${linked.number}.`
+            : "No phone is linked yet, so SMS replies land here (docs/PHONE_SUBSTITUTES.md)."}
+        </p>
       </header>
+
+      <div role="tablist" aria-label="Channel" style={{ display: "flex", gap: 6 }}>
+        <button type="button" role="tab" aria-selected={channel === "whatsapp"} style={tab(channel === "whatsapp")}
+          onClick={() => setChannel("whatsapp")}>
+          WhatsApp
+        </button>
+        <button type="button" role="tab" aria-selected={channel === "sms"} style={tab(channel === "sms")}
+          onClick={() => setChannel("sms")}>
+          SMS (linked phone)
+        </button>
+      </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <label style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>Citizen&apos;s number</label>
@@ -208,7 +274,17 @@ export default function WhatsAppDemoPage() {
           backgroundColor: "var(--bg-surface)",
         }}
       >
-        <strong style={{ fontSize: "0.9375rem" }}>📞 Phone line (Twilio trial)</strong>
+        <strong style={{ fontSize: "0.9375rem" }}>📵 Missed call to the linked phone</strong>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+          A missed call is free for the citizen. SANKET rings back with the keypad menu (1 = solved, 2 = not solved)
+          when Twilio can reach the number, otherwise it answers by SMS with the complaint&apos;s status.
+        </span>
+        <div>
+          <Button variant="secondary" onClick={() => void missedCall()} disabled={busy}>
+            Give a missed call
+          </Button>
+        </div>
+        <strong style={{ fontSize: "0.9375rem", marginTop: 6 }}>📞 Phone line (Twilio trial)</strong>
         <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
           Twilio rings the number above and Sahayak talks in Hindi: free on trial credit, no international call.
           The number must be verified in your Twilio console; a linked number is recognised, otherwise you type the

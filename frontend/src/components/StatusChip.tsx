@@ -8,6 +8,7 @@ export type GrievanceStatus = GrievanceStatusValue;
 export interface StatusChipProps {
   status: GrievanceStatus;
   loading?: boolean;
+  audience?: "citizen" | "officer";
 }
 
 const STATUS_META: Record<
@@ -61,7 +62,17 @@ const STATUS_HI: Record<GrievanceStatus, string> = {
   closed: "बंद",
 };
 
-export function StatusChip({ status, loading = false }: StatusChipProps) {
+const CITIZEN_STATUS: Record<GrievanceStatus, string> = {
+  pending: "Being processed",
+  auto_routed: "Sent to department",
+  abstained: "Officer review",
+  overridden: "Department updated",
+  resolved: "Your response needed",
+  reopened: "Reopened",
+  closed: "Closed",
+};
+
+export function StatusChip({ status, loading = false, audience = "officer" }: StatusChipProps) {
   const { t } = useLocale();
   if (loading) {
     return <LoadingSkeleton variant="block" lines={1} height={22} />;
@@ -94,7 +105,7 @@ export function StatusChip({ status, loading = false }: StatusChipProps) {
           backgroundColor: meta.color,
         }}
       />
-      {t(STATUS_HI[status], meta.label)}
+      {t(STATUS_HI[status], audience === "citizen" ? CITIZEN_STATUS[status] : meta.label)}
     </span>
   );
 }

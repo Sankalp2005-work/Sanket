@@ -13,17 +13,20 @@ import hashlib
 import hmac
 import json
 import logging
+from datetime import datetime
 from typing import Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, aliased
 
 from app.api.resolution import _get_by_ticket
 from app.core.config import get_settings
 from app.core.db import get_db, get_session_factory
-from app.services import contact_vault, messaging, otp, sms, whatsapp_bot
+from app.models import CitizenContact, Grievance, GrievanceStatusEnum, IntakeCallback
+from app.services import contact_vault, intake_callback, messaging, otp, sms, whatsapp_bot
 from app.services.phone_code import phone_code
-from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,18 @@ class OtpVerifyResponse(BaseModel):
     updates_opt_in: bool
 
 
+class LinkedComplaint(BaseModel):
+    ticket_id: str
+    status: GrievanceStatusEnum
+    filed_at: datetime
+
+
+class LinkedComplaintsResponse(BaseModel):
+    phone: str
+    items: list[LinkedComplaint]
+    next_before: Optional[int] = None
+
+
 def _otp_http(exc: otp.OtpError) -> HTTPException:
     headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
     return HTTPException(exc.status_code, exc.message, headers=headers)
@@ -90,6 +105,14 @@ def channels(ticket_id: str, db: Session = Depends(get_db)) -> ChannelsResponse:
     )
 
 
+@router.get("/track/{ticket_id}/call-status")
+def call_status(ticket_id: str, response: Response, db: Session = Depends(get_db)) -> dict[str, str | None]:
+    grievance = _get_by_ticket(db, ticket_id)
+    job = db.get(IntakeCallback, grievance.id)
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"status": intake_callback.public_state(job) if job else None}
+
+
 @router.post("/track/{ticket_id}/otp", response_model=OtpSentResponse)
 def send_otp(ticket_id: str, payload: OtpRequest, db: Session = Depends(get_db)) -> OtpSentResponse:
     grievance = _get_by_ticket(db, ticket_id)
@@ -112,6 +135,50 @@ def verify_otp(ticket_id: str, payload: OtpVerifyRequest, db: Session = Depends(
         expires_in=otp.TOKEN_TTL_SECONDS,
         phone=contact.phone_masked,
         updates_opt_in=contact.updates_opt_in,
+    )
+
+
+@router.get("/track/{ticket_id}/linked", response_model=LinkedComplaintsResponse)
+def linked_complaints(
+    ticket_id: str,
+    response: Response,
+    before: Optional[int] = Query(default=None, gt=0),
+    citizen_token: Optional[str] = Header(default=None, alias="X-Citizen-Token"),
+    db: Session = Depends(get_db),
+) -> LinkedComplaintsResponse:
+    """List complaints owned by the verified number on this ticket."""
+    response.headers["Cache-Control"] = "private, no-store"
+    if not citizen_token:
+        raise HTTPException(401, "Verify your mobile number to see linked complaints.")
+    anchor = _get_by_ticket(db, ticket_id)
+    phone_prefix = otp.token_phone_prefix(citizen_token, anchor.id)
+    owner = contact_vault.owner_contact(db, anchor.id) if phone_prefix else None
+    if not owner or not owner.verified or not hmac.compare_digest(owner.phone_hash[:16], phone_prefix):
+        raise HTTPException(401, "Verify your mobile number to see linked complaints.")
+
+    # Follow the same first-verified-owner rule as owner_contact, including older data.
+    earlier = aliased(CitizenContact)
+    earlier_owner = select(earlier.id).where(
+        earlier.grievance_id == CitizenContact.grievance_id,
+        earlier.verified.is_(True),
+        earlier.id < CitizenContact.id,
+    ).exists()
+    page_size = 25
+    query = (
+        select(Grievance.id, Grievance.ticket_id, Grievance.status, Grievance.created_at)
+        .join(CitizenContact, CitizenContact.grievance_id == Grievance.id)
+        .where(CitizenContact.phone_hash == owner.phone_hash, CitizenContact.verified.is_(True), ~earlier_owner)
+        .order_by(Grievance.id.desc())
+        .limit(page_size + 1)
+    )
+    if before is not None:
+        query = query.where(Grievance.id < before)
+    rows = db.execute(query).all()
+    return LinkedComplaintsResponse(
+        phone=owner.phone_masked,
+        items=[LinkedComplaint(ticket_id=row.ticket_id, status=row.status, filed_at=row.created_at)
+               for row in rows[:page_size]],
+        next_before=rows[page_size - 1].id if len(rows) > page_size else None,
     )
 
 
@@ -220,6 +287,10 @@ def dev_outbox_clear() -> dict:
     _require_demo()
     messaging.clear_outbox()
     whatsapp_bot.reset_sessions()
+    from app.services import linked_phone
+
+    linked_phone.reset_state()
+    sms.reset_daily_caps()
     return {"cleared": True}
 
 

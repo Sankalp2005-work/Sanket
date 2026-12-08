@@ -5,6 +5,7 @@ import { useLocale } from "@/lib/locale";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/Icon";
+import { SaveTicketButton } from "@/components/SaveTicketButton";
 import { BLANK_PATTERN, COMPLAINT_TEMPLATES, countBlanks, findTemplate } from "@/content/templates";
 import {
   BrowserDictation,
@@ -20,6 +21,7 @@ import {
   type UrgencyLevel,
 } from "@/components";
 import FilingContactFields from "@/components/FilingContactFields";
+import { IntakeCallbackNotice } from "@/components/IntakeCallbackNotice";
 import {
   ApiError,
   fetchGrievanceById,
@@ -186,6 +188,7 @@ export default function IntakePage() {
       ? {
           contact_phone: phone,
           contact_consent: Boolean(contact.contact_consent),
+          callback_consent: Boolean(contact.callback_consent),
           assisted: Boolean(contact.assisted),
           source: filingSource,
         }
@@ -395,6 +398,9 @@ export default function IntakePage() {
         <p>
           {t("समस्या, जगह और कब से दिक्कत है, बताइए।", "Describe what happened, where it happened and when it started.")}
         </p>
+        {!receipt && <Link className="ui-link-arrow" to="/help?video=file-complaint#videos"><Icon name="play" size={16} />
+          {t("दर्ज करने का वीडियो देखें", "Watch how to file")}
+        </Link>}
       </header>
 
       {errorState && (
@@ -750,18 +756,19 @@ export default function IntakePage() {
                 >
                   {copied ? t("✓ कॉपी हो गया", "Copied") : t("📋 नंबर कॉपी करें", "Copy")}
                 </Button>
-                <a
+                <SaveTicketButton key={receipt.ticket_id} ticket={receipt.ticket_id} />
+                <a className="ui-btn ui-btn--secondary ui-btn--sm"
                   href={`https://wa.me/?text=${encodeURIComponent(
-                    `मेरी SANKET शिकायत: ${receipt.ticket_id}. स्थिति: ${window.location.origin}/track/${receipt.ticket_id}`
+                    t(`मेरी संकेत शिकायत ${receipt.ticket_id} · ${window.location.origin}/track/${receipt.ticket_id}`,
+                      `My SANKET complaint ${receipt.ticket_id} · ${window.location.origin}/track/${receipt.ticket_id}`)
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ display: "inline-flex" }}
                 >
-                  <Button size="sm" variant="secondary">{t("💬 WhatsApp पर सेव करें", "Save on WhatsApp")}</Button>
+                  <Icon name="message" size={16} />{t("व्हाट्सऐप पर साझा करें", "Share on WhatsApp")}
                 </a>
-                <Link to={`/track/${receipt.ticket_id}`} style={{ display: "inline-flex" }}>
-                  <Button size="sm" variant="secondary">{t("🔎 स्थिति देखें", "Track")}</Button>
+                <Link to={`/track/${receipt.ticket_id}`} className="ui-btn ui-btn--secondary ui-btn--sm">
+                  <Icon name="search" size={16} />{t("स्थिति देखें", "Track")}
                 </Link>
               </div>
               {receipt.safety_alert && (
@@ -776,18 +783,20 @@ export default function IntakePage() {
                 </div>
               )}
               {receipt.contact_linked && (
-                <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>{t("📱 रसीद आपके मोबाइल पर भेजी गई", "Receipt sent to")}{" "}
+                <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>{t("शिकायत से जुड़ा मोबाइल नंबर", "Mobile number linked to this complaint")}{" "}
                   <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.contact_linked}</strong>
                   {" "}{t("। अपडेट के लिए उसी नंबर से भेजें", ". To get updates, send from that number")} <code>START {receipt.ticket_id}</code>
                 </div>
               )}
             </div>
-            <StatusChip status={detail?.status ?? receipt.status} />
+            <StatusChip status={detail?.status ?? receipt.status} audience="citizen" />
           </div>
 
           {receipt.abstention_reason && (
             <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--text-secondary)" }}>{t("👤 एक अधिकारी आपकी शिकायत पढ़कर सही विभाग चुनेंगे।", "An officer will read your complaint and pick the right department.")}</p>
           )}
+
+          {receipt.callback_status && <IntakeCallbackNotice key={receipt.ticket_id} ticket={receipt.ticket_id} initialStatus={receipt.callback_status} />}
 
           {loadingDetail && <LoadingSkeleton variant="card" />}
 

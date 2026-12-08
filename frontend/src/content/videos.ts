@@ -4,7 +4,7 @@
  * The files live in `frontend/public/videos/` and are recorded from the real app by
  * `scripts/media/record_walkthroughs.py`. To use a professionally edited video instead,
  * replace the .webm (and its .jpg poster) with a file of the same name: no code change.
- * Captions are burned in, and `steps` is the text transcript shown under the player.
+ * Citizen videos have Hindi and English caption tracks and a separate text transcript.
  */
 export interface Walkthrough {
   id: string;
@@ -12,6 +12,7 @@ export interface Walkthrough {
   title: [hi: string, en: string];
   summary: [hi: string, en: string];
   duration: string;
+  format?: "portrait";
   src: string;
   poster: string;
   steps: [hi: string, en: string][];
@@ -24,6 +25,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
     title: ["शिकायत कैसे दर्ज करें", "How to file a complaint"],
     summary: ["टेम्पलेट चुनें या अपने शब्दों में लिखें, और टिकट नंबर पाएँ।", "Pick a template or write in your own words, and get a ticket number."],
     duration: "0:36",
+    format: "portrait",
     src: "/videos/file-complaint.webm",
     poster: "/videos/file-complaint.jpg",
     steps: [
@@ -39,6 +41,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
     title: ["स्थिति देखें और पुष्टि करें", "Track and confirm the fix"],
     summary: ["टिकट नंबर से प्रगति देखें; समस्या हल हो तभी शिकायत बंद होती है।", "Follow progress with your ticket number; it closes only when you confirm."],
     duration: "0:30",
+    format: "portrait",
     src: "/videos/track-and-confirm.webm",
     poster: "/videos/track-and-confirm.jpg",
     steps: [
@@ -54,6 +57,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
     title: ["सहायक से बात करें", "Talk to Sahayak"],
     summary: ["आवाज़ से पूछें कि आगे क्या होगा, और अधिकारी के लिए जानकारी जोड़ें।", "Ask by voice what happens next, and add details for the officer."],
     duration: "0:24",
+    format: "portrait",
     src: "/videos/sahayak.webm",
     poster: "/videos/sahayak.jpg",
     steps: [
@@ -61,6 +65,22 @@ export const WALKTHROUGHS: Walkthrough[] = [
       ["“सहायक से बात करें” दबाएँ और हिन्दी में बोलें या लिखें।", "Press “Talk to Sahayak” and speak or type in Hindi."],
       ["सहायक बताता है कि शिकायत कहाँ है और आगे क्या होगा।", "Sahayak tells you where the complaint is and what happens next."],
       ["नई जानकारी अधिकारी तक अपने आप पहुँचती है। आधार या OTP कभी न बताएँ।", "New details reach the officer automatically. Never share Aadhaar or an OTP."],
+    ],
+  },
+  {
+    id: "my-complaints",
+    audience: "citizen",
+    title: ["मेरी शिकायतें कैसे देखें", "How to view My complaints"],
+    summary: ["टिकट सेव करें और मोबाइल से जुड़ी शिकायतें देखें।", "Save a ticket and see complaints linked to your mobile."],
+    duration: "0:30",
+    format: "portrait",
+    src: "/videos/my-complaints.webm",
+    poster: "/videos/my-complaints.jpg",
+    steps: [
+      ["मेनू से “मेरी शिकायतें” खोलें।", "Open ‘My complaints’ from the menu."],
+      ["एक टिकट नंबर डालें और उस शिकायत पर अपना मोबाइल सत्यापित करें।", "Enter one ticket number and verify your mobile on that complaint."],
+      ["सत्यापन के बाद “मेरी शिकायतें देखें” चुनें।", "After verification, select ‘View my complaints’."],
+      ["स्थिति देखें और यदि जवाब बाकी है तो समाधान की पुष्टि करें।", "View progress and respond to a fix if your response is needed."],
     ],
   },
   {

@@ -33,17 +33,17 @@ from typing import Optional
 from urllib.parse import quote
 from xml.sax.saxutils import escape
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.access import officer_identity
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceResolution, GrievanceStatusEnum
-from app.services import contact_vault, messaging, registration, sahayak
-from app.services.phone_code import find_by_phone_code
+from app.services import contact_vault, intake_callback, messaging, registration, sahayak
+from app.services.phone_code import find_by_phone_code, phone_code
 from app.services.urgency_model import SAFETY_ADVICE_HI, safety_signals
 
 logger = logging.getLogger(__name__)
@@ -69,10 +69,16 @@ def _say(text: str, lang: str = "hi") -> str:
     return f'<Say voice="{VOICE}" language="{"hi-IN" if lang == "hi" else "en-IN"}">{escape(text)}</Say>'
 
 
+def _action_url(path: str) -> str:
+    # Twilio resolves root-relative actions against the origin, dropping the API prefix.
+    base = get_settings().public_base_url.strip().rstrip("/")
+    return escape(base + path if base and not messaging.force_demo.get() else path)
+
+
 def _gather_speech(action: str, prompt: str, lang: str = "hi") -> str:
     return (
         f'<Gather input="speech" language="{"hi-IN" if lang == "hi" else "en-IN"}" speechTimeout="auto" '
-        f'timeout="6" action="{escape(action)}" method="POST">{_say(prompt, lang)}</Gather>'
+        f'timeout="6" action="{_action_url(action)}" method="POST">{_say(prompt, lang)}</Gather>'
     )
 
 
@@ -81,17 +87,17 @@ def _gather_key(action: str, prompt: str, speech: bool = False) -> str:
     kind = "dtmf speech" if speech else "dtmf"
     return (
         f'<Gather input="{kind}" language="hi-IN" numDigits="1" timeout="8" speechTimeout="auto" '
-        f'action="{escape(action)}" method="POST">{_say(prompt)}</Gather>'
+        f'action="{_action_url(action)}" method="POST">{_say(prompt)}</Gather>'
     )
 
 
 def _redirect(path: str) -> str:
-    return f'<Redirect method="POST">{escape(path)}</Redirect>'
+    return f'<Redirect method="POST">{_action_url(path)}</Redirect>'
 
 
 def _gather_digits(action: str, prompt: str) -> str:
     return (
-        f'<Gather input="dtmf" finishOnKey="#" timeout="10" numDigits="10" action="{escape(action)}" '
+        f'<Gather input="dtmf" finishOnKey="#" timeout="10" numDigits="10" action="{_action_url(action)}" '
         f'method="POST">{_say(prompt)}</Gather>'
     )
 
@@ -109,18 +115,18 @@ def _call(call_sid: str) -> dict:
 SIMULATOR_HEADER = "x-sanket-simulator"
 
 
-async def _form(request: Request) -> dict[str, str]:
+async def _form(request: Request, *, require_signature: bool = False) -> dict[str, str]:
     form = {k: str(v) for k, v in (await request.form()).items()}
     s = get_settings()
-    if s.demo_outbox and request.headers.get(SIMULATOR_HEADER) == "1":
+    if not require_signature and s.demo_outbox and request.headers.get(SIMULATOR_HEADER) == "1":
         # The browser phone simulator at /demo/phone (demo mode only): replies and receipts
         # go to the developer outbox, never to a real phone.
         messaging.force_demo.set(True)
         return form
-    if s.twilio_validate_signature:
+    if require_signature or s.twilio_validate_signature:
         if not s.twilio_auth_token or not s.public_base_url:
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Set TWILIO_AUTH_TOKEN and PUBLIC_BASE_URL")
-        url = s.public_base_url.rstrip("/") + request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        url = s.public_base_url.strip().rstrip("/") + request.url.path + (f"?{request.url.query}" if request.url.query else "")
         data = url + "".join(k + form[k] for k in sorted(form))
         expected = base64.b64encode(hmac.new(s.twilio_auth_token.encode(), data.encode(), hashlib.sha1).digest()).decode()
         if not hmac.compare_digest(request.headers.get("x-twilio-signature", ""), expected):
@@ -548,8 +554,55 @@ class CallMeRequest(BaseModel):
     phone: str = Field(..., min_length=10, max_length=20)
 
 
+@router.post("/intake-callback")
+async def intake_call(request: Request, id: int, db: Session = Depends(get_db)) -> Response:
+    form = await _form(request, require_signature=True)
+    job = intake_callback.match_call(db, id, form)
+    if job is None or job.state in intake_callback.FINAL_STATES:
+        return _twiml("<Hangup/>")
+    intake_callback.update_status(job, "in-progress")
+    db.commit()
+    return _twiml(
+        _gather_key(f"{intake_callback.PATH}/verify?id={id}",
+                    "नमस्ते। यह संकेत से आपकी शिकायत दर्ज होने की पुष्टि के लिए कॉल है। "
+                    "अगर आपने यह कॉल माँगी थी, तो अपना नंबर सत्यापित करने के लिए 1 दबाएँ।"),
+        _say("धन्यवाद। आप अपनी रसीद से शिकायत की स्थिति देख सकते हैं।"),
+        "<Hangup/>",
+    )
+
+
+@router.post("/intake-callback/verify")
+async def verify_intake_call(request: Request, id: int, db: Session = Depends(get_db)) -> Response:
+    form = await _form(request, require_signature=True)
+    job = intake_callback.match_call(db, id, form)
+    if job is None or form.get("Digits") != "1" or not intake_callback.verify_keypress(db, job):
+        return _twiml(_say("नंबर का सत्यापन नहीं हुआ। धन्यवाद।"), "<Hangup/>")
+    grievance = db.get(Grievance, id)
+    if grievance is None:
+        return _twiml("<Hangup/>")
+    code = registration.spoken_code(phone_code(grievance.ticket_id))
+    call = _call(form["CallSid"])
+    call.update(ticket=grievance.ticket_id, linked=True)
+    return _twiml(
+        _say(f"आपका नंबर सत्यापित हो गया है। शिकायत दर्ज है। उसका फ़ोन कोड है, {code}। फिर से, {code}।"),
+        _gather_speech(f"/voice/twilio/gather?t={quote(grievance.ticket_id)}",
+                       "अपनी शिकायत की स्थिति पूछनी है तो अभी बोलें।"),
+        _say("धन्यवाद।"), "<Hangup/>",
+    )
+
+
+@router.post("/intake-callback/status", status_code=204)
+async def intake_call_status(request: Request, id: int, db: Session = Depends(get_db)) -> Response:
+    form = await _form(request, require_signature=True)
+    job = intake_callback.match_call(db, id, form)
+    if job is not None:
+        intake_callback.update_status(job, form.get("CallStatus", ""))
+        db.commit()
+    return Response(status_code=204)
+
+
 @router.post("/call-me")
-def call_me(payload: CallMeRequest) -> dict:
+def call_me(payload: CallMeRequest, request: Request) -> dict:
     """Have Twilio ring the citizen and run the same conversation (demo mode only).
 
     A trial account can only call numbers verified in the Twilio console, and plays a
@@ -558,35 +611,20 @@ def call_me(payload: CallMeRequest) -> dict:
     s = get_settings()
     if not s.demo_outbox:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Only available in demo mode (DEMO_OUTBOX=true)")
-    if not (s.twilio_account_sid.strip() and s.twilio_auth_token.strip() and s.twilio_from_number.strip()
-            and s.public_base_url.strip()):
+    if officer_identity(request) is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Officer access key required.")
+    if not intake_callback.ready():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER and PUBLIC_BASE_URL first.",
+            "Set up signed Twilio calling and the test recipient list first.",
         )
     try:
         phone = contact_vault.normalise_indian_mobile(payload.phone)
     except contact_vault.InvalidPhoneError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    sid = s.twilio_account_sid.strip()
-    try:
-        resp = httpx.post(
-            f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
-            data={
-                "To": f"+{phone}",
-                "From": s.twilio_from_number.strip(),
-                "Url": s.public_base_url.rstrip("/") + "/voice/twilio/incoming",
-                "Method": "POST",
-            },
-            auth=(sid, s.twilio_auth_token.strip()),
-            timeout=15.0,
-        )
-    except httpx.HTTPError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Twilio unreachable: {type(exc).__name__}") from exc
-    if resp.status_code >= 400:
-        try:
-            message = resp.json().get("message") or resp.text[:200]
-        except ValueError:
-            message = resp.text[:200]
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Twilio refused the call: {message}")
-    return {"calling": contact_vault.mask(phone), "call_sid": resp.json().get("sid")}
+    if not intake_callback.can_call(phone):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This number is outside the test recipient list.")
+    result = messaging.place_call(phone, "Officer-requested phone demo")
+    if not result.ok or result.transport != "twilio_voice":
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, result.error or "Twilio did not accept the call.")
+    return {"calling": contact_vault.mask(phone), "call_sid": result.message_id}

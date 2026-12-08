@@ -189,6 +189,27 @@ def send_otp(phone: str, code: str, ticket_id: str) -> SendResult:
     return result
 
 
+def send_utility(phone: str, text: str, template: str, parameters: list[str]) -> SendResult:
+    """Use an approved business-initiated template when configured, including outside chat windows."""
+    from app.services.contact_vault import mask
+
+    if not template.strip() or not whatsapp_configured() or force_demo.get():
+        return send_text(phone, text)
+    result = _graph_post({
+        "messaging_product": "whatsapp",
+        "to": phone,
+        "type": "template",
+        "template": {
+            "name": template.strip(),
+            "language": {"code": get_settings().whatsapp_utility_template_lang},
+            "components": [{"type": "body", "parameters": [{"type": "text", "text": value} for value in parameters]}],
+        },
+    })
+    record("out", _thread(phone), mask(phone), f"[template {template.strip()}]", result.transport,
+           "sent" if result.ok else "failed", result.message_id, result.error)
+    return result
+
+
 # ----------------------------------------------------------------------------- status updates
 _STATUS_TEXT = {
     "overridden": (
@@ -267,14 +288,25 @@ def _notify(grievance_id: int, event: str, extra: Optional[dict] = None) -> int:
             return 0
         from app.services import sms
 
+        s = get_settings()
+        link = f"{s.public_web_url.rstrip('/')}/track/{grievance.ticket_id}"
         for contact in contacts:
             phone = decrypt(contact.phone_encrypted)
             if not phone:
                 continue
-            if send_text(phone, text).ok:
+            phrase = sms.STATUS_PHRASES.get(event, "विभाग ने समाधान बताया, कृपया पुष्टि करें")
+            if contact.channel == "sms":
+                # Linked by SMS to the linked phone: the citizen may have no WhatsApp at all.
+                result = SendResult(False, "skipped")
+            else:
+                result = send_utility(phone, text, s.whatsapp_status_template, [grievance.ticket_id, phrase, link])
+            if result.ok:
                 sent += 1
-            if sms.wants_sms(contact.channel):  # may have no WhatsApp: DLT SMS as well
-                sms.send_status(phone, grievance.ticket_id, event)
+            if sms.wants_sms(contact.channel) or (sms.sms_configured() and (not result.ok or result.transport == "demo")):
+                if event == "reminder":
+                    sms.send_reminder(phone, grievance.ticket_id)
+                else:
+                    sms.send_status(phone, grievance.ticket_id, event)
     return sent
 
 
@@ -302,7 +334,9 @@ def twilio_configured() -> bool:
     )
 
 
-def place_call(phone: str, purpose: str, path: str = "/voice/twilio/incoming") -> SendResult:
+def place_call(
+    phone: str, purpose: str, path: str = "/voice/twilio/incoming", *, status_path: Optional[str] = None
+) -> SendResult:
     """Ring a citizen; Twilio then fetches ``path`` and runs the IVR (feedback keypad etc.).
 
     Without Twilio credentials (or while simulating) the call is only written to the demo
@@ -313,29 +347,38 @@ def place_call(phone: str, purpose: str, path: str = "/voice/twilio/incoming") -
     s = get_settings()
     if twilio_configured() and not force_demo.get():
         sid = s.twilio_account_sid.strip()
+        base_url = s.public_base_url.rstrip("/")
+        form: dict[str, str | list[str]] = {
+            "To": f"+{phone}", "From": s.twilio_from_number.strip(), "Url": base_url + path, "Method": "POST",
+        }
+        if status_path:
+            form.update({"StatusCallback": base_url + status_path, "StatusCallbackMethod": "POST",
+                         "StatusCallbackEvent": ["initiated", "ringing", "answered", "completed"], "Timeout": "25"})
         try:
             resp = httpx.post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
-                data={
-                    "To": f"+{phone}",
-                    "From": s.twilio_from_number.strip(),
-                    "Url": s.public_base_url.rstrip("/") + path,
-                    "Method": "POST",
-                },
+                data=form,
                 auth=(sid, s.twilio_auth_token.strip()),
                 timeout=15.0,
             )
         except httpx.HTTPError as exc:
-            result = SendResult(False, "twilio_voice", error=f"Twilio unreachable: {type(exc).__name__}")
+            result = SendResult(False, "twilio_voice", error=f"Twilio unreachable: {type(exc).__name__}",
+                                extra={"outcome_unknown": True})
         else:
-            if resp.status_code >= 400:
-                try:
-                    message = resp.json().get("message") or resp.text[:200]
-                except ValueError:
-                    message = resp.text[:200]
-                result = SendResult(False, "twilio_voice", error=f"Twilio refused the call: {message}")
+            try:
+                body = resp.json()
+                if not isinstance(body, dict):
+                    body = {}
+            except ValueError:
+                body = {}
+            if not resp.is_success:
+                result = SendResult(False, "twilio_voice", error=f"Twilio call request returned HTTP {resp.status_code}",
+                                    error_code=body.get("code"), extra={"outcome_unknown": resp.status_code >= 500})
+            elif not body.get("sid"):
+                result = SendResult(False, "twilio_voice", error="Twilio did not return a call SID",
+                                    extra={"outcome_unknown": True})
             else:
-                result = SendResult(True, "twilio_voice", message_id=resp.json().get("sid"))
+                result = SendResult(True, "twilio_voice", message_id=body["sid"])
     else:
         result = SendResult(True, "voice_demo")
     record("out", _thread(phone), mask(phone), f"[voice call] {purpose}", result.transport,

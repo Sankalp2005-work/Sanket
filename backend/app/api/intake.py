@@ -19,7 +19,7 @@ from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
 from app.models.schemas import FilingSource, GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
 from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
-from app.services import contact_vault, registration
+from app.services import contact_vault, intake_callback, registration
 from app.services.canonicaliser import run_canonicalisation_background
 from app.services.contact_vault import InvalidPhoneError, normalise_indian_mobile
 from app.services.dialect_normaliser import normalise_dialect
@@ -127,10 +127,12 @@ def _persist_grievance_with_audit(
 
 
 def _filing_contact(
-    raw_phone: Optional[str], consent: bool
+    raw_phone: Optional[str], consent: bool, callback_consent: bool = False
 ) -> Optional[str]:
     """Validate the optional mobile number sent with a multipart (photo/audio) filing."""
     if raw_phone is None or not raw_phone.strip():
+        if callback_consent:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter a mobile number to request a filing call.")
         return None
     try:
         phone = normalise_indian_mobile(raw_phone)
@@ -153,6 +155,7 @@ def _attach_contact(
     phone: Optional[str],
     assisted: bool,
     source: Optional[str] = None,
+    callback_consent: bool = False,
 ) -> GrievanceCreateResponse:
     """Record where the filing came from, link the number typed at filing (unverified) and
     send the receipt."""
@@ -167,6 +170,8 @@ def _attach_contact(
         return response
     channel = "csc" if assisted else "intake"
     contact = contact_vault.link_contact(db, grievance, phone, channel=channel, verified=False, opt_in=True)
+    if callback_consent:
+        response.callback_status = intake_callback.enqueue(db, contact, phone)
     reg = registration.Registered(
         grievance=grievance,
         phone_code=response.phone_code,
@@ -213,7 +218,7 @@ def submit_text_grievance(
         detected_language=grievance.language,
         redacted_text=grievance.raw_text_redacted,
     )
-    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source, payload.callback_consent)
 
 
 async def _submit_voice_grievance_impl(
@@ -360,7 +365,7 @@ def submit_voice_transcript(
         redacted_text=grievance.raw_text_redacted,
         transcription_confidence=confidence,
     )
-    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source, payload.callback_consent)
 
 
 async def _submit_photo_grievance_impl(
@@ -506,17 +511,18 @@ async def submit_voice_grievance(
     language_hint: str = Form("auto"),
     contact_phone: Optional[str] = Form(None),
     contact_consent: bool = Form(False),
+    callback_consent: bool = Form(False),
     assisted: bool = Form(False),
     source: Optional[FilingSource] = Form(None),
     db: Session = Depends(get_db),
     asr_client: ASRClient = Depends(get_asr_dependency),
 ) -> GrievanceCreateResponse:
     """Transcribe voice audio, redact PII from transcript, and feed shared pipeline."""
-    phone = _filing_contact(contact_phone, contact_consent)
+    phone = _filing_contact(contact_phone, contact_consent, callback_consent)
     response = await _submit_voice_grievance_impl(
         background_tasks, audio=audio, language_hint=language_hint, db=db, asr_client=asr_client
     )
-    return _attach_contact(db, response, phone, assisted, source)
+    return _attach_contact(db, response, phone, assisted, source, callback_consent)
 
 
 @router.post(
@@ -530,14 +536,15 @@ async def submit_photo_grievance(
     caption: str = Form(""),
     contact_phone: Optional[str] = Form(None),
     contact_consent: bool = Form(False),
+    callback_consent: bool = Form(False),
     assisted: bool = Form(False),
     source: Optional[FilingSource] = Form(None),
     db: Session = Depends(get_db),
     vision_client: VisionTaggerClient = Depends(get_vision_dependency),
 ) -> GrievanceCreateResponse:
     """Strip EXIF, extract civic evidence tags, redact caption, and feed shared pipeline."""
-    phone = _filing_contact(contact_phone, contact_consent)
+    phone = _filing_contact(contact_phone, contact_consent, callback_consent)
     response = await _submit_photo_grievance_impl(
         background_tasks, photo=photo, caption=caption, db=db, vision_client=vision_client
     )
-    return _attach_contact(db, response, phone, assisted, source)
+    return _attach_contact(db, response, phone, assisted, source, callback_consent)

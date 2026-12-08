@@ -3,9 +3,10 @@ import { useLocale } from "@/lib/locale";
 
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, CitizenChannels } from "@/components";
 import { Icon } from "@/components/Icon";
+import { SaveTicketButton } from "@/components/SaveTicketButton";
 import {
   ApiError,
   eraseMyNumber,
@@ -71,6 +72,7 @@ const safetyBanner = {
 export default function TrackPage() {
   const { t } = useLocale();
   const params = useParams<{ ticketId?: string }>();
+  const { hash } = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState(params.ticketId ?? "");
   const [data, setData] = useState<TrackResponse | null>(null);
@@ -100,6 +102,14 @@ export default function TrackPage() {
       });
     return () => request.abort();
   }, [params.ticketId, retry]);
+
+  const loadedTicket = data?.ticket_id;
+  useEffect(() => {
+    if (!loadedTicket || !hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) target.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  }, [loadedTicket, hash]);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -153,12 +163,12 @@ export default function TrackPage() {
           </ul>
           <div className="track-empty-actions">
             <Link className="ui-btn ui-btn--secondary ui-btn--sm" to="/intake"><Icon name="pen" size={16} /> {t("नई शिकायत दर्ज करें", "File a new complaint")}</Link>
-            <Link className="ui-link-arrow" to="/help#track">{t("स्थिति देखने की पूरी जानकारी", "How tracking works")} <Icon name="arrow" size={16} /></Link>
+            <Link className="ui-link-arrow" to="/help?video=track-and-confirm#videos"><Icon name="play" size={16} /> {t("स्थिति देखने का वीडियो", "Watch how tracking works")}</Link>
           </div>
         </section>
       )}
 
-      {data && <TrackDetails data={data} onUpdated={setData} />}
+      {data && <TrackDetails key={data.ticket_id} data={data} onUpdated={setData} />}
     </div>
   );
 }
@@ -241,6 +251,10 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
           )}
         </div>
         <TrackProgress status={data.status} />
+        <div className="citizen-account-inline">
+          <SaveTicketButton ticket={data.ticket_id} />
+          <Link className="ui-link-arrow" to="/my-complaints">{t("मेरी शिकायतें", "My complaints")} <Icon name="arrow" size={16} /></Link>
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           <Field k={t("विभाग", "Department")} v={data.department_name ?? t("निर्धारण हो रहा है", "Being assigned")} />
           <Field k={t("ज़िला", "District")} v={data.district_name ?? "—"} />
@@ -253,6 +267,27 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
       {data.timeline.some((e) => e.event === "safety_alert") && data.status !== "closed" && (
         <div role="alert" data-testid="safety-alert" style={safetyBanner}>{t("🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें।", "If anyone is in danger, call 112 now.")}</div>
       )}
+
+      {data.latest_reply && (
+        <section style={card} aria-label={t("विभाग का जवाब", "Department reply")}>
+          <span style={label}>{t("विभाग का जवाब", "Department's reply")}</span>
+          <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>{data.latest_reply}</p>
+        </section>
+      )}
+
+      {data.feedback_allowed ? (
+        <FeedbackForm data={data} onUpdated={onUpdated} locked={Boolean(data.verification_required) && !verified} />
+      ) : data.feedback ? (
+        <section style={card}>
+          <span style={{ fontSize: "0.9375rem" }}>
+            {data.feedback.satisfied
+              ? t("धन्यवाद। आपकी पुष्टि के बाद शिकायत बंद की गई।", "Thank you. The complaint was closed after your confirmation.")
+              : t("आपकी शिकायत पुनः खोली गई और विभाग को वापस भेजी गई।", "Your complaint was reopened and sent back to the department.")}
+          </span>
+        </section>
+      ) : null}
+
+      <CitizenChannels ticketId={data.ticket_id} onVerified={() => setVerified(true)} />
 
       {data.timeline.length > 0 && (
         <section style={card} aria-label="Timeline">
@@ -296,29 +331,6 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
           <Button onClick={() => navigate(`/sahayak/${data.ticket_id}`, { state: { autoStart: true } })}>{t("📞 बात करें", "Talk to Sahayak")}</Button>
         </div>
       </section>
-
-      {data.latest_reply && (
-        <section style={card} aria-label="Department reply">
-          <span style={label}>{t("विभाग का जवाब", "Department's reply")}</span>
-          <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>{data.latest_reply}</p>
-        </section>
-      )}
-
-      {data.status !== "closed" && (
-        <CitizenChannels ticketId={data.ticket_id} onVerified={() => setVerified(true)} />
-      )}
-
-      {data.feedback_allowed ? (
-        <FeedbackForm data={data} onUpdated={onUpdated} locked={Boolean(data.verification_required) && !verified} />
-      ) : data.feedback ? (
-        <section style={card}>
-          <span style={{ fontSize: "0.9375rem" }}>
-            {data.feedback.satisfied
-              ? t("धन्यवाद। आपकी पुष्टि के बाद शिकायत बंद की गई।", "Thank you. The complaint was closed after your confirmation.")
-              : t("आपकी शिकायत पुनः खोली गई और विभाग को वापस भेजी गई।", "Your complaint was reopened and sent back to the department.")}
-          </span>
-        </section>
-      ) : null}
 
       <MyNumberSection ticketId={data.ticket_id} verified={verified} onErased={() => setVerified(false)} />
     </>
@@ -433,10 +445,12 @@ function FeedbackForm({
   };
 
   return (
-    <section style={card} aria-label="Confirm or reopen">
+    <section id="respond-to-fix" tabIndex={-1} style={card} aria-label={t("पुष्टि करें या फिर खोलें", "Confirm or reopen")}>
       <strong style={{ fontSize: "1rem" }}>{t("क्या आपकी समस्या हल हो गई?", "Is your problem solved?")}</strong>
       {locked ? (
-        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">{t("🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp या SMS कोड से सत्यापित करें।", "Verify your mobile number with the WhatsApp or SMS code above first, so only you can close or reopen your complaint.")}</p>
+        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">
+          <Link className="ui-link-arrow" to="#verify-mobile">{t("जवाब देने से पहले अपना मोबाइल सत्यापित करें", "Verify your mobile before responding")} <Icon name="arrow" size={16} /></Link>
+        </p>
       ) : !unsolved ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Button onClick={() => void send(true)} loading={sending}>{t("हाँ, हल हो गई", "Yes, solved")}</Button>

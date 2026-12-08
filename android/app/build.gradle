@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def origin = providers.gradleProperty('sanketOrigin').orNull
+if (origin != null && !(origin ==~ /https:\/\/[a-zA-Z0-9.-]+/)) {
+    throw new GradleException('sanketOrigin must be an HTTPS origin without a path, port or trailing slash.')
+}
+def localOrigin = 'http://localhost:4412'
+def site = origin ?: localOrigin
+def assetStatement = groovy.json.JsonOutput.toJson([
+    [relation: ['delegate_permission/common.handle_all_urls'], target: [namespace: 'web', site: site]]
+])
+
+android {
+    namespace 'in.sanket.citizendesk'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'in.sanket.citizendesk'
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+        manifestPlaceholders = [launchUrl: "${site}/?source=pwa"]
+        // A quoted Android string keeps the JSON syntax intact through aapt2.
+        resValue 'string', 'asset_statements', '"' + assetStatement.replace('"', '\\"') + '"'
+    }
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+    }
+}
+
+tasks.register('checkReleaseOrigin') {
+    doLast {
+        if (origin == null) {
+            throw new GradleException('Set -PsanketOrigin=https://your-live-host before building a release.')
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'checkReleaseOrigin' }
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.2'
+}

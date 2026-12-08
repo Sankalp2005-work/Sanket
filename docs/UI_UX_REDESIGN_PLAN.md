@@ -122,3 +122,44 @@ inconsistent · **L** = polish.
 1. Finish the Hindi/English pass on heatmap, eval, about and admin, and on the Sentinel panel.
 2. Consider an MP4 (H.264) copy of each video for older iOS Safari. Today those users see the poster and the written steps.
 3. The recorder files synthetic complaints. Re-seed the dev database after running it (`npm start -- --seed`).
+
+## 7. Citizen Desk product audit
+
+The React routes in `frontend/src/App.tsx`, FastAPI routers in `backend/app/api/`, database models and migrations, deployment configuration, and integration tests provide the feature inventory below. The former status table describes the earlier redesign. The current layout uses the approved Citizen Desk design.
+
+| Module | Where people use it | Working application path | Release work |
+|---|---|---|---|
+| Start a complaint | Citizen, CSC operator | `/intake` supports text, templates, browser dictation, clip upload, photo with caption, location hints and CSC consent. `/poster` creates a QR deep link with filing context. | Check recording, image upload and dictation on physical Android devices and low-bandwidth connections. Test live ASR and vision credentials ahead of a pilot. |
+| Receipt and status | Citizen | Filing receipt, copy and share actions, optional saved tickets, `/track/:ticketId` with public timeline, escalation notices, and due date. | Define call-centre help for lost tickets. Validate delivery of receipts with a live provider. |
+| My complaints | Citizen | `/my-complaints` lists tickets saved explicitly to the device and complaints verified against one mobile number. Enter an existing ticket, verify a one-time code, then open the list. It includes links to filing, tracking, Sahayak and help. | Run a real OTP pilot with shared phone numbers, changed numbers and poor coverage. Tickets linked only by an unverified number are intentionally excluded. |
+| Confirm, reopen and correct details | Citizen and officer | Officer reviews a reply before sending it. The tracking page prioritizes the reply and the citizen's response. Feedback closes or reopens the ticket. Sahayak accepts follow-up questions and verified updates. | Test real delivery of the prompt to respond. Record the precise policy for callback and unresolved cases in the pilot handbook. |
+| Sahayak and channels | Citizen | `/sahayak` accepts text and browser speech; SMS/WhatsApp OTP, WhatsApp filing/status/feedback and the phone workflow use existing backend adapters. `/demo/whatsapp` and `/demo/phone` exercise the simulated channels. | Live rollout needs approved WhatsApp and SMS templates and an authorised phone number or integration. 1076 remains the public helpline; SANKET's IVR is a separate test integration. |
+| Guides, language and installation | Citizen | One persistent Hindi/English switch, Help guide, install button, task videos with selectable captions and transcripts, and five mobile navigation shortcuts. Browser install uses the PWA manifest. | Verify accessibility, video playback on older iPhones, hardware Back and TalkBack. Android distribution needs the production HTTPS origin and signing configuration. |
+| Complaint queue and review | Officer | `/dashboard`, `/dashboard/:id`: queue, filters, ticket lookup, review/override, duplicate clusters, routing evidence, translation, resolution quality, and audit history. | Finish language coverage of technical routing detail, test narrow screens, and validate scoped officer permissions before pilot. |
+| Follow-ups and reporting | Officer or supervisor | `/loops` tracks follow-ups and runs sweeps; `/heatmap` shows coverage and spikes; `/briefing` presents summaries; queue provides backlog and disposal-quality views. | Define which districts, departments and actions a supervisor can access; verify escalations using a real operating schedule. |
+| Routing, evaluation and demo | Administrator | `/admin` links to domain/version config, evaluation scorecards, simulation tools and QR poster generation. Domain activation, model-card metrics, stress evaluation, cost and health endpoints support operations. | Separate API authorization for operational admin and officer actions before exposing both workspaces in production. Restrict developer outbox and simulators to demo deployments. |
+| Platform and processing | Operator | PostgreSQL/pgvector, migrations, redaction, retry/fallback paths, Sentinel and its LLM cross-check, append-only audit, privacy/erasure, rate limits, deployment and backups. | Make intake processing and provider session state durable across restarts, verify backup restore, and evaluate routing on independently reviewed data. |
+
+### Priority for the pilot
+
+1. Verify the citizen loop on an Android handset using two tickets, from filing by photo or voice through receipt, response, reopening and closure. Check the offline and permission-denied paths too.
+2. Connect a production HTTPS deployment, then verify OTP and resolution messages over approved provider accounts. Test on one controlled district dataset before opening access.
+3. Put role and department scopes on staff operations and validate the admin/officer boundary. Complete translation of model and analytics screens with the officers who will use them.
+4. Measure routing and escalation on independently annotated cases before using the results to compare departments or select a wider rollout.
+
+### Android build and release
+
+`android/` packages the same PWA as a Trusted Web Activity so the Android build uses the browser's camera/file picker, microphone, speech, and link handling. It requires JDK 17, Gradle 8.13 and Android SDK platform 36 with build-tools 35.0.0. The [Android Gradle Plugin compatibility matrix](https://developer.android.com/build/releases/agp-8-13-0-release-notes) lists the supported toolchain.
+
+For a local handset test, run the web frontend on `127.0.0.1:4412` and the demo API on `127.0.0.1:8412`. Set `VITE_API_BASE_URL=http://127.0.0.1:8412` for the frontend and `FRONTEND_ORIGIN=http://localhost:4412` for the API. With USB debugging enabled on the test device:
+
+```powershell
+gradle -p android :app:assembleDebug
+adb reverse tcp:4412 tcp:4412
+adb reverse tcp:8412 tcp:8412
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Open SANKET on the handset to use the local stack. The APK may display a browser bar on localhost. The manual `Android test APK` workflow builds and verifies the same debug variant.
+
+For release, deploy the React app and real API to the chosen HTTPS origin, then build with `gradle -p android :app:assembleRelease -PsanketOrigin=https://your-live-host`. Use the team release key to sign the APK. Publish `/.well-known/assetlinks.json` on that origin for `in.sanket.citizendesk` and the release certificate fingerprint, then verify installation and fullscreen launch on a handset. Play distribution uses a signed app bundle and the Play app-signing certificate fingerprint. [Trusted Web Activity release guide](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start/)

@@ -42,7 +42,7 @@ _PUBLIC: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
         ("GET", r"^/privacy/notice$"),
         ("GET", r"^/india/status$"),
         # Provider webhooks (Twilio signature / Meta app-secret checks inside).
-        ("POST", r"^/voice/twilio/.+$"),
+        ("POST", r"^/voice/twilio/(?!call-me$).+$"),
         ("GET,POST", r"^/whatsapp/webhook$"),
         # Demo-mode helpers refuse to work unless DEMO_OUTBOX=true (never in production).
         ("GET,POST,DELETE", r"^/dev/.+$"),

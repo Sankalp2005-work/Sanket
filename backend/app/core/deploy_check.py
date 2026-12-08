@@ -100,6 +100,15 @@ def check(s: Settings) -> DeployReport:
             err("WhatsApp is configured but WHATSAPP_APP_SECRET is empty: forged webhook calls would be accepted.")
         if not s.whatsapp_verify_token.strip():
             err("WHATSAPP_VERIFY_TOKEN is empty.")
+    if s.sms_provider.strip().lower() == "httpsms":
+        if len(s.httpsms_webhook_signing_key.strip()) < 16:
+            err("SMS_PROVIDER=httpsms needs HTTPSMS_WEBHOOK_SIGNING_KEY (16+ characters): otherwise "
+                "anyone could post fake SMS and missed calls.")
+        if not is_configured_key(s.httpsms_api_key) or not s.httpsms_from.strip():
+            err("SMS_PROVIDER=httpsms needs HTTPSMS_API_KEY and HTTPSMS_FROM (the linked phone's number).")
+        if s.app_env.strip().lower() == "production":
+            warn("SMS from a linked phone is person-to-person SMS: fine for a pilot, but a statewide "
+                 "service must send through a DLT-registered header (SMS_PROVIDER=msg91).")
 
     # Public URLs
     for name, url in (("FRONTEND_ORIGIN", s.frontend_origin), ("PUBLIC_WEB_URL", s.public_web_url)):
@@ -112,7 +121,9 @@ def check(s: Settings) -> DeployReport:
     if not is_configured_key(s.llm_api_key):
         warn("No LLM_API_KEY: complaints are routed by the offline Sentinel model only.")
     sms_otp = (s.sms_provider.strip().lower() == "msg91" and is_configured_key(s.msg91_auth_key)
-               and bool(s.sms_sender_id.strip()) and bool(s.sms_template_otp.strip()))
+               and bool(s.sms_sender_id.strip()) and bool(s.sms_template_otp.strip())) or (
+        s.sms_provider.strip().lower() == "httpsms" and is_configured_key(s.httpsms_api_key)
+        and bool(s.httpsms_from.strip()))
     if not is_configured_key(s.whatsapp_token) and not sms_otp:
         warn("Neither WhatsApp nor an SMS OTP template (SMS_TEMPLATE_OTP) is configured: one-time "
              "codes cannot be sent, so citizens confirm fixes by phone keypad only and the web "

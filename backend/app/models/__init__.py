@@ -1,7 +1,7 @@
 from app.models.audit_log import AuditLog
 from app.models.base import Base
 from app.models.block import Block
-from app.models.citizen_contact import CitizenContact, OtpChallenge
+from app.models.citizen_contact import CitizenContact, IntakeCallback, OtpChallenge
 from app.models.department import Department
 from app.models.district import District
 from app.models.domain_config import DomainConfig
@@ -31,5 +31,6 @@ __all__ = [
     "GrievanceResolution",
     "GrievanceStatusEnum",
     "InputModeEnum",
+    "IntakeCallback",
     "OtpChallenge",
 ]

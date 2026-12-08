@@ -1,0 +1,31 @@
+name: Keep demo API awake
+
+# Render's free web service sleeps after 15 idle minutes and takes about a minute to wake,
+# longer than Twilio (15 s) or httpSMS (5 s) wait for a webhook. This pings the database-free
+# liveness check every 10 minutes so calls and SMS are answered at once. Neon still scales to
+# zero because /health/live never touches the database.
+#
+# Set the repository variable SANKET_API_URL (Settings → Secrets and variables → Actions →
+# Variables), e.g. https://sanket-api.onrender.com. Without it the job does nothing.
+# GitHub runs scheduled workflows only from the default branch, and may delay them; a free
+# external monitor (cron-job.org, UptimeRobot) on the same URL is more punctual.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health/live
+        env:
+          API_URL: ${{ vars.SANKET_API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "SANKET_API_URL not set; nothing to do."; exit 0; fi
+          curl -fsS --max-time 90 --retry 2 "$API_URL/health/live"

@@ -19,6 +19,7 @@ const HeatmapPage = lazy(() => import("./app/heatmap/page"));
 const HelpPage = lazy(() => import("./app/help/page"));
 const IntakePage = lazy(() => import("./app/intake/page"));
 const LoopHealthPage = lazy(() => import("./app/loops/page"));
+const MyComplaintsPage = lazy(() => import("./app/my-complaints/page"));
 const PosterPage = lazy(() => import("./app/poster/page"));
 const PrivacyNoticePage = lazy(() => import("./app/privacy/page"));
 const SahayakPage = lazy(() => import("./app/sahayak/page"));
@@ -44,6 +45,7 @@ function AppRoutes() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/poster" element={<PosterPage />} />
           <Route path="/intake" element={<IntakePage />} />
+          <Route path="/my-complaints" element={<MyComplaintsPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/:id" element={<GrievanceDetailPage />} />
           <Route path="/heatmap" element={<HeatmapPage />} />

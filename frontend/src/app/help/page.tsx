@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Icon, type IconName } from "@/components/Icon";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { VideoShowcase } from "@/components/VideoShowcase";
 import { useLocale } from "@/lib/locale";
 import "./help.css";
@@ -18,9 +19,11 @@ interface Section {
 
 const SECTIONS: Section[] = [
   { id: "start", icon: "sparkle", title: ["शुरुआत", "Getting started"], group: "citizen" },
+  { id: "videos", icon: "play", title: ["वीडियो", "Walkthrough videos"], group: "citizen" },
   { id: "file", icon: "pen", title: ["शिकायत दर्ज करें", "File a complaint"], group: "citizen" },
   { id: "receipt", icon: "ticket", title: ["रसीद और टिकट नंबर", "Receipt and ticket number"], group: "citizen" },
   { id: "track", icon: "search", title: ["स्थिति देखें", "Track your complaint"], group: "citizen" },
+  { id: "my-complaints", icon: "ticket", title: ["मेरी शिकायतें", "My complaints"], group: "citizen" },
   { id: "verify", icon: "lock", title: ["मोबाइल नंबर सत्यापन", "Verify your number"], group: "citizen" },
   { id: "confirm", icon: "check", title: ["पुष्टि करें या फिर खोलें", "Confirm or reopen"], group: "citizen" },
   { id: "sahayak", icon: "sparkle", title: ["सहायक", "Sahayak"], group: "citizen" },
@@ -52,7 +55,8 @@ function Note({ tone = "info", children }: { tone?: "info" | "warn"; children: R
 
 export default function HelpPage() {
   const { t } = useLocale();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const videoId = new URLSearchParams(search).get("video") ?? undefined;
   const [wide] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 901px)").matches);
 
   useEffect(() => {
@@ -113,9 +117,14 @@ export default function HelpPage() {
               <li>{t("मोबाइल नंबर देना वैकल्पिक है।", "A mobile number is optional.")}</li>
               <li>{t("ऊपर “English / हिन्दी” बटन से भाषा बदलें।", "Switch language with the “English / हिन्दी” button at the top.")}</li>
             </ul>
-            <div className="help-video"><VideoShowcase /></div>
+            <InstallAppButton />
             <Note tone="warn">{t("किसी की जान या सुरक्षा को तुरंत ख़तरा हो, जैसे आग, दुर्घटना या हिंसा, तो यहाँ नहीं, सीधे 112 पर कॉल करें।",
                                   "If someone’s life or safety is at risk right now, such as a fire, accident or violence, call 112 instead of filing here.")}</Note>
+          </section>
+
+          <section id="videos" className="help-section">
+            {head("videos")}
+            <VideoShowcase key={videoId} audience="citizen" initialId={videoId} />
           </section>
 
           <section id="file" className="help-section">
@@ -169,6 +178,16 @@ export default function HelpPage() {
             </table>
           </section>
 
+          <section id="my-complaints" className="help-section">
+            {head("my-complaints")}
+            <Steps items={[
+              t("शिकायत की रसीद या स्थिति पेज से टिकट इस डिवाइस पर सेव कर सकते हैं।", "Save a ticket to this device from the receipt or tracking page."),
+              t("‘मेरी शिकायतें’ में एक टिकट डालें और उस शिकायत पर अपना मोबाइल सत्यापित करें।", "In ‘My complaints’, enter one ticket and verify your mobile on that complaint."),
+              t("उसी नंबर पर सत्यापित शिकायतें दिखेंगी। साझा फ़ोन पर सत्र समाप्त करें और सेव टिकट हटा दें।", "Complaints verified under that number will appear. On a shared phone, sign out and remove any saved tickets."),
+            ]} />
+            <Link className="ui-link-arrow" to="/my-complaints">{t("मेरी शिकायतें खोलें", "Open My complaints")} <Icon name="arrow" size={16} /></Link>
+          </section>
+
           <section id="verify" className="help-section">
             {head("verify")}
             <p>{t("पुष्टि करने, शिकायत दोबारा खोलने या नई जानकारी जोड़ने से पहले यह जाँचना ज़रूरी है कि आप ही शिकायतकर्ता हैं।",
@@ -196,7 +215,7 @@ export default function HelpPage() {
 
           <section id="sahayak" className="help-section">
             {head("sahayak")}
-            <p>{t("सहायक एक AI सहायक है जो आपकी शिकायत के बारे में हिन्दी में बात करता है, दिन-रात।", "Sahayak is an AI assistant that talks about your complaint in Hindi, day and night.")}</p>
+            <p>{t("सहायक आपकी शिकायत की स्थिति बताता है। आप हिन्दी या अंग्रेज़ी में लिखकर पूछ सकते हैं।", "Ask Sahayak about the status of your complaint. You can type in Hindi or English.")}</p>
             <Steps items={[
               t("“सहायक” खोलें और टिकट नंबर डालें।", "Open “Sahayak” and enter your ticket number."),
               t("“सहायक से बात करें” दबाएँ। बोलें या लिखें, जैसे “कब तक हल होगी?” या “आगे क्या होगा?”", "Press “Talk to Sahayak”. Speak or type, e.g. “When will it be fixed?” or “What happens next?”"),
@@ -208,8 +227,8 @@ export default function HelpPage() {
 
           <section id="whatsapp" className="help-section">
             {head("whatsapp")}
-            <p>{t("शिकायत दर्ज करते समय मोबाइल नंबर और सहमति दी हो, तो रसीद और हर अपडेट WhatsApp पर आता है। ये संदेश भेज सकते हैं:",
-                  "If you gave your number and consent when filing, the receipt and every update arrive on WhatsApp. You can send:")}</p>
+            <p>{t("जहाँ संकेत की व्हाट्सऐप सेवा उपलब्ध है, वहाँ स्थिति पेज से उसे खोलें। मोबाइल नंबर जोड़कर और सहमति देकर अपडेट पा सकते हैं।",
+                  "If SANKET's WhatsApp service is available, open it from your tracking page. Link your mobile number and opt in to receive updates.")}</p>
             <table className="help-table help-table--commands">
               <thead><tr><th scope="col">{t("भेजें", "Send")}</th><th scope="col">{t("क्या होगा", "What it does")}</th></tr></thead>
               <tbody>
@@ -225,8 +244,9 @@ export default function HelpPage() {
 
           <section id="phone" className="help-section">
             {head("phone")}
+            <p>{t("जनसुनवाई सहायता के लिए 1076 पर कॉल करें। नीचे दिए फ़ोन विकल्प संकेत के परीक्षण नंबर पर उपलब्ध हैं।",
+                  "Call 1076 for public grievance assistance. The menu below is available on the SANKET test phone line.")}</p>
             <Steps items={[
-              t("1076 पर कॉल करें।", "Call 1076."),
               t("नई शिकायत के लिए 1 दबाएँ और हैश (#), फिर अपनी समस्या बोलें।", "For a new complaint press 1 then hash (#), and speak your problem."),
               t("पुरानी शिकायत के लिए रसीद पर लिखा फ़ोन कोड डायल करें और हैश दबाएँ।", "For an existing complaint, dial the phone code from your receipt and press hash."),
               t("समाधान के बाद: हल हुई तो 1, नहीं हुई तो 2, कुछ पूछना हो तो 3 दबाएँ।", "After a fix: press 1 if solved, 2 if not, 3 to ask something."),
@@ -241,7 +261,7 @@ export default function HelpPage() {
               t("मोबाइल नंबर वाले हिस्से में “CSC / सहायक द्वारा भरी गई” चुनें और नागरिक का नंबर डालें, उनकी सहमति से।", "In the mobile number section, tick “Filed by a CSC operator” and enter the citizen’s number, with their consent."),
               t("रसीद का टिकट नंबर और फ़ोन कोड लिखकर नागरिक को दें।", "Write the ticket number and phone code on paper for the citizen."),
             ]} />
-            <Note>{t("नागरिक बाद में 1076 पर फ़ोन कोड से खुद स्थिति सुन सकते हैं और पुष्टि कर सकते हैं।", "The citizen can later hear the status and confirm on 1076 with the phone code.")}</Note>
+            <Note>{t("टिकट नंबर से नागरिक ऑनलाइन स्थिति देख सकते हैं। फ़ोन कोड संकेत की फ़ोन सेवा के लिए है।", "Citizens can track online with the ticket number. The phone code is for SANKET's phone service.")}</Note>
           </section>
 
           <section id="qr" className="help-section">
@@ -254,7 +274,7 @@ export default function HelpPage() {
             {head("safety")}
             <ul className="help-checklist">
               <li>{t("आधार नंबर, बैंक जानकारी या OTP शिकायत में न लिखें। गलती से लिख दें तो भी SANKET उसे अपने आप छिपा देता है।", "Do not write Aadhaar, bank details or an OTP in the complaint. If you do by mistake, SANKET hides it automatically.")}</li>
-              <li>{t("आपका मोबाइल नंबर सुरक्षित (एन्क्रिप्टेड) रखा जाता है और सिर्फ़ इस शिकायत के संदेशों के लिए उपयोग होता है।", "Your mobile number is stored encrypted and used only for messages about this complaint.")}</li>
+              <li>{t("आपका मोबाइल नंबर एन्क्रिप्ट करके रखा जाता है। इसका उपयोग सत्यापन, जुड़ी शिकायतें दिखाने और आपकी सहमति से संदेश भेजने के लिए होता है।", "Your mobile number is encrypted. It is used for verification, showing linked complaints and sending messages with your consent.")}</li>
               <li>{t("WhatsApp पर DELETE भेजकर या स्थिति पेज से अपना नंबर कभी भी हटा सकते हैं।", "You can erase your number at any time by sending DELETE on WhatsApp or from the tracking page.")}</li>
             </ul>
             <Link className="ui-link-arrow" to="/privacy">{t("पूरी गोपनीयता सूचना", "Full privacy notice")} <Icon name="arrow" size={16} /></Link>

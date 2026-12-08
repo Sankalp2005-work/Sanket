@@ -42,6 +42,7 @@ export type FilingSource = "web" | "qr" | "pwa";
 export interface FilingContact {
   contact_phone?: string | null;
   contact_consent?: boolean;
+  callback_consent?: boolean;
   /** Filed by a CSC operator or helper on the citizen's behalf. */
   assisted?: boolean;
   /** Entry point when filing on the web (browser, scanned QR poster, or installed PWA). */
@@ -68,8 +69,9 @@ export interface GrievanceCreateResponse {
   phone_code?: string | null;
   /** Set when the complaint signals danger to someone: show the 112 advice prominently. */
   safety_alert?: string | null;
-  /** Masked number the receipt was sent to, when one was given at filing. */
+  /** Masked number linked to the complaint at filing. */
   contact_linked?: string | null;
+  callback_status?: string | null;
   /** Lets this browser read the complaint back while the AI triages it. */
   receipt_token?: string | null;
 }
@@ -582,6 +584,7 @@ function appendContact(form: FormData, contact?: FilingContact): void {
   if (!contact?.contact_phone) return;
   form.append("contact_phone", contact.contact_phone);
   form.append("contact_consent", String(Boolean(contact.contact_consent)));
+  form.append("callback_consent", String(Boolean(contact.callback_consent)));
   form.append("assisted", String(Boolean(contact.assisted)));
 }
 
@@ -1069,7 +1072,9 @@ interface StoredToken {
   exp: number;
 }
 
-const tokenKey = (ticketId: string) => `sanket-token-${ticketId.trim().toUpperCase()}`;
+const CITIZEN_TOKEN_PREFIX = "sanket-token-";
+const CITIZEN_SESSION_KEY = "sanket.citizen-session";
+const tokenKey = (ticketId: string) => `${CITIZEN_TOKEN_PREFIX}${ticketId.trim().toUpperCase()}`;
 
 /** The citizen's verified-number token for one ticket (this browser tab only). */
 export function getCitizenToken(ticketId: string): StoredToken | null {
@@ -1090,6 +1095,42 @@ export function getCitizenToken(ticketId: string): StoredToken | null {
 function citizenTokenHeader(ticketId: string): Record<string, string> {
   const stored = getCitizenToken(ticketId);
   return stored ? { "X-Citizen-Token": stored.token } : {};
+}
+
+export function getCitizenSession() {
+  try {
+    const ticket = sessionStorage.getItem(CITIZEN_SESSION_KEY);
+    const token = ticket ? getCitizenToken(ticket) : null;
+    return ticket && token ? { ticket, expiresAt: token.exp } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function endCitizenSession() {
+  try {
+    sessionStorage.removeItem(CITIZEN_SESSION_KEY);
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith(CITIZEN_TOKEN_PREFIX)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // The browser denied access to session storage.
+  }
+}
+
+export interface LinkedComplaints {
+  phone: string;
+  items: { ticket_id: string; status: GrievanceStatusValue; filed_at: string }[];
+  next_before: number | null;
+}
+
+export function fetchLinkedComplaints(ticket: string, signal: AbortSignal, before?: number) {
+  const query = before === undefined ? "" : `?before=${before}`;
+  return apiRequest<LinkedComplaints>(`/track/${encodeURIComponent(ticket)}/linked${query}`, {
+    signal,
+    headers: citizenTokenHeader(ticket),
+  });
 }
 
 export function fetchChannels(ticketId: string): Promise<ChannelsResponse> {
@@ -1120,6 +1161,7 @@ export async function verifyOtp(ticketId: string, phone: string, code: string): 
       tokenKey(ticketId),
       JSON.stringify({ token: result.token, phone: result.phone, exp: Date.now() + result.expires_in * 1000 })
     );
+    sessionStorage.setItem(CITIZEN_SESSION_KEY, ticketId.trim().toUpperCase());
   } catch {
     // storage unavailable: the token still works for this page view via the return value
   }
@@ -1147,6 +1189,28 @@ export function fetchOutbox(phone?: string): Promise<{ whatsapp_live: boolean; i
 
 export function simulateWhatsApp(phone: string, text: string): Promise<{ reply: string | null; items: OutboxItem[] }> {
   return apiRequest(`/dev/whatsapp/simulate`, { method: "POST", body: JSON.stringify({ phone, text }) });
+}
+
+/** Demo mode: the same conversation as SMS to the linked phone (reply goes to the outbox). */
+export function simulateSms(phone: string, text: string): Promise<{ reply: string | null; items: OutboxItem[] }> {
+  return apiRequest(`/dev/sms/simulate`, { method: "POST", body: JSON.stringify({ phone, text }) });
+}
+
+/** Demo mode: a missed call to the linked phone (answered by SMS, or a call-back when live). */
+export function simulateMissedCall(phone: string): Promise<{ outcome: string; items: OutboxItem[] }> {
+  return apiRequest(`/dev/missed-call/simulate`, { method: "POST", body: JSON.stringify({ phone }) });
+}
+
+export interface LinkedPhoneStatus {
+  live: boolean;
+  number: string | null;
+  missed_call_callback: boolean;
+  demo_outbox: boolean;
+}
+
+/** Public: the SANKET number citizens can SMS or give a missed call (when a phone is linked). */
+export function fetchLinkedPhone(): Promise<LinkedPhoneStatus> {
+  return apiRequest(`/sms/linked-phone`);
 }
 
 export function clearOutbox(): Promise<{ cleared: boolean }> {
@@ -1277,6 +1341,7 @@ export interface IndiaStatus {
   timezone: string;
   notice_version: string;
   sms: { provider: string };
+  intake_callback_available?: boolean;
   [key: string]: unknown;
 }
 
@@ -1285,8 +1350,12 @@ export function fetchPrivacyNotice(): Promise<PrivacyNotice> {
   return apiRequest<PrivacyNotice>("/privacy/notice");
 }
 
-export function fetchIndiaStatus(): Promise<IndiaStatus> {
-  return apiRequest<IndiaStatus>("/india/status");
+export function fetchIndiaStatus(signal?: AbortSignal): Promise<IndiaStatus> {
+  return apiRequest<IndiaStatus>("/india/status", { signal });
+}
+
+export function fetchIntakeCallbackStatus(ticketId: string, signal?: AbortSignal): Promise<{ status: string | null }> {
+  return apiRequest(`/track/${encodeURIComponent(ticketId)}/call-status`, { signal });
 }
 
 /** Delete the citizen's verified number everywhere (needs the OTP token for this ticket). */

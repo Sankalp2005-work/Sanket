@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     db_pool_size: int = 10
     db_max_overflow: int = 20
+    db_connect_timeout: float = 3.0
     log_level: str = "INFO"
     redis_url: str = ""
     frontend_origin: str = "http://localhost:3000"
@@ -77,6 +78,9 @@ class Settings(BaseSettings):
     # Optional approved template for OTPs sent outside the 24-hour customer-service window.
     whatsapp_otp_template: str = ""
     whatsapp_otp_template_lang: str = "en_US"
+    whatsapp_receipt_template: str = ""
+    whatsapp_status_template: str = ""
+    whatsapp_utility_template_lang: str = "hi"
     # Developer outbox: keep a copy of every outgoing message (shown at /demo/whatsapp) and
     # enable the WhatsApp simulator. Turn off in production.
     demo_outbox: bool = True
@@ -89,6 +93,10 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_from_number: str = ""
     twilio_validate_signature: bool = False
+    # One automatic acknowledgement call after web filing, with separate voice consent.
+    intake_callback_enabled: bool = False
+    # Comma-separated test recipients. Required outside production.
+    intake_callback_allowed_numbers: str = ""
     # Public https URL of this API (e.g. a cloudflared quick tunnel), for webhook signatures.
     public_base_url: str = ""
     # Where citizens open the web app, used in links inside messages.
@@ -123,7 +131,8 @@ class Settings(BaseSettings):
     sarvam_translate_model: str = "mayura:v1"
 
     # SMS through a DLT-registered sender (TRAI rules): needed for basic phones without
-    # WhatsApp. "msg91" or "off". Each message type is a pre-approved DLT template.
+    # WhatsApp. "msg91", "httpsms" (a linked Android phone, for pilots and demos) or "off".
+    # With msg91 each message type is a pre-approved DLT template.
     sms_provider: str = "off"
     msg91_auth_key: str = ""
     msg91_base_url: str = "https://control.msg91.com/api/v5/flow/"
@@ -134,6 +143,23 @@ class Settings(BaseSettings):
     sms_template_otp: str = ""  # one-time code; DLT category "service implicit" (OTP)
     # Number citizens dial for the helpline, quoted in SMS (UP Jansunwai: 1076).
     helpline_number: str = "1076"
+
+    # --- Linked phone (SMS_PROVIDER=httpsms): an Android phone with an ordinary Indian SIM
+    # runs the open-source httpSMS app (httpsms.com) and becomes SANKET's local number.
+    # Citizens SMS it (same commands as WhatsApp) or give it a missed call; SANKET replies by
+    # SMS from that SIM, or calls back with the keypad menu when Twilio is set up.
+    httpsms_api_key: str = ""
+    httpsms_base_url: str = "https://api.httpsms.com"
+    httpsms_from: str = ""  # the linked phone's number, e.g. +919XXXXXXXXX
+    # Signing key chosen when creating the webhook in httpSMS (verifies its HS256 JWT).
+    httpsms_webhook_signing_key: str = ""
+    # Missed call to the linked phone: call back with the keypad menu if Twilio can reach the
+    # number, otherwise reply by SMS. At most one answer per number per cooldown.
+    missed_call_callback: bool = True
+    missed_call_cooldown_minutes: int = 10
+    # Protect the linked SIM's daily SMS allowance (many Indian plans: 100 SMS a day).
+    sms_daily_cap_per_number: int = 20
+    sms_reply_max_chars: int = 480
 
     # DPDP Act 2023 / DPDP Rules 2025: who the citizen can contact about their data, and how
     # long a phone number is kept after the complaint is closed.

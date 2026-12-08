@@ -23,6 +23,7 @@ import base64
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,7 @@ import websockets  # noqa: E402  (installed with the e2e requirements)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", choices=["videos", "manual"], default=None)
+ap.add_argument("--video", choices=["file-complaint", "track-and-confirm", "sahayak", "my-complaints", "officer"], dest="video_id")
 ARGS, _ = ap.parse_known_args(sys.argv[2:])
 
 PHONE = (390, 844, 1.5)
@@ -91,6 +93,14 @@ class Shooter:
             .find(b => b.innerText.trim().includes({json.dumps(text)}) && !b.disabled);
             if (!el) return false; el.click(); return true; }})()""")
 
+    async def wait_for(self, selector: str, timeout: float = 12) -> bool:
+        until = time.monotonic() + timeout
+        while time.monotonic() < until:
+            if await self.p.js(f"Boolean(document.querySelector({json.dumps(selector)}))"):
+                return True
+            await asyncio.sleep(0.25)
+        return False
+
 
 async def wait_processed(s: "Shooter", timeout: float = 40) -> None:
     """The receipt appears at once; routing finishes a few seconds later. Wait for it."""
@@ -115,7 +125,8 @@ def first(status: str, **extra) -> dict:
 # ----------------------------------------------------------------------------- renderer
 RENDERER = r"""
 window.renderWalkthrough = async (spec) => {
-  const W = 1280, H = 720, FPS = 30;
+  const phone = spec.layout === 'phone';
+  const W = phone ? 480 : 1280, H = phone ? 854 : 720, FPS = 24;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   document.body.appendChild(canvas);
   const g = canvas.getContext('2d');
@@ -128,21 +139,15 @@ window.renderWalkthrough = async (spec) => {
 
   function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
     g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  function wrap(text, x, y, maxW, lineH, font, color) {
-    g.font = font; g.fillStyle = color; const words = text.split(' '); let line = ''; let yy = y;
-    for (const w of words) { const t = line ? line + ' ' + w : w;
-      if (g.measureText(t).width > maxW && line) { g.fillText(line, x, yy); line = w; yy += lineH; } else line = t; }
-    if (line) g.fillText(line, x, yy); return yy + lineH;
-  }
   function background() {
-    g.fillStyle = '#191214'; g.fillRect(0, 0, W, H);
-    let rg = g.createRadialGradient(0, H, 0, 0, H, 820); rg.addColorStop(0, 'rgba(158,27,58,.55)'); rg.addColorStop(1, 'rgba(158,27,58,0)');
+    g.fillStyle = '#173e34'; g.fillRect(0, 0, W, H);
+    let rg = g.createRadialGradient(0, H, 0, 0, H, 820); rg.addColorStop(0, 'rgba(250,248,241,.12)'); rg.addColorStop(1, 'rgba(250,248,241,0)');
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
-    rg = g.createRadialGradient(W, 0, 0, W, 0, 700); rg.addColorStop(0, 'rgba(110,13,37,.45)'); rg.addColorStop(1, 'rgba(110,13,37,0)');
+    rg = g.createRadialGradient(W, 0, 0, W, 0, 700); rg.addColorStop(0, 'rgba(173,70,31,.33)'); rg.addColorStop(1, 'rgba(173,70,31,0)');
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
   }
   function logo(x, y, s) {
-    g.fillStyle = '#6e0d25'; rr(x, y, s, s, s * 0.24); g.fill();
+    g.fillStyle = '#ad461f'; rr(x, y, s, s, s * 0.24); g.fill();
     const c = s / 2; g.fillStyle = '#faf7f2'; g.beginPath();
     g.moveTo(x + c, y + s * .18); g.quadraticCurveTo(x + c, y + c, x + s * .82, y + c); g.quadraticCurveTo(x + c, y + c, x + c, y + s * .82);
     g.quadraticCurveTo(x + c, y + c, x + s * .18, y + c); g.quadraticCurveTo(x + c, y + c, x + c, y + s * .18); g.fill();
@@ -150,6 +155,7 @@ window.renderWalkthrough = async (spec) => {
   }
   function card(alpha, lines) {
     g.globalAlpha = alpha; background(); logo(W / 2 - 92, 210, 56);
+    if (phone) { g.globalAlpha = 1; return; }
     g.textAlign = 'center';
     g.font = `700 54px ${FONT}`; g.fillStyle = '#f5f2ec'; g.fillText(lines[0], W / 2, 360);
     g.font = `400 26px ${FONT}`; g.fillStyle = '#c2b8ba'; g.fillText(lines[1], W / 2, 410);
@@ -160,17 +166,12 @@ window.renderWalkthrough = async (spec) => {
     const s = spec.scenes[i], img = images[i];
     g.globalAlpha = alpha; background();
     const zoom = 1 + 0.025 * Math.min(1, local / SCENE);
-    if (spec.layout === 'phone') {
-      const ph = 640, pw = Math.round(ph * img.width / img.height), px = 150, py = 40;
+    if (phone) {
+      const ph = 746, pw = Math.round(ph * img.width / img.height), px = (W - pw) / 2, py = 18;
       g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 50; g.shadowOffsetY = 24;
       g.fillStyle = '#0b0809'; rr(px - 12, py - 12, pw + 24, ph + 24, 40); g.fill(); g.restore();
       g.save(); rr(px, py, pw, ph, 30); g.clip();
       const dw = pw * zoom, dh = ph * zoom; g.drawImage(img, px - (dw - pw) / 2, py, dw, dh); g.restore();
-      const tx = px + pw + 110, tw = W - tx - 80;
-      g.font = `600 18px ${FONT}`; g.fillStyle = '#e7c9d0';
-      g.fillText(`${spec.stepWord} ${i + 1} / ${spec.scenes.length}`, tx, 210);
-      let y = wrap(s.hi, tx, 270, tw, 54, `700 40px ${FONT}`, '#f5f2ec');
-      wrap(s.en, tx, y + 14, tw, 34, `400 24px ${FONT}`, '#c2b8ba');
     } else {
       const fx = 80, fy = 22, fw = W - 160, fh = Math.round(fw * img.height / img.width * 0.80);
       g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
@@ -184,7 +185,7 @@ window.renderWalkthrough = async (spec) => {
       g.font = `400 18px ${FONT}`; g.fillStyle = '#c2b8ba'; g.fillText(s.en, fx, ty + 64);
     }
     // progress
-    const n = spec.scenes.length, bw = 56, gap = 8, bx = W - 80 - n * (bw + gap) + gap, by = H - 26;
+    const n = spec.scenes.length, bw = 50, gap = 8, bx = phone ? (W - n * (bw + gap) + gap) / 2 : W - 80 - n * (bw + gap) + gap, by = H - 12;
     for (let k = 0; k < n; k++) {
       g.fillStyle = 'rgba(245,242,236,.18)'; rr(bx + k * (bw + gap), by, bw, 4, 2); g.fill();
       const f = k < i ? 1 : k === i ? Math.min(1, local / SCENE) : 0;
@@ -193,7 +194,7 @@ window.renderWalkthrough = async (spec) => {
     g.globalAlpha = 1;
   }
   function frame(t) {
-    g.globalAlpha = 1; g.fillStyle = '#191214'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1; background();
     const fadeIn = (x) => Math.max(0, Math.min(1, x / FADE));
     if (t < TITLE) { card(Math.min(1, (TITLE - t) / FADE, fadeIn(t + FADE)), spec.title); return; }
     const st = t - TITLE, i = Math.floor(st / SCENE);
@@ -205,7 +206,7 @@ window.renderWalkthrough = async (spec) => {
     card(fadeIn(st - spec.scenes.length * SCENE), spec.end);
   }
 
-  frame(0.9);
+  frame(phone ? TITLE + 0.6 : 0.9);
   const poster = canvas.toDataURL('image/jpeg', 0.84);
   const stream = canvas.captureStream(FPS);
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
@@ -270,10 +271,13 @@ def with_duration(data: bytes, seconds: float) -> bytes:
 
 async def render(page, spec: dict, out_id: str) -> float:
     await page.js("window.__result = null")
-    await page.send("Runtime.evaluate", expression=f"window.renderWalkthrough({json.dumps(spec)})")
+    await page.js(f"void window.renderWalkthrough({json.dumps(spec)}).catch(error => window.__renderError = String(error))")
     deadline = time.time() + 180
     while time.time() < deadline:
         await asyncio.sleep(1.5)
+        error = await page.js("window.__renderError")
+        if error:
+            raise RuntimeError(f"Rendering {out_id}: {error}")
         if await page.js("Boolean(window.__result)"):
             break
     else:
@@ -292,8 +296,24 @@ async def render(page, spec: dict, out_id: str) -> float:
     VIDEOS.mkdir(parents=True, exist_ok=True)
     (VIDEOS / f"{out_id}.webm").write_bytes(with_duration(base64.b64decode(video), meta["seconds"]))
     (VIDEOS / f"{out_id}.jpg").write_bytes(base64.b64decode(poster))
+    if spec["layout"] == "phone":
+        write_captions(spec, out_id)
     print(f"  {out_id}.webm  {len(video) * 3 // 4 // 1024} KB  {meta['seconds']:.1f}s  {meta['mime']}")
     return meta["seconds"]
+
+
+def write_captions(spec: dict, video_id: str) -> None:
+    def stamp(seconds: float) -> str:
+        minutes, remainder = divmod(round(seconds * 1000), 60_000)
+        whole_seconds, milliseconds = divmod(remainder, 1000)
+        return f"00:{minutes:02d}:{whole_seconds:02d}.{milliseconds:03d}"
+
+    for idx, lang in enumerate(("hi", "en")):
+        steps = [spec["title"][idx], *(scene[lang] for scene in spec["scenes"]), spec["end"][idx]]
+        bounds = [0, *(2.6 + i * spec["sceneSeconds"] for i in range(len(steps) - 1)),
+                  5.2 + (len(steps) - 2) * spec["sceneSeconds"]]
+        cues = [f"{stamp(bounds[i])} --> {stamp(bounds[i + 1])} line:92%\n{caption}" for i, caption in enumerate(steps)]
+        (VIDEOS / f"{video_id}.{lang}.vtt").write_text("WEBVTT\n\n" + "\n\n".join(cues) + "\n", encoding="utf-8")
 
 
 # ----------------------------------------------------------------------------- scenarios
@@ -306,7 +326,7 @@ async def citizen_scenes(s: Shooter) -> dict:
     await s.p.js("localStorage.setItem('sanket.locale', 'hi')")
     await s.go("/")
     home = await s.shot()
-    await s.scroll_to("#home-templates-title", 70)
+    await s.scroll_to("#services", 70)
     templates = await s.shot()
     await s.go("/intake?template=water")
     template = await s.shot()
@@ -314,14 +334,52 @@ async def citizen_scenes(s: Shooter) -> dict:
     await asyncio.sleep(3.0)
     await s.scroll_to("#grievance-text", 90)
     filled = await s.shot()
-    await s.click_text("शिकायत भेजें")
+    if not await s.click_text("शिकायत भेजें"):
+        raise RuntimeError("The filing form could not be submitted.")
     for _ in range(40):
         await asyncio.sleep(0.5)
-        if await s.p.js("document.body.innerText.includes('SANKET-2026-')"):
+        ticket = await s.p.js("document.querySelector('a[href^=\"/track/SANKET-\"]')?.getAttribute('href')?.split('/').pop()")
+        if ticket:
             break
+    else:
+        raise RuntimeError("The filing receipt was not displayed.")
     await wait_processed(s)
     await s.p.js("window.scrollTo(0, 0)")
     receipt = await s.shot()
+    if ARGS.video_id == "file-complaint":
+        return locals()
+    await s.click_text("इस डिवाइस पर सेव करें")
+    await s.go("/my-complaints")
+    account_start = await s.shot()
+    await s.type("#citizen-login-ticket", ticket)
+    await s.click_text("आगे बढ़ें")
+    if not await s.p.wait_text("कोड भेजें"):
+        raise RuntimeError("Mobile verification was not displayed.")
+    account_verify = await s.shot()
+    # The app under capture runs with delivery off. Requests go to its demo outbox.
+    channels = ui.api("GET", f"/track/{ticket}/channels")
+    if not channels["demo_outbox"] or channels["whatsapp_live"] or channels["sms_live"]:
+        raise RuntimeError("Run the recorder with the demo outbox on and real delivery disabled.")
+    phone = "9999900042"
+    await s.type("#citizen-verification-phone", phone)
+    await s.p.js("document.querySelector('#verify-mobile input[type=checkbox]').click()")
+    if not await s.click_text("कोड भेजें") or not await s.wait_for('[autocomplete="one-time-code"]'):
+        raise RuntimeError("The one-time code was not requested.")
+    outbox = ui.api("GET", f"/dev/outbox?phone={phone}")["items"]
+    code = next((match.group(1) for msg in reversed(outbox) if msg["direction"] == "out" and ticket in msg["text"]
+                 and (match := re.search(r"verification code is (\d{6})", msg["text"]))), None)
+    if not code:
+        raise RuntimeError("No demo verification message found for this ticket.")
+    await s.type('[autocomplete="one-time-code"]', code)
+    await s.click_text("सत्यापित करें")
+    if not await s.wait_for('[data-testid="otp-verified"]'):
+        raise RuntimeError("The mobile verification did not succeed.")
+    await s.p.js("document.getElementById('verify-mobile').scrollIntoView()")
+    account_continue = await s.shot()
+    await s.click_text("मेरी शिकायतें देखें", "a")
+    if not await s.p.wait_text("सत्यापित मोबाइल"):
+        raise RuntimeError("The linked complaints list was not displayed.")
+    account_done = await s.shot()
 
     resolved, closed = first("resolved"), first("closed")
     await s.go("/track")
@@ -424,22 +482,25 @@ async def main():
                 break
             except Exception:
                 time.sleep(0.3)
-        async with websockets.connect(target["webSocketDebuggerUrl"], max_size=256 * 2**20) as ws:
+        async with websockets.connect(target["webSocketDebuggerUrl"], max_size=256 * 2**20, ping_interval=None) as ws:
             page = ui.Page(ws)
             reader = asyncio.create_task(page.reader())
             await page.send("Page.enable")
             await page.send("Runtime.enable")
             s = Shooter(page)
 
-            if ARGS.only in (None, "manual"):
+            if not ARGS.video_id and ARGS.only in (None, "manual"):
                 print("user-guide screenshots")
                 await manual_shots(s)
 
             if ARGS.only in (None, "videos"):
-                print("capturing citizen steps")
-                c = await citizen_scenes(s)
-                print("capturing officer steps")
-                o = await officer_scenes(s)
+                c, o = {}, {}
+                if ARGS.video_id != "officer":
+                    print("capturing citizen steps")
+                    c = await citizen_scenes(s)
+                if ARGS.video_id in (None, "officer"):
+                    print("capturing officer steps")
+                    o = await officer_scenes(s)
                 await page.send("Emulation.setDeviceMetricsOverride", width=1280, height=720, deviceScaleFactor=1, mobile=False)
                 await page.goto("/privacy")  # any same-origin page; the renderer draws its own canvas
                 await asyncio.sleep(1.5)
@@ -447,7 +508,7 @@ async def main():
                 step = "क़दम · Step"
                 end = ["टिकट नंबर संभालकर रखें", "Keep your ticket number · Helpline 1076", "SANKET · उत्तर प्रदेश जनसुनवाई सहायता"]
                 specs = {
-                    "file-complaint": dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
+                    "file-complaint": lambda: dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
                         title=["शिकायत कैसे दर्ज करें", "How to file a complaint"],
                         scenes=[
                             dict(image=c["home"], hi="“शिकायत दर्ज करें” दबाएँ", en="Press “File a complaint”"),
@@ -456,7 +517,7 @@ async def main():
                             dict(image=c["filled"], hi="देखें शिकायत किस विभाग को जाएगी", en="See which department it goes to"),
                             dict(image=c["receipt"], hi="टिकट नंबर संभालकर रखें", en="Keep your ticket number"),
                         ]),
-                    "track-and-confirm": dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
+                    "track-and-confirm": lambda: dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
                         title=["स्थिति देखें और पुष्टि करें", "Track and confirm the fix"],
                         scenes=[
                             dict(image=c["track_empty"], hi="टिकट नंबर डालें", en="Enter your ticket number"),
@@ -464,14 +525,22 @@ async def main():
                             dict(image=c["question"], hi="जवाब पढ़ें: हल हुई या नहीं?", en="Read the reply: fixed or not?"),
                             dict(image=c["closed_shot"], hi="आपकी पुष्टि से ही बंद", en="It closes only when you confirm"),
                         ]),
-                    "sahayak": dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
+                    "sahayak": lambda: dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
                         title=["सहायक से बात करें", "Talk to Sahayak"],
                         scenes=[
                             dict(image=c["sahayak_empty"], hi="“सहायक” में टिकट नंबर डालें", en="Enter your ticket in “Sahayak”"),
                             dict(image=c["sahayak"], hi="“सहायक से बात करें” दबाएँ", en="Press “Talk to Sahayak”"),
                             dict(image=c["ideas"], hi="बोलकर पूछें: कब तक, आगे क्या", en="Ask by voice: when, what next"),
                         ]),
-                    "officer": dict(layout="browser", sceneSeconds=6.6, stepWord=step,
+                    "my-complaints": lambda: dict(layout="phone", sceneSeconds=6.2, stepWord=step, end=end,
+                        title=["मेरी शिकायतें कैसे देखें", "How to view My complaints"],
+                        scenes=[
+                            dict(image=c["account_start"], hi="मेरी शिकायतें खोलें और टिकट नंबर डालें", en="Open My complaints and enter a ticket"),
+                            dict(image=c["account_verify"], hi="अपना मोबाइल नंबर कोड से सत्यापित करें", en="Verify your mobile number with a code"),
+                            dict(image=c["account_continue"], hi="मेरी शिकायतें देखें चुनें", en="Select View my complaints"),
+                            dict(image=c["account_done"], hi="टिकट की प्रगति और अगला कदम देखें", en="See the status and next steps for your tickets"),
+                        ]),
+                    "officer": lambda: dict(layout="browser", sceneSeconds=6.6, stepWord=step,
                         end=["हर कार्रवाई ऑडिट में दर्ज", "Every action is audited", "SANKET · अधिकारी कार्यक्षेत्र"],
                         title=["अधिकारी: सूची से समाधान तक", "Officers: from queue to resolution"],
                         scenes=[
@@ -483,8 +552,8 @@ async def main():
                         ]),
                 }
                 print("rendering videos (real time)")
-                for vid, spec in specs.items():
-                    await render(page, spec, vid)
+                for vid in ([ARGS.video_id] if ARGS.video_id else specs):
+                    await render(page, specs[vid](), vid)
             reader.cancel()
     finally:
         proc.terminate()

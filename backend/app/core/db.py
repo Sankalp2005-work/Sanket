@@ -25,7 +25,8 @@ def get_engine() -> Optional[Engine]:
             max_overflow=settings.db_max_overflow,
             pool_timeout=10,
             pool_recycle=1800,
-            connect_args={"connect_timeout": 3},
+            # Serverless Postgres (e.g. Neon) needs a second or two to wake from scale-to-zero.
+            connect_args={"connect_timeout": max(1, int(settings.db_connect_timeout))},
         )
     return _engine
 
