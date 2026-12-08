@@ -34,6 +34,8 @@ export function BacklogChart({ items }: BacklogChartProps) {
     "Human Review": item.abstained_count,
     Overridden: item.overridden_count,
     Pending: item.pending_count,
+    Reopened: item.reopened_count ?? 0,
+    "Awaiting Citizen": item.resolved_count ?? 0,
   }));
 
   return (
@@ -49,7 +51,8 @@ export function BacklogChart({ items }: BacklogChartProps) {
           />
           <XAxis
             dataKey="name"
-            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+            interval={0}
+            tick={{ fill: "var(--text-muted)", fontSize: 10 }}
           />
           <YAxis
             allowDecimals={false}
@@ -81,6 +84,8 @@ export function BacklogChart({ items }: BacklogChartProps) {
             fill="var(--status-overridden)"
           />
           <Bar dataKey="Pending" stackId="a" fill="var(--urgency-3)" />
+          <Bar dataKey="Reopened" stackId="a" fill="var(--status-reopened)" />
+          <Bar dataKey="Awaiting Citizen" stackId="a" fill="var(--status-resolved)" />
         </BarChart>
       </ResponsiveContainer>
     </div>

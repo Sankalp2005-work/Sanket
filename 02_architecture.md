@@ -2,282 +2,230 @@
 
 **Project:** SANKET (Structured AI for Natural-language Knowledge Extraction & Triage)  
 **Target Environment:** UP Government / CM Helpline 1076 & Multi-Department Intake  
+**Code:** FastAPI + PostgreSQL 16/pgvector backend, React + Vite frontend. Every component below names its file.
 
 ---
 
 ## 1. System Overview
 
-SANKET transforms unstructured, multilingual, multimodal citizen inputs into structured, deduplicated, confidence-gated routing decisions.
+SANKET turns unstructured, multilingual, multimodal citizen input into a structured, audited record;
+routes it only when two independent models agree; and follows it until the citizen confirms the fix.
 
 ### High-Level Pipeline
 ```
-[Voice (Awadhi/Bhojpuri/Hindi)] ──► ASR + Dialect Normalizer ──┐
-[Text (Hindi/English/Urdu)]     ──► Script Detector          ──┼──► PII Redactor ──► LLM Canonicaliser
-[Photo (Civic Issue)]           ──► Vision LLM Tagger        ──┘         │
-                                                                         ▼
-┌────────────────────── Output Layer ──────────────────────┐    GrievanceObject (Pydantic)
-│ • Next.js Officer Queue & Override UI                    │             │
-│ • Leaflet District Heatmap & Spike Alerts                │◄────────────┼──► Deduplicator (BGE-M3 + HDBSCAN)
-│ • Auto-Generated Hindi Daily Briefing (Dainik Samiksha)  │             ├──► Urgency + SLA (LightGBM)
-│ • Live Eval Scorecard & ₹/1000 Cost Meter                │             └──► Router + Abstention Gate
-└──────────────────────────────────────────────────────────┘                         │
-                                                                                     ▼
-                                                                   PostgreSQL + pgvector + Audit Log
+[Voice (Awadhi/Bhojpuri/Hindi)] ──► ASR + Dialect Normaliser ──┐
+[Text (Hindi/English/Urdu/…)]   ──► Script Detector          ──┼──► PII Redactor (local) ──► store ticket
+[Photo (Civic Issue)]           ──► EXIF strip + Vision Tags ──┘                                │
+                                                                                                ▼
+                         ┌──────────── LLM reachable? ────────────┐
+                         │ yes                                     │ no
+                         ▼                                         ▼
+         LLM Canonicaliser (fenced, JSON, validated)     Offline Sentinel + Gazetteer
+                         │                                         │
+             Injection guard + Dual-key check                Injection guard
+                         └──────────────────┬──────────────────────┘
+                                            ▼
+                     Urgency/SLA (rules) ──► Router gate: weakest of dept/category/district ≥ threshold?
+                                            │                 │
+                                      auto_routed         abstained → officer (suggestions pre-filled)
+                                            │                 │ override (reason required)
+                                            ▼                 ▼
+                     Embeddings + HDBSCAN duplicate clusters · heatmap · spikes · Hindi briefing
+                                            │
+                     Officer reply ──► Resolution Integrity Check ──► resolved (awaiting citizen)
+                                                                           │
+                                     /track: citizen confirms → closed  |  reopens with reason → reopened
+                                            │
+                     PostgreSQL + pgvector · append-only audit_log · ai_call_traces (₹, latency)
 ```
 
 ### Key Design Principles
-1. **Confidence-Gated (Abstention-First):** High-precision automation beats high-coverage misrouting. Every extracted field carries a calibrated confidence score; uncertain tickets route to human operators with explicit uncertainty explanations.
-2. **Audit-First & Privacy-Preserving:** PII is stripped *before* LLM inference. Every routing decision, model version, latency, and human override is persisted in an append-only audit table.
-3. **Domain-Agnostic via Configuration:** Department taxonomies, LGD geographic hierarchies, SLA priors, and routing rules live in declarative YAML domain adapters—allowing the exact same codebase to serve CM Helpline 1076, UP Tourism, or Health.
+1. **Abstention-first:** precision on what is automated beats coverage. The gate uses the *weakest* critical field, and a second model can veto.
+2. **Two keys, two failure modes:** an LLM and a small local model (Sentinel) with different weaknesses check each other; the local one also keeps triage running offline.
+3. **Audit-first and privacy-preserving:** PII is removed before storage and before any model. Every decision, veto, override, reply and citizen response goes into an append-only log.
+4. **Measured, not claimed:** calibration, coverage-precision and an adversarial stress set are computed by the same harness that judges see on `/eval`.
+5. **Domain-agnostic via configuration:** taxonomy, SLAs, threshold and the offline model's training examples live in one YAML file.
 
 ---
 
 ## 2. Component-by-Component Breakdown
 
-### 2.1 Whisper ASR + Dialect Normalizer
-- **What it does:** Transcribes citizen voice notes (`.wav`, `.ogg`, `.mp3`) in Hindi, Awadhi, and Bhojpuri into normalized Devanagari text.
-- **Why this choice:** `Whisper large-v3` provides strong multilingual robustness against background street noise, while `AI4Bharat IndicConformer` excels on Indian phonetic patterns. A lightweight LLM/rule-based dialect normalizer maps regional vocabulary (e.g., Awadhi *"hamar gaon ma nal bigad ba"* → *"hamare gaon mein handpump kharab hai"*) without erasing location or urgency cues.
-- **Key technical detail:** Audio is chunked at 30s boundaries with Voice Activity Detection (VAD) to keep p95 transcription under 1.8s for short clips; outputs both `raw_transcript` and `normalized_text` for auditability.
+### 2.1 ASR + Dialect Normaliser (`services/asr.py`, `services/dialect_normaliser.py`)
+- **What it does:** transcribes voice notes via a hosted Whisper large-v3 endpoint, with an optional AI4Bharat IndicConformer endpoint as dialect fallback, then maps common Awadhi/Bhojpuri phrases to standard Hindi while keeping place names.
+- **Key detail:** needs `ASR_API_KEY`. Without it, or on failure, the ticket is still created and goes to an officer (tested). The ASR confidence joins the router's `min()`.
 
-### 2.2 Vision LLM Tagger (`Qwen2.5-VL`)
-- **What it does:** Extracts structured civic-issue tags, severity indicators, and visible text (e.g., ward signboards, mile markers) from uploaded photographs.
-- **Why this choice:** `Qwen2.5-VL` handles Indian urban/rural visual contexts and Devanagari signboard OCR accurately at low inference cost.
-- **Key technical detail:** Outputs a constrained JSON tag array rather than free-form prose, e.g.:  
-  `{"tags": ["unfinished_construction", "no_roof", "exposed_rebar"], "visible_text": ["Ward 12", "Anganwadi Kendra"], "severity_visual": 4}`.
+### 2.2 Vision Tagger (`services/vision_tagger.py`)
+- **What it does:** strips EXIF (GPS, device) with Pillow, then asks a vision LLM (Qwen2.5-VL) for constrained JSON: `{"evidence_tags": [...], "visible_signage": [...], "confidence": 0–1}`. The prompt forbids describing people.
+- **Key detail:** tags are fused into the canonicaliser prompt and into Sentinel's input; the vision confidence joins the router's `min()`. Needs `VISION_API_KEY`; otherwise the ticket goes to an officer.
 
-### 2.3 PII Redactor
-- **What it does:** Deterministically detects and masks Aadhaar numbers (12-digit / Verhoeff-validated), 10-digit Indian mobile numbers (`+91` / `0` prefixes), email addresses, and personal citizen names before any text reaches an LLM.
-- **Why this choice:** Zero-trust compliance—citizen PII must never leak into external LLM provider logs or prompt traces.
-- **Key technical detail:** Runs regex + spaCy/Presidio Indian-entity patterns locally in `< 15ms`. Replaces entities with typed tokens (`[AADHAAR_REDACTED]`, `[PHONE_REDACTED]`, `[PERSON_REDACTED]`) while storing an encrypted reference map in the local secure vault only if officer callback is required.
+### 2.3 PII Redactor (`services/pii_redactor.py`)
+- **What it does:** deterministically masks Aadhaar numbers (12 digits, 4-4-4 with spaces/hyphens or continuous), Indian mobile numbers, and personal names found through Hindi and English context cues ("mera naam…", "श्री…") plus a curated name gazetteer.
+- **Key detail:** pure regex + rules, no network, run before the ticket is stored. Typed placeholders (`[AADHAAR_REDACTED]`, `[PHONE_REDACTED]`, `[NAME_REDACTED]`). Overlaps resolved by priority (Aadhaar > phone > name). Known gap: rare names with no context cue (see `docs/KNOWN_LIMITATIONS.md`).
 
-### 2.4 LLM Canonicaliser & `GrievanceObject` Schema
-- **What it does:** Converts redacted text + visual tags into a strictly validated `GrievanceObject` using structured JSON decoding, mapped to the active YAML domain taxonomy and UP LGD codes.
-- **Why this choice:** Enforcing a Pydantic schema eliminates downstream parsing failures and forces the model to emit per-field confidence scores and written justifications.
-- **Key technical detail:** Below is the complete Pydantic schema used across the pipeline:
+### 2.4 LLM Canonicaliser (`services/canonicaliser.py`, `models/grievance_object.py`)
+- **What it does:** sends the redacted text to any OpenAI-compatible model (`temperature=0`, JSON mode) with the active taxonomy and district list, and validates the answer strictly.
+- **Prompt-injection handling:** the complaint is wrapped in `<complaint>…</complaint>` with `<`/`>` neutralised, and the system prompt says nothing inside is an instruction.
+- **Validation:** Pydantic schema plus taxonomy membership (department code, category within that department, known district). One retry with the validation error fed back; two failures → abstain.
 
 ```python
-from datetime import datetime
-from enum import Enum
-from typing import Dict, List, Optional
-from pydantic import BaseModel, Field
-
-
-class InputMode(str, Enum):
-    TEXT = "text"
-    VOICE = "voice"
-    IMAGE = "image"
-    MULTIMODAL = "multimodal"
-
-
-class RoutingDecision(str, Enum):
-    AUTO_ROUTED = "auto_routed"
-    ABSTAINED_HUMAN_REVIEW = "abstained_human_review"
-    MERGED_DUPLICATE = "merged_duplicate"
-
-
-class FieldConfidence(BaseModel):
-    department: float = Field(..., ge=0.0, le=1.0)
-    category: float = Field(..., ge=0.0, le=1.0)
-    district: float = Field(..., ge=0.0, le=1.0)
-    block: float = Field(..., ge=0.0, le=1.0)
-    urgency: float = Field(..., ge=0.0, le=1.0)
-
-
 class GrievanceObject(BaseModel):
-    ticket_id: str
-    domain_id: str = Field(..., description="Active YAML adapter ID, e.g. 'up_1076' or 'up_tourism'")
-    input_mode: InputMode
-    detected_language: str = Field(..., description="hi, awadhi, bhojpuri, en, ur")
-    raw_redacted_text: str
-    canonical_summary_hi: str = Field(..., description="Clean 1-2 line Hindi summary for officers")
-    visual_evidence_tags: List[str] = Field(default_factory=list)
-
-    # Taxonomy Mapping
-    department_code: str = Field(..., description="Official Jansunwai / Domain dept code")
-    department_name: str
-    category: str
+    """Validated structured output produced by the LLM canonicaliser."""
+    department: str                      # must match a seeded department code
+    category: str                        # must belong to that department
     subcategory: Optional[str] = None
-
-    # UP LGD Geography
-    district_name: str
-    district_lgd_code: int = Field(..., description="Official UP LGD District Code")
-    block_name: Optional[str] = None
-    block_lgd_code: Optional[int] = None
-    ward_or_village: Optional[str] = None
-
-    # Triage & SLA
-    urgency_score: int = Field(..., ge=1, le=5)
-    estimated_sla_hours: int = Field(..., ge=1)
-
-    # Calibration & Routing
-    confidence: FieldConfidence
-    overall_confidence: float = Field(..., ge=0.0, le=1.0)
-    routing_decision: RoutingDecision
-    routing_reason: str = Field(..., description="Human-readable explanation citing evidence")
-    abstention_reason: Optional[str] = None
-
-    # Deduplication
-    master_ticket_id: Optional[str] = None
-    cluster_heat_score: int = Field(default=1, ge=1)
-
-    # Metadata
-    model_version: str
-    created_at: datetime
+    district: Optional[str] = None       # seeded district name or LGD code
+    block: Optional[str] = None
+    summary: str                         # neutral restatement, ≤ 220 chars
+    field_confidence: dict[str, float]   # department, category, district, block ∈ [0, 1]
 ```
 
-### 2.5 Deduplicator (`BGE-M3` + `HDBSCAN`)
-- **What it does:** Identifies semantically identical complaints within the same geographic block/ward and time window, merging them into a single master ticket with an incrementing `cluster_heat_score`.
-- **Why this choice:** `BGE-M3` produces strong dense multilingual embeddings across Hindi, English, and transliterated variants in one 1024-d vector space. `HDBSCAN` discovers dense local clusters without requiring a pre-specified number of clusters `k`.
-- **Key technical detail:** Candidate retrieval queries `pgvector` (cosine similarity `>= 0.82`) filtered by `district_lgd_code` and a 14-day sliding window; `HDBSCAN` (`min_cluster_size=3`) groups recurring civic spikes (e.g., 200 handpump complaints in Ward 12).
+The stored ticket (`models/grievance.py`) adds ticket ID, input mode, detected language, redacted text,
+evidence tags, urgency score, SLA, status (`pending | auto_routed | abstained | overridden | resolved |
+reopened | closed`) and cluster links; per-field confidences live in `grievance_field_confidence`
+(raw model value plus the value after dual-key, which is what gates).
 
-### 2.6 Urgency + SLA Model (`LightGBM`)
-- **What it does:** Predicts urgency (`1–5`) and expected resolution SLA (hours) using structured features: department, category, visual severity tags, temporal duration cues (e.g., *"3 mahine se"*), safety/health keywords (e.g., *"bijli ka taar"*, *"bachche"*), and cluster heat score.
-- **Why this choice:** `LightGBM` is fast (`< 5ms`), interpretable via feature importance, and avoids LLM drift on numeric scoring.
-- **Key technical detail:** Trained on 1,500 labelled public + synthetic cases with monotonic constraints on cluster heat score and safety flags.
+### 2.5 Offline Sentinel (`services/sentinel.py`, `services/text_norm.py`)
+- **What it does:** a small local classifier over department × category, trained in about a second from the `examples:` in the domain YAML (167 for 1076, 120 for Tourism). It is the second key and the offline fallback.
+- **Features:** TF-IDF over words, **phonetic words and bigrams that bridge scripts** (Devanagari romanised with Hindi schwa deletion, then folded: aa→a, w→v, z→j, ph→f, c→k), consonant skeletons for spelling variation, character 3–4-grams on the phonetic key, and civic concept tokens ("handpump", "हैंडपंप", "चापाकल" → one concept). One stop-list covers both scripts.
+- **Model:** multinomial logistic regression, **temperature-scaled on out-of-fold logits** so its probabilities are calibrated on data it did not train on. 5-fold accuracy 0.88 (1076), 0.71 (Tourism).
+- **Explanations:** leave-one-word-out evidence in log-odds, shown as chips in the UI.
 
-### 2.7 Router & Abstention Gate
-- **What it does:** Combines jurisdiction lookup (LGD district/block → Nodal Officer) with a calibrated confidence threshold (`overall_confidence >= 0.78` and `confidence.department >= 0.80`).
-- **Why this choice:** Guarantees that uncertain or multi-department edge cases are flagged for human review rather than misrouted for 15+ days.
-- **Key technical detail:** Supports top-3 department candidate ranking so even when abstaining, the officer sees the top 3 suggested departments with probabilities and evidence.
+### 2.6 District Gazetteer (`services/geo_gazetteer.py`)
+- All 75 districts in Latin and Devanagari, renamed districts (Prayagraj, Ayodhya, Hathras…), block → district inference, and a phonetic fallback for names written in the other script ("चिनहट" → Chinhat → Lucknow).
+- Everyday-word names ("basti", "banda") need a district cue nearby. Confidence policy: 0.95 named, 0.85 via block, 0.40 ambiguous. The UI shows current names.
 
-### 2.8 PostgreSQL + `pgvector` & Redis Schema
-- **What it does:** Single unified database for relational tickets, 1024-d `BGE-M3` vectors, and immutable audit logs, paired with Redis for async voice/image job queuing.
-- **Key technical detail (Core Tables):**
-  - `grievances`: `ticket_id (PK)`, `domain_id`, `department_code`, `district_lgd_code`, `block_lgd_code`, `urgency_score`, `routing_decision`, `master_ticket_id (FK)`, `embedding VECTOR(1024)`, `payload JSONB`, `created_at`.
-  - `audit_logs` (append-only, `REVOKE UPDATE, DELETE`): `audit_id (PK)`, `ticket_id`, `event_type` (`AI_ROUTED | ABSTAINED | HUMAN_OVERRIDE | CLUSTER_MERGED`), `actor`, `model_version`, `confidence_snapshot JSONB`, `reason_text`, `created_at`.
+### 2.7 Dual-Key Check and Injection Guard
+- **Dual-key (`dual_key_check`):** if Sentinel is at least 0.50 confident in a *different* department, the department confidence is capped at the probability Sentinel gives the LLM's choice, which sends the case to an officer. A district named in the text that contradicts the LLM is capped too; a district the LLM missed is filled in. Audit actions `dual_key_verified | dual_key_disagreement | dual_key_unverified` (actor `sentinel`).
+- **Injection guard (`services/injection_guard.py`):** deterministic patterns in English, Hinglish and Hindi (override instructions, role reassignment, prompt probing, output tampering, markup). When it fires, department and category confidence are capped at 0.20 on both the LLM and offline paths, and the audit log records `prompt_injection_suspected` (actor `guard`). A plain request like "please send this to the electricity department" does not fire.
 
-### 2.9 Officer Dashboard (Next.js + Leaflet)
-- **What it does:** Operational interface with Queue View, one-click Department Override (with mandatory reason dropdown), Master Ticket heat badges, UP District Heatmap (Leaflet), and an auto-generated **Hindi Daily Briefing** (*Dainik Samiksha*).
-- **Why this choice:** Next.js App Router provides fast SSR + real-time queue updates; Leaflet renders lightweight district GeoJSON choropleths without heavy licensing.
+### 2.8 Urgency + SLA (`services/urgency_model.py`)
+- **What it does:** transparent rules. Four keyword tiers (critical safety/health → U5 with 1-day SLA; high → U4, ≤ 2 days; medium → U3; routine → U2) plus each department's `default_urgency_prior` and `default_sla_days` from YAML. Every score lists the signals it matched (e.g. `["ganda paani", "handpump", "3 mahine"]`).
+- **Why rules:** explainable to officers today. A learned model needs real 1076 resolution timestamps, which is a partnership item. Gold-set MAE: 0.43.
 
-### 2.10 Domain Adapter (YAML Structure)
-- **What it does:** Decouples SANKET’s core engine from any single government department. Swapping the active YAML file immediately updates the taxonomy, LGD/zone mapping, SLA priors, and abstention thresholds.
+### 2.9 Router & Abstention Gate (`services/router.py`)
+- `overall = min(department, category, district [, transcription] [, vision])`, using the dual-key-adjusted values. Auto-route if `overall ≥ abstention_threshold` (0.78 for 1076, 0.75 for Tourism); otherwise abstain.
+- Every decision writes a reason naming the weakest field, e.g. *"district confidence 0.00 is below 0.78 (no district named)."* Abstained tickets keep the suggested department and category for the officer.
 
-#### Example YAML 1: `adapters/up_1076.yaml` (CM Helpline 1076)
+### 2.10 Deduplicator (`services/embedder.py`, `services/deduplicator.py`)
+- **Embeddings:** hosted BGE-M3 (1,024-d) when `EMBEDDING_API_URL` is set; otherwise a deterministic local 1,024-d embedder from civic concepts and character n-grams.
+- **Clustering:** `HDBSCAN(metric="cosine", min_cluster_size=2, min_samples=1)` over tickets in the **same department and district within 30 days**; a member must also have cosine ≥ 0.78 to the new ticket. The cluster gets a master ticket and a heat count shown as "N similar merged".
+
+### 2.11 Closing the Loop (`services/resolution_integrity.py`, `api/resolution.py`)
+- **Resolution Integrity Check (`sanket-ric-v1`):** grades the officer's reply 0–100 (pass at 60). Strengths: a concrete action, a date, a number, an official or reference, photo evidence, the place. Flags: `too_short`, `generic_only`, `promise_not_done`, `copy_paste` (5-gram character Jaccard ≥ 0.75 with digits folded, against replies on other complaints), `off_topic` (Sentinel reads the reply as another department's work at ≥ 0.60), `no_overlap`. A flagged reply needs an audited acknowledgement.
+- **Lifecycle:** `auto_routed | overridden | reopened` → `resolved` (awaiting citizen) → `closed` when the citizen confirms, or `reopened` with a reason. Exactly one function sets `closed`, called only from citizen feedback; a test parses the source to enforce it.
+- **`/track/{ticket}`:** public and PII-free: stage in Hindi and English, timeline, SLA due date and overdue flag, the department's reply. Citizen comments are redacted.
+
+### 2.12 Storage (`models/`, `migrations/versions/0001…0008`)
+- `grievances`, `grievance_field_confidence`, `audit_log` (append-only: SQLAlchemy `before_update/before_delete` guard **and** PostgreSQL trigger `trg_audit_log_append_only`), `grievance_embeddings` (`vector(1024)`), `duplicate_clusters` + members, `grievance_resolutions`, `domain_configs`, `eval_gold_cases`, `eval_runs` (+ `extra_metrics` JSON), `ai_call_traces`, reference `departments`, `districts`, `blocks`.
+- `audit_log` columns: `grievance_id`, `action`, `actor`, `model_version`, `confidence_at_action`, `reason`, `created_at`.
+- Intake currently runs the AI steps in FastAPI background tasks; Redis is provisioned in `docker-compose.yml` for a worker queue at scale.
+
+### 2.13 Officer Dashboard and Citizen Page (React + Vite + react-router, Leaflet, Recharts)
+- `/intake` with a live triage panel (department bars, gate meter, district, urgency, PII count, evidence chips, injection alert); `/dashboard` queue with abstained-first and the disposal-quality panel; `/dashboard/:id` with the second-key explanation, override (mandatory reason) and the close-the-loop panel; `/heatmap` (75-district choropleth, spikes, backlog, cost meter); `/briefing` (Hindi *Dainik Samiksha*, every number checked against SQL facts, template fallback); `/eval`; `/admin/domain`; public `/track`.
+
+### 2.14 Domain Adapter (`config/domains/*.yaml`, `services/domain_loader.py`)
+Validated by Pydantic, stored in `domain_configs`, activated live from `/admin/domain`. Switching retrains Sentinel automatically.
+
 ```yaml
-domain_id: up_1076
-display_name: "CM Helpline 1076 — Jansunwai"
-default_language: hi
-abstention_threshold:
-  overall: 0.78
-  department: 0.80
-  geography: 0.75
-geography_scheme: up_lgd_district_block
+domain_name: jansunwai_1076
+display_name: "CM Helpline 1076 — Jansunwai UP"
+abstention_threshold: 0.78
+confidence_aggregation: min_dept_category_district
+dual_key_verification: true
+spike_detection: { window_hours: 48, min_count: 10 }
 departments:
   - code: JAL_NIGAM
-    name: "UP Jal Nigam / Rural Water Supply"
-    sla_hours_default: 72
-    keywords_hint: ["handpump", "paani", "nal", "waterlogging", "pipeline"]
-  - code: PWD_ROADS
-    name: "Public Works Department (PWD)"
-    sla_hours_default: 120
-    keywords_hint: ["sadak", "gaddha", "road", "bridge", "pul"]
-  - code: UPPCL_POWER
-    name: "UP Power Corporation (UPPCL)"
-    sla_hours_default: 24
-    keywords_hint: ["bijli", "transformer", "taar", "meter", "outage"]
-  - code: WCD_ANGANWADI
-    name: "Women & Child Development (ICDS)"
-    sla_hours_default: 96
-    keywords_hint: ["anganwadi", "poshan", "building", "kendra"]
-  - code: HEALTH_CMO
-    name: "Medical & Health Services"
-    sla_hours_default: 24
-    keywords_hint: ["hospital", "dawai", "doctor", "PHC", "dengue"]
-  - code: NAGAR_NIGAM
-    name: "Urban Development / Nagar Nigam"
-    sla_hours_default: 48
-    keywords_hint: ["kachra", "naali", "safai", "streetlight", "drain"]
+    name: "UP Jal Nigam / Water Supply"
+    default_sla_days: 3
+    default_urgency_prior: 2
+    categories: ["Water Supply", "Handpump Repair", "Contaminated Water", "Pipeline Leakage", "Drainage"]
+    examples:                     # train the offline Sentinel; written apart from the gold set
+      Handpump Repair:
+        - "गांव का इकलौता इंडिया मार्क हैंडपंप खराब है, मिस्त्री नहीं आया"
+        - "टोला वाला चापाकल महीना भर से बेकार पड़ल बा, मिस्त्री ना आइल"
+        - "Public hand pump handle is broken and nobody has come to repair it"
+  # … PWD_ROADS, UPPCL_POWER, HEALTH_CMO, EDUCATION_BSA, REVENUE_DM (6 departments, 26 categories)
 ```
 
-#### Example YAML 2: `adapters/up_tourism.yaml` (UP Tourism Feedback & Assistance)
-```yaml
-domain_id: up_tourism
-display_name: "UP Tourism — Pilgrim & Heritage Grievance Engine"
-default_language: hi
-abstention_threshold:
-  overall: 0.75
-  department: 0.78
-  geography: 0.70
-geography_scheme: up_tourism_circuits
-departments:
-  - code: HERITAGE_MAINT
-    name: "Heritage Site & Monument Maintenance"
-    sla_hours_default: 48
-    keywords_hint: ["ghat", "mandir", "fort", "cleanliness", "signage"]
-  - code: TOURIST_POLICE
-    name: "Tourist Safety & Police Assistance"
-    sla_hours_default: 4
-    keywords_hint: ["tout", "harassment", "theft", "scam", "security"]
-  - code: TRANSPORT_SHUTTLE
-    name: "E-Bus, Parking & Last-Mile Transit"
-    sla_hours_default: 24
-    keywords_hint: ["shuttle", "e-rickshaw", "parking", "overcharging"]
-  - code: ACCOMMODATION_REG
-    name: "Dharamshala, Homestay & Hotel Licensing"
-    sla_hours_default: 72
-    keywords_hint: ["hotel", "booking", "homestay", "hygiene", "tariff"]
-```
+`up_tourism.yaml` uses the same shape with threshold 0.75 and departments `TOURIST_FACILITIES`,
+`HERITAGE_MAINT`, `GUIDE_OPERATORS`, `TOURIST_SAFETY`, `HOSPITALITY_STD`, `TRANSPORT_ACCESS`.
 
-### 2.11 Eval Harness (`pytest` + Langfuse)
-- **What it does:** Runs all 150 gold-labelled cases through the live pipeline, compares outputs against expected labels, logs every LLM span and ₹ cost to Langfuse, and renders the live Eval Scorecard in the dashboard.
+### 2.15 Evaluation Harness (`services/eval_harness.py`, `scripts/stress_eval.py`)
+Runs the 150-case gold set through the production engines (LLM + dual-key, or Sentinel when no LLM key)
+and stores top-1/top-3, coverage at ≥ 95% precision, ECE + reliability bins, risk-coverage, urgency MAE,
+cluster purity, p95 latency, ₹/1,000, per-language and per-district slices, dual-key statistics, and the
+52-case adversarial stress summary with the keyword baseline alongside. Details in `03_eval_plan.md`.
 
 ---
 
-## 3. Data Flow Narrative (3 Complete Examples)
+## 3. Data Flow Narrative (3 Examples, outputs from the running system)
 
-### Example A: Hindi Text Input
-> **Input:** *"CM sahib ward 12 ka handpump 3 mahine se kharab hai, log ganda paani peene ko majboor hain."* (Lucknow district)
+### Example A: Hinglish text
+> *"CM sahib ward 12 ka handpump 3 mahine se kharab hai, log ganda paani peene ko majboor hain. Lucknow"*
 
-1. **Intake:** Text detector identifies Devanagari/Latin Hindi (`detected_language: "hi"`).
-2. **PII Redactor:** Scans string; no phone, Aadhaar, or personal name found (`0 redactions`).
-3. **LLM Canonicaliser:** Extracts `department_code: "JAL_NIGAM"`, `district_lgd_code: 157` (Lucknow), `ward_or_village: "Ward 12"`, duration cue `"3 months"`. Confidence: `department=0.94`, `district=0.91`, `overall=0.92`.
-4. **Deduplicator:** `BGE-M3` vector matches 46 existing Ward 12 handpump complaints within 14 days (cosine `0.89`). `HDBSCAN` assigns `master_ticket_id: "TKT-LKO-0041"` and increments `cluster_heat_score` to `47`.
-5. **Urgency + SLA:** `LightGBM` scores `urgency=4` (chronic 3-month duration + drinking water risk + high cluster heat), `estimated_sla_hours=48`.
-6. **Router & Audit:** Confidence (`0.92 >= 0.78`) passes gate → `MERGED_DUPLICATE` & auto-routed to Lucknow Jal Nigam Nodal Officer. Audit log records written reason: *"Drinking water handpump failure in Ward 12 persisting 3 months; merged with 46 nearby reports."*
+1. **Intake + PII:** script detected; nothing to redact.
+2. **Classification:** JAL_NIGAM / Handpump Repair (Sentinel p = 1.00); district Lucknow, named in text (0.95).
+3. **Urgency:** U4, SLA 2 days; signals `ganda paani`, `handpump`, `3 mahine`.
+4. **Gate:** weakest critical field 0.95 ≥ 0.78 → **auto-routed**, with that reason in the audit log.
+5. **Dedup:** compared with Lucknow Jal Nigam tickets from the last 30 days. The seeded Ward 12 handpump cluster ("47 similar merged") shows the result at scale and drives the Lucknow spike alert.
 
-### Example B: 30-Second Awadhi Voice Note
-> **Input:** 30s `.ogg` audio: *"Bhaiya hamre Sultanpur ke Kurebhar block ma sadak poori tarah toot gayi ba, barsaat ma paani bhar jaat hai, gaadi nikalat nahi."*
+### Example B: Awadhi voice note (shown here as its transcript)
+> *"Bhaiya hamre Sultanpur ke Kurebhar block ma sadak poori tarah toot gayi ba, barsaat ma paani bhar jaat hai, gaadi nikalat nahi"*
 
-1. **Intake (ASR + Normalizer):** Whisper/IndicConformer transcribes Awadhi speech; dialect normalizer maps *"toot gayi ba / nikalat nahi"* to standard Hindi while preserving *"Sultanpur"* and *"Kurebhar"*.
-2. **PII Redactor:** Strips any spoken phone number if present; passes clean transcript forward.
-3. **LLM Canonicaliser:** Maps `district_name: "Sultanpur"` (`LGD: 179`), `block_name: "Kurebhar"` (`LGD: 1842`), `department_code: "PWD_ROADS"` (`confidence=0.87`), `category: "Road Damage & Waterlogging"`.
-4. **Deduplicator:** No prior cluster in Kurebhar within 14 days → creates new master ticket.
-5. **Urgency + SLA:** `LightGBM` assigns `urgency=3`, `estimated_sla_hours=120`.
-6. **Router & Audit:** `overall_confidence=0.84 >= 0.78` → `AUTO_ROUTED` to PWD Sultanpur (Kurebhar Block). Both `raw_transcript` and `normalized_text` are linked in the audit trail.
+1. **ASR + normaliser** (with keys) produce the transcript; PII redaction runs on it.
+2. **Classification:** PWD_ROADS / Road Damage (p = 0.95; category 0.89); district Sultanpur (0.95), block Kurebhar.
+3. **Urgency:** U3, SLA 5 days; signal `sadak`.
+4. **Gate:** weakest field (category 0.89) ≥ 0.78 → **auto-routed**; the ASR confidence also joins the `min()`.
 
-### Example C: Photo of Unfinished Anganwadi Building
-> **Input:** Citizen uploads `.jpg` of an incomplete brick structure with a faded wall sign *"Anganwadi Kendra — Ward 12"* and short caption *"2 saal se adhoora pada hai"*.
+### Example C: Photo of an unfinished Anganwadi building
+> Photo with tags `unfinished_construction`, `no_roof` and signage *"Anganwadi Kendra — Ward 12"*; caption *"2 saal se adhoora pada hai"*.
 
-1. **Intake (Vision LLM):** `Qwen2.5-VL` outputs tags `["unfinished_construction", "no_roof", "exposed_brickwork"]` and OCR text `["Anganwadi Kendra", "Ward 12"]`.
-2. **PII Redactor:** Redacts caption text; strips EXIF GPS/device metadata from image before storage (retaining only ward-level location if consented).
-3. **LLM Canonicaliser:** Fuses visual tags + caption → `department_code: "WCD_ANGANWADI"`, `category: "Incomplete Infrastructure"`, `ward_or_village: "Ward 12"`. However, district is missing from both caption and photo → `confidence.district = 0.42`, `overall_confidence = 0.61`.
-4. **Router & Abstention Gate:** Because `overall_confidence (0.61) < 0.78`, SANKET **abstains** (`ABSTAINED_HUMAN_REVIEW`) with `abstention_reason: "Department identified as WCD (0.91), but District LGD code could not be verified from photo/caption."`
-5. **Officer Queue:** Ticket appears at top of human review queue with the photo, visual tags, and pre-selected `WCD_ANGANWADI` suggestion—saving the operator 80% of triage effort while preventing a wrong-district misroute.
+1. **Vision:** EXIF stripped, tags and signage extracted (with a vision key).
+2. **Classification:** EDUCATION_BSA / Anganwadi Building (p = 1.00).
+3. **Gate:** no district in caption or photo → district confidence 0.00 < 0.78 → **human review**, reason *"no district named"*.
+4. **Officer:** sees the photo, tags and the pre-filled department and category; adds the district; the override is audited with a mandatory reason.
+
+### After routing (any example)
+The officer writes what was done. *"शिकायत का निस्तारण कर दिया गया है"* scores 0 (too short, stock phrase, copy-paste) and cannot be sent without an acknowledgement; *"दिनांक 06/12 को अवर अभियंता ने वार्ड 9 का निरीक्षण कर हैंडपंप का सिलेंडर और 2 पाइप बदलकर चालू कराया। फोटो संलग्न।"* scores 100. The citizen sees it on `/track` and confirms (closed) or reopens.
 
 ---
 
-## 4. Scalability Design (5 Districts → 75 Districts)
+## 4. Scalability Design
 
-Scaling SANKET from the 5-district MVP to all **75 districts and 826 blocks of Uttar Pradesh** requires **zero architectural or code changes**:
-1. **LGD Lookup Expansion:** Load all 75 districts and 826 blocks into the `up_lgd_district_block` reference table and YAML config.
-2. **Partitioned `pgvector` Indexes:** Partition `grievances` by `district_lgd_code` and `created_at` (monthly) with `HNSW` vector indexes so nearest-neighbor dedup stays `< 25ms` even at 1M+ rows.
-3. **Horizontal Worker Scaling:** Redis intake queues decouple ASR/Vision GPU workers from fast CPU/API canonicalization workers.
+All 75 districts are already seeded with GeoJSON and the gazetteer. The remaining steps to statewide production:
+1. **Real LGD codes** for all districts and blocks (current codes are placeholders), and the full block list for the gazetteer.
+2. **Planned, not yet built:** monthly partitions of `grievances` by `created_at`, and an HNSW index on `grievance_embeddings` once volume needs it (today's dedup query is already scoped to one department + district + 30 days).
+3. **Workers:** move background AI steps to a Redis queue so ASR/vision workers scale separately from the API.
+4. **CPU-only second key:** Sentinel trains in about a second and classifies in milliseconds, so the offline path needs no GPU.
 
-### Cost Projection at 1 Lakh (100,000) Complaints / Month
-- **Assumptions:** 70% text, 20% voice (avg 25s), 10% image; compact prompt (`~650` input tokens, `~220` output tokens); `BGE-M3` & `LightGBM` hosted on single GPU/CPU node.
-- **Estimated Inference Cost:** ~₹35–₹45 per 1,000 complaints → **₹3,500–₹4,500 per month** for 100,000 complaints (under ₹0.05 per grievance), compared to tens of lakhs in manual operator rework.
+### Cost estimate at 1 lakh (100,000) complaints / month
+Computed from the cost meter's own price table (`core/tracing.py`, ₹85/USD), assuming 70% text, 20% voice
+(about 25 s), 10% photo, and ~650 input / ~220 output tokens per LLM call:
+
+| Item | Per 1,000 complaints |
+|---|---|
+| LLM canonicalisation (gpt-4o-mini class), all 1,000 | ≈ ₹19.5 |
+| Whisper ASR, 200 clips | ≈ ₹42.5 |
+| Vision tagging, 100 photos | ≈ ₹4 |
+| Sentinel, gazetteer, urgency, redaction | ₹0 |
+| **Total** | **≈ ₹66** → about ₹6,600 / month |
+
+Self-hosting ASR (IndicConformer) removes most of the voice cost. In offline mode classification is ₹0.
+The live cost meter on `/heatmap` and `/eval` reports the real figure from per-call token counts.
 
 ---
 
 ## 5. Built vs. Needs Department Partnership
 
-| Component | Status in 24h MVP | What Is Needed for Production |
+| Component | Status | What Is Needed for Production |
 | :--- | :--- | :--- |
-| Multimodal Intake (Text, Awadhi Voice, Photo) | **Built & Live** | Scale GPU ASR workers for peak 1076 call bursts |
-| PII Redactor & Immutable Audit Log | **Built & Live** | Security audit by CERT-In / UPSDC compliance team |
-| `GrievanceObject` Canonicaliser & LGD Mapper | **Built (5 districts, 6 depts)** | Full 75-district / 826-block LGD table & all Jansunwai depts |
-| `BGE-M3` + `HDBSCAN` Deduplicator | **Built & Live** | Tune 14-day window per department (e.g., 48h for power, 30d for roads) |
-| `LightGBM` Urgency & SLA Model | **Built (1,500 public+synth)** | Retrain on anonymized historical 1076 resolution timestamps |
-| Officer Queue, Override, Heatmap & Hindi Brief | **Built & Live** | NIC SSO integration & live Jansunwai write-back API |
-| Zero-Code YAML Domain Adapter | **Built (1076 ↔ Tourism)** | Onboarding workshops with Health, Revenue, and Police nodal teams |
+| Text intake, PII redaction, append-only audit | **Built & live** | Security audit (CERT-In / UPSDC); separate DB role without UPDATE/DELETE |
+| Voice and photo intake | **Built**; live with provider keys, otherwise human review | ASR/vision capacity for 1076 call bursts, or self-hosted models |
+| LLM canonicaliser + dual-key + offline Sentinel | **Built & live** (offline mode in the demo without a key) | LLM provider agreement; dual-key numbers on real tickets |
+| Prompt-injection guard | **Built & live** | Red-team review; extend the pattern list from real traffic |
+| Gazetteer (75 districts) | **Built** with placeholder LGD codes | Real LGD codes and full block lists |
+| Urgency / SLA | **Built (rules)** | Learned model on anonymised 1076 resolution timestamps |
+| Deduplication (embeddings + HDBSCAN) | **Built & live** | Hosted BGE-M3; tune the 30-day window per department |
+| Resolution integrity, `/track`, citizen confirm/reopen | **Built & live** | OTP to the registered mobile; SMS/IVR notices; reopen escalation matrix |
+| Dashboard, heatmap, Hindi briefing, eval, cost meter | **Built & live** | NIC SSO; Jansunwai write-back API |
+| YAML domain adapter | **Built (1076 ↔ Tourism live switch)** | Onboarding workshops with each department's nodal team |

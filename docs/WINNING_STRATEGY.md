@@ -55,7 +55,7 @@ Two rounds of work turned its weak spots into the pitch:
 
 ### Verification status
 
-- **Backend: `npm test` → 123 passed** (plus the frontend typecheck). Frontend build ✅.
+- **Backend: `npm test` → 124 passed** (plus the frontend typecheck). Frontend build ✅.
 - Live end-to-end smoke test passed: intake → triage (PII redacted) → override → integrity check →
   422 without acknowledgement → resolve → `/track` in Hindi → reopen with redacted comment →
   resolve → citizen confirms → closed → full audit sequence; injection preview → human review.
@@ -122,7 +122,7 @@ Spare 20 s? `/admin/domain` → switch to UP Tourism: *"A new department is a YA
 | AI is central, not decorative | Two complementary models, calibration measured, stress set, live explanations, Sentinel reads officer replies too |
 | Technical depth | Phonetic script bridge, temperature scaling on out-of-fold logits, occlusion attribution, dual-key gate, pgvector + HDBSCAN, 5-gram copy-paste detection |
 | Responsible AI | PII redaction before any model, two-key routing, abstention, injection shield, citizen-only closure (AST-enforced), append-only audit |
-| Robustness / production thinking | Offline fallback, migrations, cost meter, 123 tests, adversarial evaluation |
+| Robustness / production thinking | Offline fallback, migrations, cost meter, 124 tests, adversarial evaluation |
 | Scalability / reuse | YAML adapters with self-training examples; Tourism switch live |
 | Citizen impact | `/track` in Hindi, confirm or reopen with reasons, no PII on public pages |
 
@@ -130,7 +130,7 @@ Spare 20 s? `/admin/domain` → switch to UP Tourism: *"A new department is a YA
 
 ## 5. Checklist before judging (in order)
 
-1. `npm test` → 123 passed. On a Windows machine with Smart App Control, see
+1. `npm test` → 124 passed. On a Windows machine with Smart App Control, see
    [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the workarounds.
 2. `npm start -- --seed`. Check `/eval` (stress card visible) and the dashboard's
    disposal-quality panel.
@@ -138,7 +138,7 @@ Spare 20 s? `/admin/domain` → switch to UP Tourism: *"A new department is a YA
    "LLM right when vetoed".
 4. **Prepare demo tickets:** one with a dual-key veto, one routed ticket for the resolve → `/track`
    → reopen moment. Write the ticket IDs on paper.
-5. **Fix pitch-document drift** (judges compare docs with code):
+5. ~~**Fix pitch-document drift**~~ **Done 8 Dec 2026:** `01`–`07` rewritten against the code and the measured numbers. Was:
    - `01_one_pager.md` §5 and `02_architecture.md` §2.6: urgency is rule-based, not LightGBM.
    - `02_architecture.md` §2.3: redaction is regex + context + gazetteer (no spaCy/Presidio).
    - `02_architecture.md` §2.10: taxonomy is `EDUCATION_BSA` / `REVENUE_DM`.

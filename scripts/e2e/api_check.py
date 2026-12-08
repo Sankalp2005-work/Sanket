@@ -13,6 +13,8 @@ Usage (API running):  cd backend; .venv/Scripts/python ../scripts/e2e/api_check.
 import io, json, struct, sys, time, urllib.error, urllib.request, uuid, wave
 from datetime import datetime, timedelta, timezone
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+
 B = "http://127.0.0.1:8001"
 RESULTS = []
 IDS = {}

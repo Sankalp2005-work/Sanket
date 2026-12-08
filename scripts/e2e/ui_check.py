@@ -15,6 +15,8 @@ from pathlib import Path
 
 import websockets
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 WEB, API, PORT = "http://localhost:3000", "http://127.0.0.1:8001", 9333
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="sanket-ui-"))
@@ -95,8 +97,15 @@ class Page:
         return False
 
     async def shot(self, name):
-        r = await self.send("Page.captureScreenshot", format="png", captureBeyondViewport=True)
+        # Grow the window to the full page first and let charts settle: capturing beyond the
+        # viewport resizes the page mid-capture, which restarts chart animations from zero.
+        height = await self.js("Math.ceil(document.documentElement.scrollHeight)")
+        await self.send("Emulation.setDeviceMetricsOverride", width=1440, height=int(height or 1000),
+                        deviceScaleFactor=1, mobile=False)
+        await asyncio.sleep(1.8)
+        r = await self.send("Page.captureScreenshot", format="png")
         (SHOTS / f"{name}.png").write_bytes(base64.b64decode(r["data"]))
+        await self.send("Emulation.clearDeviceMetricsOverride")
 
 
 async def main():

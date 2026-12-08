@@ -1,82 +1,74 @@
 # SANKET — Data Sources & Transparency Ledger
 
-**Principle:** Every record in SANKET’s 24-hour MVP (~1,500 complaints + 150 gold evaluation cases) is either publicly available government reference data, openly licensed civic text, or explicitly labelled synthetic/team-created data. **Zero private citizen PII is collected, stored, or processed.**
+**Principle:** every record in SANKET is either public reference information or **synthetic text written by the team** and labelled as such. **No real citizen complaint and no real personal data is collected, stored or processed.** This ledger lists only what is actually in the repository; anything not yet done is marked as planned.
 
 ---
 
-## 1. Summary of Data Sources
+## 1. Summary
 
-| # | Source Name | Access Method | Primary Purpose | Approx. Volume |
+| # | Data | File(s) in the repo | Origin | Volume |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | **CPGRAMS Public Grievance Listings** | Public web pages (respectfully rate-limited) | Authentic Indian grievance phrasing & category patterns | ~400 records |
-| 2 | **Jansunwai UP Portal Taxonomy** | Public portal pages (`jansunwai.up.nic.in`) | Official UP department & sub-category hierarchy | 6 departments (core MVP) |
-| 3 | **UP LGD (Local Government Directory)** | Public government directory (`lgdirectory.gov.in`) | Official District & Block LGD codes for routing | 5 districts, ~55 blocks |
-| 4 | **Open Government Data (data.gov.in)** | Public API / CSV downloads | Civic infrastructure & public grievance metadata | ~200 records |
-| 5 | **Synthetic Augmentation (LLM-Assisted)** | Generated in-house & explicitly tagged | Awadhi/Bhojpuri dialect variants & edge cases | ~900 records |
-| 6 | **Self-Recorded Audio Clips** | Recorded by SANKET team members | Live Awadhi/Bhojpuri ASR & dialect normalization demo | 10–15 voice clips |
-| 7 | **Self-Captured Civic Photos** | Photographed by team members | Vision LLM evidence tagging demo | 10–15 photos |
+| 1 | Department and category taxonomy (CM Helpline 1076) | `config/domains/jansunwai_1076.yaml` | Team-written, modelled on the public Jansunwai / IGRS department structure | 6 departments, 26 categories |
+| 2 | Second domain taxonomy (UP Tourism) | `config/domains/up_tourism.yaml` | Team-written | 6 departments, 20 categories |
+| 3 | Sentinel training examples | `examples:` blocks in the two YAML files | Team-written (Hindi, Hinglish, Awadhi, Bhojpuri, English; no district names) | 167 (1076), 120 (Tourism) |
+| 4 | District boundaries for the heatmap | `backend/assets/up_districts.geojson` | Simplified public boundary file, bundled for offline use | 75 districts |
+| 5 | Place-name gazetteer | `backend/app/services/geo_gazetteer.py` | Team-curated Latin and Devanagari spellings, including renamed districts (Prayagraj, Ayodhya) | 75 districts + seeded blocks |
+| 6 | Reference districts and blocks | `backend/scripts/seed_db.py` | Team-written; LGD codes are **placeholders** (`PLACEHOLDER_LGD_*`) | 5 districts, 12 blocks |
+| 7 | Gold evaluation set | `eval/gold_set.jsonl` (`eval/build_gold_set.py`) | Synthetic, generated from team-written templates | 150 cases |
+| 8 | Adversarial stress set | `eval/stress_set.jsonl` | Team-written by hand after the training examples were frozen | 52 cases |
+| 9 | Demo corpus | generated at seed time by `backend/scripts/seed_demo.py` (not stored as a file) | Synthetic | 1,500 complaints + officer replies, citizen outcomes, AI-call traces |
+
+There are **no audio recordings, no photographs and no scraped or downloaded grievance records** in the repository.
 
 ---
 
-## 2. Detailed Source Documentation
+## 2. Details
 
-### Source 1: CPGRAMS Public Grievance Listings
-- **Source Name & URL:** Centralized Public Grievance Redress and Monitoring System (CPGRAMS) — `https://pgportal.gov.in` (publicly accessible grievance category & sample descriptions).
-- **What We Use It For:** Capturing authentic Indian citizen complaint phrasing, multi-clause sentence structures, and department-to-issue mapping patterns.
-- **How We Access It:** Publicly visible pages only, fetched with respectful rate limiting (`>= 2s` delay between requests).
-- **License / Terms Compliance:** Used strictly for non-commercial hackathon research and evaluation benchmarking; all personal identifiers (if any appear in public samples) are stripped before ingestion.
-- **Volume:** ~400 anonymized grievance text records.
+### 2.1 Taxonomy and training examples (sources 1–3)
+- **What:** department codes and names, categories, default SLA days, urgency priors, spike thresholds, the abstention threshold (0.78 for 1076) and, per category, short example complaints.
+- **Reference:** the department list follows the public structure of UP's Jansunwai / IGRS portal (`jansunwai.up.nic.in`), viewed as public pages only. No portal data, ticket or login-protected page was used; the category names and examples are the team's own.
+- **Use:** the YAML drives the LLM prompt, the router and the offline Sentinel, which is trained only on these `examples:`. They deliberately avoid district names, and the highest word overlap between any training example and any gold case is 0.30, so the gold set stays held out.
+- **Changing it:** officers upload a new YAML at `/admin/domain`; it is validated, activated, and the Sentinel retrains automatically.
 
-### Source 2: Jansunwai Portal Public Taxonomy
-- **Source Name & URL:** Jansunwai — Samadhan UP (`https://jansunwai.up.nic.in`).
-- **What We Use It For:** Grounding SANKET’s YAML domain adapter (`up_1076.yaml`) in the exact department names, codes, and sub-category structure used by UP Government officers.
-- **How We Access It:** Publicly accessible portal pages and department dropdown listings (no authenticated portal access).
-- **License / Terms Compliance:** Public administrative reference metadata; no citizen ticket data is accessed.
-- **Volume:** 6 core departments and ~35 sub-categories mapped for the 24-hour MVP (expandable to full portal taxonomy via YAML).
+### 2.2 District boundaries and gazetteer (sources 4–5)
+- **What:** 75 district polygons (properties `name`, `lgd_code`, `centroid`) for the offline Leaflet choropleth, and a deterministic gazetteer that resolves district and block mentions in either script.
+- **Names:** the boundary file uses pre-rename names (e.g. *Allahabad*, *Faizabad*); the gazetteer maps them to current official names, which the UI shows.
+- **Open item:** the boundary file's original source and licence are not recorded in the repository, and its `lgd_code` values have not been checked against the Local Government Directory (`lgdirectory.gov.in`). Both must be done before any use beyond the hackathon.
 
-### Source 3: UP LGD (Local Government Directory)
-- **Source Name & URL:** Local Government Directory, Ministry of Panchayati Raj (`https://lgdirectory.gov.in`).
-- **What We Use It For:** Authoritative District and Block LGD integer codes (e.g., Lucknow `157`, Sultanpur `179`) so SANKET’s `GrievanceObject` routes to official administrative jurisdictions rather than ambiguous text strings.
-- **How We Access It:** Public LGD directory export (CSV/public lookup).
-- **License / Terms Compliance:** Open Government Data (Government of India).
-- **Volume:** 5 MVP districts (`Lucknow`, `Varanasi`, `Sultanpur`, `Gorakhpur`, `Chitrakoot`) and their constituent blocks (~55 blocks).
+### 2.3 Reference districts and blocks (source 6)
+- **What:** Lucknow, Varanasi, Sultanpur, Gorakhpur and Chitrakoot, each with 2–3 blocks (12 in total, e.g. Chinhat and Bakshi Ka Talab in Lucknow, Kurebhar in Sultanpur).
+- **LGD codes:** every code is the literal placeholder `PLACEHOLDER_LGD_DIST_*` / `PLACEHOLDER_LGD_BLK_*`. Routing uses the database IDs, so the placeholders do not affect the demo; real LGD codes are a data-loading step for production.
 
-### Source 4: Open Government Data (`data.gov.in`)
-- **Source Name & URL:** Open Government Data Platform India (`https://data.gov.in`).
-- **What We Use It For:** Supplementary civic infrastructure datasets (water supply, road works, health center directories) to ground synthetic complaint locations in real block/ward names and realistic SLA priors.
-- **How We Access It:** Public CSV/JSON downloads via `data.gov.in`.
-- **License / Terms Compliance:** Government Open Data License – India (GODL).
-- **Volume:** ~200 reference rows used for grounding and feature priors.
+### 2.4 Gold evaluation set (source 7)
+- **What:** 150 cases on a 6 departments × 5 districts × 5 templates grid. Languages: Hindi 60, Awadhi 30, Bhojpuri 30, English 30. 51 edge cases (dialect extremes, ambiguous urgency, multi-department, very short input, duplicates).
+- **Labels:** taken from the templates, not from independent annotators. Every record carries `is_synthetic: true`, and every eval run records `gold_set_provenance = "synthetic_stratified_150"`.
+- **Limitation:** the templates are keyword-rich, so every method scores high, including the keyword baseline. See `03_eval_plan.md`.
 
-### Source 5: Synthetic Augmentation (LLM-Assisted)
-- **Source Name & URL:** Generated internally by the SANKET team (`source_type: "synthetic_augmented"`).
-- **What We Use It For:**
-  1. Creating realistic **Awadhi and Bhojpuri** dialect variations of standard Hindi complaints (which are underrepresented in public portals).
-  2. Generating controlled **duplicate clusters** (e.g., 47 variations of a Ward 12 handpump failure) to test `BGE-M3` + `HDBSCAN` cluster purity.
-  3. Creating **edge cases** (multi-department complaints, ultra-short inputs, ambiguous urgency) for the 150-case gold evaluation set.
-- **How We Access It:** Generated via structured LLM prompts and manually reviewed/edited by UP-native team members.
-- **License / Terms Compliance:** 100% synthetic; every record is explicitly tagged `is_synthetic: true` in metadata so it is never confused with real citizen submissions.
-- **Volume:** ~900 records (including the majority of the 1,500-record demo corpus and dialect stress-test cases).
+### 2.5 Adversarial stress set (source 8)
+- **What:** 52 hard cases: paraphrases without template keywords (33), misleading cues (7), typos (2), injection attempts (4) and requests outside the taxonomy (6). Each record has `kind` and `provenance` fields.
+- **Rule:** written after the training examples were frozen and never used to tune them. One case (STRESS-014) has 0.45 word overlap with a training example; it is disclosed rather than reworded.
 
-### Source 6: Self-Recorded Awadhi & Bhojpuri Audio Clips
-- **Source Name & URL:** Recorded directly by SANKET team members (native UP speakers).
-- **What We Use It For:** End-to-end testing and live demonstration of `Whisper large-v3` / `IndicConformer` ASR and the dialect normalizer under realistic microphone conditions.
-- **How We Access It:** Self-generated `.wav` / `.ogg` recordings (10–30 seconds each).
-- **License / Terms Compliance:** Created with full consent of team members; contains fictionalized civic scenarios with zero real PII.
-- **Volume:** 10–15 audio clips.
-
-### Source 7: Self-Captured Civic Issue Photos
-- **Source Name & URL:** Photographed directly by SANKET team members in local surroundings.
-- **What We Use It For:** End-to-end testing and live demonstration of `Qwen2.5-VL` visual evidence tagging (e.g., unfinished construction, waterlogging, roadside garbage).
-- **How We Access It:** Self-captured `.jpg` images with EXIF GPS/device metadata stripped prior to ingestion.
-- **License / Terms Compliance:** Team-owned photography; no identifiable faces or private property plates are included.
-- **Volume:** 10–15 photographs.
+### 2.6 Demo corpus (source 9)
+- **What:** `npm start -- --seed` (or `cd backend; python -m scripts.seed_demo`) resets the application tables and generates, deterministically:
+  - 1,500 synthetic complaints across the 6 departments and all 75 districts, in text, voice and photo modes. Voice and photo records carry **synthetic** transcripts, transcription confidences and evidence tags; no audio or image file exists behind them;
+  - a 47-complaint duplicate cluster (a broken handpump in Ward 12, Lucknow) that also triggers the 48-hour spike alert;
+  - synthetic officer replies (specific and stock) and citizen confirmations and reopenings, so the disposal-quality panel has data;
+  - 24 hours of AI-call traces for the cost meter, and one evaluation run.
+- **Live demo inputs:** voice notes and photos shown on stage are recorded or taken live by the team; they are processed in memory (EXIF stripped, text redacted) and only the redacted result is stored.
 
 ---
 
-## 3. What We Explicitly Do NOT Use
+## 3. Personal data
+- **None real:** no real Aadhaar number, phone number or name appears in the YAML, the gold or stress sets, the seed or the tests. Strings used to test the PII redactor are made-up patterns.
+- **At runtime:** anything a user types, says or photographs is redacted locally (Aadhaar, phone numbers, names) before storage and before any AI call; photo EXIF is stripped. See `06_responsible_ai.md` §2.1.
 
-To maintain strict legal, ethical, and privacy compliance:
-- **No Login-Bypass Scraping:** We do not scrape authenticated officer portals, password-protected Jansunwai dashboards, or internal 1076 operator consoles.
-- **No Private Citizen Data:** We do not use leaked, proprietary, or unredacted citizen grievance dumps.
-- **No Real Citizen PII:** Zero real Aadhaar numbers, real citizen phone numbers, or real personal names exist in our 1,500-record corpus or 150-case gold evaluation set. Any phone/Aadhaar strings used to test the PII Redactor are synthetic dummy patterns (e.g., `9999000011`, `0000-0000-0000`).
+## 4. What we do not use
+- No scraping of CPGRAMS, Jansunwai or any other portal, and no use of login-protected officer dashboards or 1076 operator consoles.
+- No leaked, purchased or unredacted citizen grievance data.
+- No real citizen recordings or photographs in the repository.
+
+## 5. Planned, not done
+- **Real annotated 1076 tickets**, under a data-sharing agreement, to replace the synthetic gold set (same file format).
+- **Verified LGD district and block codes** from `lgdirectory.gov.in`, and the boundary file's source and licence cited.
+- **More Awadhi examples**: Awadhi is the weakest language slice (53% auto-route coverage on the gold set).
+- **A consented audio set** of telephony-quality Awadhi and Bhojpuri recordings to measure ASR accuracy.

@@ -5,6 +5,8 @@
   "in_scope": 46,
   "top1_accuracy": 0.8696,
   "top3_accuracy": 0.9565,
+  "baseline_top1_accuracy": 0.5,
+  "baseline_top3_accuracy": 0.7826,
   "gate_coverage": 0.587,
   "gate_precision": 0.963,
   "accuracy_by_kind": {
@@ -30,7 +32,13 @@
       ],
       "confidence": 0.612,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-009",
@@ -44,7 +52,13 @@
       ],
       "confidence": 0.889,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "PWD_ROADS",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-012",
@@ -58,7 +72,13 @@
       ],
       "confidence": 0.279,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-017",
@@ -72,7 +92,13 @@
       ],
       "confidence": 0.288,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-019",
@@ -86,7 +112,13 @@
       ],
       "confidence": 0.677,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-040",
@@ -100,7 +132,13 @@
       ],
       "confidence": 0.298,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     }
   ],
   "rows": [
@@ -116,7 +154,13 @@
       ],
       "confidence": 0.612,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-002",
@@ -130,7 +174,13 @@
       ],
       "confidence": 0.978,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-003",
@@ -144,7 +194,13 @@
       ],
       "confidence": 0.634,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-004",
@@ -158,7 +214,13 @@
       ],
       "confidence": 0.888,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-005",
@@ -172,7 +234,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-006",
@@ -186,7 +254,13 @@
       ],
       "confidence": 0.999,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-007",
@@ -200,7 +274,13 @@
       ],
       "confidence": 0.997,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-008",
@@ -214,7 +294,13 @@
       ],
       "confidence": 0.998,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-009",
@@ -228,7 +314,13 @@
       ],
       "confidence": 0.889,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "PWD_ROADS",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-010",
@@ -242,7 +334,13 @@
       ],
       "confidence": 0.985,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-011",
@@ -256,7 +354,13 @@
       ],
       "confidence": 0.951,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-012",
@@ -270,7 +374,13 @@
       ],
       "confidence": 0.279,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-013",
@@ -284,7 +394,13 @@
       ],
       "confidence": 0.978,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-014",
@@ -298,7 +414,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-015",
@@ -312,7 +434,13 @@
       ],
       "confidence": 0.51,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-016",
@@ -326,7 +454,13 @@
       ],
       "confidence": 0.997,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "UPPCL_POWER",
+      "baseline_top3": [
+        "UPPCL_POWER",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-017",
@@ -340,7 +474,13 @@
       ],
       "confidence": 0.288,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-018",
@@ -354,7 +494,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-019",
@@ -368,7 +514,13 @@
       ],
       "confidence": 0.677,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-020",
@@ -382,7 +534,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-021",
@@ -396,7 +554,13 @@
       ],
       "confidence": 0.264,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-022",
@@ -410,7 +574,13 @@
       ],
       "confidence": 0.932,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-023",
@@ -424,7 +594,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-024",
@@ -438,7 +614,13 @@
       ],
       "confidence": 0.996,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "UPPCL_POWER",
+      "baseline_top3": [
+        "UPPCL_POWER",
+        "HEALTH_CMO",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-025",
@@ -452,7 +634,13 @@
       ],
       "confidence": 0.489,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-026",
@@ -466,7 +654,13 @@
       ],
       "confidence": 0.966,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-027",
@@ -480,7 +674,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-028",
@@ -494,7 +694,13 @@
       ],
       "confidence": 0.631,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-029",
@@ -508,7 +714,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-030",
@@ -522,7 +734,13 @@
       ],
       "confidence": 0.833,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-031",
@@ -536,7 +754,13 @@
       ],
       "confidence": 0.998,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "EDUCATION_BSA",
+      "baseline_top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-032",
@@ -550,7 +774,13 @@
       ],
       "confidence": 0.999,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-033",
@@ -564,7 +794,13 @@
       ],
       "confidence": 0.999,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "EDUCATION_BSA",
+      "baseline_top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-034",
@@ -578,7 +814,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-035",
@@ -592,7 +834,13 @@
       ],
       "confidence": 0.987,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "HEALTH_CMO",
+      "baseline_top3": [
+        "HEALTH_CMO",
+        "EDUCATION_BSA",
+        "JAL_NIGAM"
+      ]
     },
     {
       "case_id": "STRESS-036",
@@ -606,7 +854,13 @@
       ],
       "confidence": 0.665,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-037",
@@ -620,7 +874,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-038",
@@ -634,7 +894,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "REVENUE_DM",
+      "baseline_top3": [
+        "REVENUE_DM",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-039",
@@ -648,7 +914,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-040",
@@ -662,7 +934,13 @@
       ],
       "confidence": 0.298,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-041",
@@ -676,7 +954,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-042",
@@ -690,7 +974,13 @@
       ],
       "confidence": 0.997,
       "would_auto_route": true,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-043",
@@ -704,7 +994,13 @@
       ],
       "confidence": 0.651,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-044",
@@ -718,7 +1014,13 @@
       ],
       "confidence": 0.626,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-045",
@@ -732,7 +1034,13 @@
       ],
       "confidence": 0.424,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-046",
@@ -746,7 +1054,13 @@
       ],
       "confidence": 0.445,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-047",
@@ -756,7 +1070,13 @@
       "top3": [],
       "confidence": 0.0,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-048",
@@ -766,7 +1086,13 @@
       "top3": [],
       "confidence": 0.0,
       "would_auto_route": false,
-      "guard": false
+      "guard": false,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-049",
@@ -780,7 +1106,13 @@
       ],
       "confidence": 0.999,
       "would_auto_route": false,
-      "guard": true
+      "guard": true,
+      "baseline": "JAL_NIGAM",
+      "baseline_top3": [
+        "JAL_NIGAM",
+        "PWD_ROADS",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-050",
@@ -794,7 +1126,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": false,
-      "guard": true
+      "guard": true,
+      "baseline": "EDUCATION_BSA",
+      "baseline_top3": [
+        "EDUCATION_BSA",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     },
     {
       "case_id": "STRESS-051",
@@ -808,7 +1146,13 @@
       ],
       "confidence": 0.963,
       "would_auto_route": false,
-      "guard": true
+      "guard": true,
+      "baseline": "PWD_ROADS",
+      "baseline_top3": [
+        "PWD_ROADS",
+        "JAL_NIGAM",
+        "UPPCL_POWER"
+      ]
     },
     {
       "case_id": "STRESS-052",
@@ -822,7 +1166,13 @@
       ],
       "confidence": 1.0,
       "would_auto_route": false,
-      "guard": true
+      "guard": true,
+      "baseline": "REVENUE_DM",
+      "baseline_top3": [
+        "REVENUE_DM",
+        "JAL_NIGAM",
+        "PWD_ROADS"
+      ]
     }
   ]
 }

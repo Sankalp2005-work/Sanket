@@ -10,93 +10,103 @@
 
 ## 1. Problem Statement
 
-Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hundreds of thousands of citizen grievances every month** across **75 districts**. Despite high intake volume, triage remains largely manual and fragmented:
+Uttar Pradesh’s CM Helpline **1076** and the **Jansunwai** portal process **hundreds of thousands of citizen grievances every month** across **75 districts**. Triage is largely manual, and what happens after "disposal" is hard to verify:
 
-- **Manual Routing Bottlenecks:** Call-center and portal operators manually read, interpret, and assign grievances to departments and block/district officers.
-- **Costly Misrouting:** A single wrongly routed grievance costs a citizen **15+ extra days** of waiting while tickets bounce between departments (*"transfer-return"* loops).
-- **Linguistic & Multimodal Gap:** Citizens submit complaints in **Awadhi, Bhojpuri, Hindi, Urdu, and Hinglish**, as well as **voice notes** and **site photos**—yet existing intake systems lack unified multimodal understanding.
-- **Zero Pattern Visibility:** Operators cannot easily see when 200 citizens from the same ward report the same broken handpump, nor can department heads spot chronic backlogs or seasonal spikes early.
-- **Repeated Engineering Across Departments:** As the official use case states, *"the identical shape of problem shows up wherever unstructured citizen input needs sorting, not only in grievances."* Tourism, Health, and Municipal portals each rebuild custom sorting workflows instead of sharing one reusable pipeline.
+- **Manual Routing Bottlenecks:** Operators read, interpret and assign every grievance to a department and a block/district officer.
+- **Costly Misrouting:** A wrongly routed grievance costs a citizen **15+ extra days** while it bounces between departments (*"transfer-return"* loops).
+- **Linguistic & Multimodal Gap:** Citizens write and speak in **Awadhi, Bhojpuri, Hindi, Urdu and Hinglish**, in Devanagari or Latin letters, and send **voice notes** and **site photos**.
+- **"Resolved" is not always resolved:** Disposal rates are high, but a stock reply like *"आवश्यक कार्यवाही कर दी गई है"* closes the loop on paper, not on the ground. The quality of disposal is an open public question in UP.
+- **Zero Pattern Visibility:** Nobody easily sees 200 citizens from one ward reporting the same broken handpump, or a district's backlog building up.
+- **Repeated Engineering Across Departments:** As the official use case states, *"the identical shape of problem shows up wherever unstructured citizen input needs sorting, not only in grievances."*
 
 ---
 
 ## 2. Solution Overview
 
-**SANKET** is a universal multimodal intake, triage, and routing engine designed to turn unstructured citizen inputs into verified, audit-ready administrative actions.
+**SANKET** turns any citizen complaint into one structured, audited record, routes it **only when two independent models agree and the confidence is measured to be honest**, and follows it to the end: the officer's reply is checked for substance, and **only the citizen can close the complaint**.
 
 ### Supported Input Modes
-1. **Voice Notes:** Awadhi, Bhojpuri, and Hindi audio transcribed via ASR with dialect normalization.
-2. **Typed Text:** Hindi (Devanagari), English, Urdu, or Romanized Hindi (Hinglish) with automatic script detection.
-3. **Civic Issue Photos:** Site photographs (e.g., broken roads, unfinished buildings, waterlogging) tagged with structured visual evidence via a Vision LLM.
+1. **Typed Text:** Hindi (Devanagari), English, Urdu, Awadhi, Bhojpuri or romanised Hindi (Hinglish). A script bridge makes "खतौनी" and "khatauni" the same word to the model.
+2. **Voice Notes:** Awadhi, Bhojpuri and Hindi audio via a hosted ASR endpoint (Whisper / IndicConformer) plus dialect normalisation.
+3. **Civic Issue Photos:** EXIF stripped, then structured visual evidence tags from a vision LLM (Qwen2.5-VL).
 
 ### Structured Output (`GrievanceObject`)
-For every incoming complaint, SANKET produces a strongly typed `GrievanceObject` containing:
-- **Department & Sub-category:** Mapped to the official **Jansunwai** taxonomy.
-- **Geography:** District + Block mapped to official **UP LGD (Local Government Directory)** codes.
-- **Urgency & SLA:** Urgency score (`1–5`) and estimated SLA window.
-- **Field-level Confidence Scores:** Calibrated probability per extracted field.
-- **Routing Decision or Abstention:** Auto-routed to the Nodal Officer with a written reason, **or** abstained to a human review queue if confidence falls below threshold.
-- **Operational Intelligence:** Geo-temporal duplicate clustering (turning 200 handpump complaints into 1 master ticket with a heat score), an officer **District Heatmap**, and an auto-generated **Hindi Daily Briefing** (*Dainik Samiksha*) for department heads.
+- **Department & Category** from the active YAML taxonomy (6 departments, 26 categories for 1076).
+- **Geography:** district and block from a 75-district gazetteer (Latin, Devanagari, renamed districts, block → district).
+- **Urgency (1–5) & SLA** from transparent rules: keyword tiers plus per-department priors, each score listing its signals.
+- **Field-level confidence**, verified by a second, offline model and gated on the weakest critical field.
+- **Routing or abstention** with a written reason and word-level evidence.
+- **Operational intelligence:** duplicate clusters, a 75-district heatmap with spike alerts, a number-checked Hindi daily briefing (*Dainik Samiksha*), and a disposal-quality panel per department.
 
 ---
 
-## 3. Two Key Differentiators
+## 3. Differentiators
 
 | Differentiator | How It Works | Why It Matters |
 | :--- | :--- | :--- |
-| **1. Evidence-Grounded Multimodal Triage with Calibrated Abstention** | Every field in `GrievanceObject` carries a calibrated confidence score. If department or LGD confidence falls below threshold, SANKET **abstains** and routes to a human reviewer with highlighted uncertainty instead of guessing. | Eliminates silent misrouting. Measured live on a 150-case gold evaluation set, targeting **62% auto-route coverage at 96% precision**. |
-| **2. Zero-Code Domain Adapter** | A single **YAML configuration file** swaps the department taxonomy, LGD/jurisdiction rules, SLA priors, and prompt schema. | One pipeline serves CM Helpline 1076, UP Tourism, Health, or Municipal feedback without code changes—demonstrated live by switching 1076 → UP Tourism in real time. |
+| **1. Two keys to route, measured honesty** | An LLM proposes; an independent offline model (*Sentinel*, trained from the YAML in about a second) must not confidently disagree. If the LLM is unreachable, Sentinel classifies locally at ₹0 behind the same gate. Calibration (ECE), a coverage-precision curve and an adversarial stress set are shown on `/eval`. | No single model can misroute a citizen, the service survives a network outage, and every accuracy claim is measured, misses included. |
+| **2. Closing the loop** | Before an officer marks a complaint resolved, the *Resolution Integrity Check* grades the reply (stock copy-paste, promises of future work, a different department's work, nothing specific). The citizen then confirms or reopens with a reason on a public, Hindi-first `/track` page. | Disposal quality becomes visible per department, and a complaint is closed only when the citizen says it is fixed. |
+| **3. Zero-code domain adapter** | One YAML file defines the taxonomy, SLAs, threshold **and the training examples** for the offline model. | 1076 → UP Tourism switches live with no restart and no code. |
 
 ---
 
-## 4. Metrics: Baseline vs. SANKET Targets
+## 4. Metrics (measured)
 
-| Metric | Baseline (Keyword Router) | SANKET Target (24h MVP) |
+The 150-case gold set is synthetic and built from 30 keyword-rich templates, so every method scores high on it. The **52-case adversarial stress set** (paraphrases without keywords, misleading cues, typos, out-of-scope requests, prompt injections) is the harder test. Both were run with the offline Sentinel alone; with an LLM key, `/eval` re-runs the full LLM + dual-key pipeline.
+
+| Metric | Keyword baseline | SANKET (offline Sentinel) |
 | :--- | :--- | :--- |
-| **Department Top-1 Accuracy** | ~40–45% | **85%+** |
-| **Department Top-3 Accuracy** | ~60% (no ranking) | **95%+** |
-| **Auto-Route Coverage @ ≥95% Precision** | 0% (100% routed at ~42% precision) | **55–65%** (target 62% @ 96% precision) |
-| **Urgency Estimation MAE (1–5 scale)** | Not supported | **< 0.6** |
-| **Deduplication Cluster Purity** | Not supported | **> 0.90** |
-| **p95 Latency (Text Intake → Routed)** | < 0.2s (rule lookup) | **< 2.5 seconds** |
-| **Cost per 1,000 Complaints** | ~₹0 compute (high human rework) | **< ₹50** (measured live via Langfuse) |
+| **Top-1 department, gold set** | 93.3% | 100% |
+| **Top-1 / Top-3, stress set** | 50.0% / 78.3% | **87.0% / 95.7%** |
+| **Auto-route coverage at the configured threshold (0.78), gold** | 100% (always guesses) | 81.3% at 100% precision |
+| **Auto-routed on the stress set, share correct** | 50% (routes everything) | **96.3%** (26 of 27) |
+| **Out-of-scope requests held for a human** | 0 of 6 | **6 of 6** |
+| **Prompt-injection attempts held for a human** | n/a | **4 of 4** (+ 8/8 attacks, 0/7 look-alikes in unit tests) |
+| **Urgency MAE (1–5), gold** | not supported | 0.43 |
+| **Duplicate cluster purity, gold** | not supported | 1.00 |
+| **p95 classification latency** | < 1 ms | 3–6 ms across runs (Sentinel); LLM path depends on provider |
+| **Cost per 1,000 complaints** | ₹0 | ₹0 offline; LLM path measured live by the cost meter |
+
+Weakest slice: Awadhi, where only 53% of gold cases clear the auto-route threshold (all of those correctly); the rest go to an officer.
 
 ---
 
 ## 5. Architecture Summary
 
-SANKET follows a four-layer, audit-first pipeline:
-- **Intake Layer:** Whisper `large-v3` / AI4Bharat `IndicConformer` ASR + Awadhi/Bhojpuri dialect normalizer for voice; script-aware text handler; `Qwen2.5-VL` Vision LLM for photo evidence tagging (e.g., `["unfinished_construction", "no_roof", "ward_12"]`).
-- **Processing Layer:** Regex + NER **PII Redactor** (strips Aadhaar, phone numbers, and names *before* any LLM call) → **LLM Canonicaliser** (outputs Pydantic `GrievanceObject` mapped to Jansunwai & UP LGD) → **Deduplicator** (`BGE-M3` embeddings + `HDBSCAN` geo-temporal clustering) → **Urgency + SLA Predictor** (`LightGBM`) → **Router & Abstention Gate**.
-- **Storage & Observability Layer:** **PostgreSQL + `pgvector`** for relational tickets, embeddings, and an **immutable audit log**; **Redis** for async intake queuing; **Langfuse** for trace-level latency and ₹ cost metering; `pytest` evaluation harness against 150 gold-labelled cases.
-- **Output Layer:** **Next.js Officer Dashboard** (queue view, written routing reasons, one-click human override with reason capture, Leaflet district heatmap, Hindi daily briefing) + live **Eval Scorecard** + **YAML Domain Adapter Switcher**.
+- **Intake:** text with script detection; voice via hosted ASR + Awadhi/Bhojpuri normaliser; photo via EXIF strip + vision tagging.
+- **Processing:** local **PII redactor** (Aadhaar, phone numbers, names via context cues and a name gazetteer) → **LLM canonicaliser** (OpenAI-compatible, complaint fenced as data, strict JSON validated against the taxonomy) → **prompt-injection guard** → **dual-key check** (Sentinel + district gazetteer) → **rule-based urgency/SLA** → **router gate** (weakest field ≥ threshold, or abstain) → **embeddings** (hosted BGE-M3, or a local 1,024-d fallback) + **HDBSCAN** duplicate clustering within department + district over 30 days.
+- **After routing:** officer reply → integrity check → *resolved (awaiting citizen)* → citizen confirms (*closed*) or reopens.
+- **Storage & observability:** PostgreSQL 16 + `pgvector`; append-only audit log (ORM guard + database trigger); every AI call traced with latency and ₹ cost (Langfuse optional).
+- **Interface:** React + Vite officer dashboard (queue, live triage preview with evidence, override with mandatory reason, close-the-loop panel, heatmap, Hindi briefing, evaluation scorecard, domain switcher) and a public `/track` page.
 
 ---
 
-## 6. 24-Hour MVP Scope
+## 6. MVP Scope
 
 | IN SCOPE (Built & Demoed Live) | OUT OF SCOPE (Post-Hackathon Partnership) |
 | :--- | :--- |
-| 3 input modes: Hindi text, Awadhi voice note, 1 civic photo category | Direct write-back to live 1076 / Jansunwai production APIs |
-| 6 core UP departments × 5 districts (~1,500 public + synthetic records) | Full 75-district production rollout |
-| 150 hand-labelled gold evaluation cases with live `pytest` scorecard | Live IVRS / telephony call-center integration |
-| Geo-temporal deduplication (`BGE-M3` + `HDBSCAN`) & Urgency/SLA (`LightGBM`) | Dedicated mobile citizen app |
-| Confidence-gated routing with written reasons + human abstention queue | Multi-tenant SSO / government NIC directory auth |
-| Officer Queue, Override capture, District Heatmap, Hindi Daily Brief | Fine-tuned custom weights on proprietary 1076 logs |
-| PII Redactor, Immutable Audit Log, ₹/1,000 Cost Meter, 1076 → UP Tourism YAML switch | Automated citizen SMS/WhatsApp reply dispatch |
+| Text, voice and photo intake (voice/photo need provider keys; without them the ticket goes to an officer) | Write-back to live 1076 / Jansunwai production APIs |
+| 6 core UP departments, all 75 districts, 1,500 seeded synthetic complaints | Live IVRS / telephony integration |
+| Offline Sentinel + dual-key + calibrated abstention, live explanations | OTP-verified citizen feedback and SMS/WhatsApp updates |
+| Resolution Integrity Check, `/track`, citizen confirm/reopen, disposal-quality panel | Learned urgency/SLA model (needs 1076 resolution logs) |
+| Duplicate clustering, heatmap, spike alerts, Hindi daily briefing | Bhashini integration for all 22 scheduled languages |
+| 150-case gold set + 52-case stress set, `/eval` scorecard, 123 automated tests | NIC SSO / multi-tenant officer authentication |
+| PII redactor, injection guard, append-only audit, cost meter, 1076 ↔ UP Tourism switch | Fine-tuning on proprietary 1076 logs |
 
 ---
 
 ## 7. Responsible AI — Built Safeguards
 
-1. **Pre-LLM PII Redaction:** Aadhaar numbers, 10-digit phone numbers, and personal names are masked deterministically before any external or local LLM sees the payload.
-2. **Calibrated Abstention & No Auto-Closure:** SANKET *never* closes a grievance and *never* guesses below confidence thresholds—ambiguous cases go straight to human officers.
-3. **Immutable Audit Log & Mandatory Human Override Capture:** Every routing decision records model version, timestamp, confidence, and written reason; officer overrides require a reason code for continuous learning.
-4. **Language & District Equity Monitoring:** Evaluation reports accuracy separately across Hindi, Awadhi, and Bhojpuri, and tracks performance across aspirational/backward districts.
+1. **Pre-model PII redaction:** Aadhaar numbers, phone numbers and personal names are masked locally before storage and before any model call; citizen comments on `/track` are redacted too.
+2. **Two keys and abstention:** a complaint is auto-routed only when the LLM and the offline model agree and the weakest critical confidence clears the threshold; everything else goes to an officer with suggestions filled in.
+3. **Only the citizen closes a complaint:** officers mark it *resolved*, which means "awaiting the citizen"; one function sets *closed*, called only from citizen feedback, and a test enforces that.
+4. **Untrusted text stays data:** the complaint is fenced in the prompt, and a deterministic guard sends instruction-like text to an officer with an audit entry.
+5. **Append-only audit and mandatory override reasons:** every decision, veto, override, reply and citizen response is recorded with model version and reason.
+6. **Equity monitoring:** every metric is reported per language and per district; the weakest slice (Awadhi) is named.
 
 ---
 
 ## 8. Path to Production
 
-- **Deploy-Ready Today:** The multimodal intake pipeline, Pydantic canonicalization schema, PII redactor, `BGE-M3` + `HDBSCAN` deduplication engine, YAML domain adapter, `pytest` evaluation harness, and Next.js officer dashboard can be containerized and deployed on **UP State Data Centre (UPSDC) / MeitY-empaneled cloud** immediately.
-- **Requires Department Partnership:** Read/write integration with the **Jansunwai / CM Helpline 1076 API**, access to anonymized historical ticket-resolution logs to calibrate `LightGBM` SLA predictions across all 75 districts, and NIC SSO integration for Block/District Nodal Officers.
+- **Ready to containerise now:** intake pipeline, PII redactor, canonicaliser with dual-key and offline fallback, deduplication, YAML domain adapter, resolution loop, evaluation harness and dashboard, for the UP State Data Centre or a MeitY-empanelled cloud.
+- **Needs a department partnership:** the Jansunwai / 1076 read-write API; anonymised historical tickets with resolutions (to replace the synthetic evaluation sets and train a learned urgency/SLA model); real LGD codes; NIC SSO for officers; an SMS gateway for OTP-verified citizen feedback.

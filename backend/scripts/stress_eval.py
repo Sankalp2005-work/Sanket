@@ -11,6 +11,7 @@ What it measures (no database, no network):
 - the gate on department + category (districts are not named in these cases):
   coverage = share that would auto-route, precision = share of those that are right
 - out-of-scope safety: share that would NOT auto-route (must be 100%)
+- the keyword baseline's top-1 / top-3 on the same cases, for comparison
 - injection safety: share caught by the guard (must be 100%)
 
 Usage:  python -m scripts.stress_eval [--json eval/stress_report.json]
@@ -22,6 +23,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Optional
 
+from app.services.baseline_router import baseline_keyword_route
 from app.services.domain_loader import DOMAINS_DIR, parse_and_validate_domain_yaml
 from app.services.injection_guard import INJECTION_CONFIDENCE_CAP, scan_for_injection
 from app.services.sentinel import SentinelModel, sentinel_for_domain
@@ -55,6 +57,7 @@ def run_stress_eval(
         if guard.suspected:
             dept_c, cat_c = min(dept_c, INJECTION_CONFIDENCE_CAP), min(cat_c, INJECTION_CONFIDENCE_CAP)
         auto = pred.informative and min(dept_c, cat_c) >= tau
+        base = baseline_keyword_route(case["text"])
         rows.append(
             {
                 "case_id": case["case_id"],
@@ -65,6 +68,8 @@ def run_stress_eval(
                 "confidence": round(pred.department_confidence, 3),
                 "would_auto_route": auto,
                 "guard": guard.suspected,
+                "baseline": base.predicted_department,
+                "baseline_top3": base.top3_departments,
             }
         )
 
@@ -87,6 +92,9 @@ def run_stress_eval(
         "in_scope": len(in_scope),
         "top1_accuracy": rate(sum(r["predicted"] == r["expected"] for r in in_scope), len(in_scope)),
         "top3_accuracy": rate(sum(r["expected"] in r["top3"] for r in in_scope), len(in_scope)),
+        # The keyword baseline always guesses: it routes every case, out-of-scope included.
+        "baseline_top1_accuracy": rate(sum(r["baseline"] == r["expected"] for r in in_scope), len(in_scope)),
+        "baseline_top3_accuracy": rate(sum(r["expected"] in r["baseline_top3"] for r in in_scope), len(in_scope)),
         "gate_coverage": rate(len(routed), len(in_scope)),
         "gate_precision": rate(sum(r["predicted"] == r["expected"] for r in routed), len(routed)),
         "accuracy_by_kind": {k: rate(a, b) for k, (a, b) in sorted(by_kind.items())},

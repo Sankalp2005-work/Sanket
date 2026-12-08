@@ -310,6 +310,14 @@ export function EvalTrustPanel({ metrics }: EvalTrustPanelProps) {
               stats={[
                 ["Top-1 on hard paraphrases", pct(metrics.stress.top1_accuracy)],
                 ["Top-3", pct(metrics.stress.top3_accuracy)],
+                ...(metrics.stress.baseline_top1_accuracy != null
+                  ? ([
+                      [
+                        "Keyword baseline, same cases",
+                        `${pct(metrics.stress.baseline_top1_accuracy)} top-1 · routes every case`,
+                      ],
+                    ] as [string, string][])
+                  : []),
                 [
                   "Auto-routed at threshold",
                   `${pct(metrics.stress.gate_coverage)} @ ${pct(metrics.stress.gate_precision)} precision`,

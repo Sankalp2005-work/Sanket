@@ -535,7 +535,8 @@ def _stress_summary() -> Optional[dict[str, Any]]:
         logger.warning("Stress evaluation skipped", exc_info=True)
         return None
     keep = (
-        "cases", "in_scope", "top1_accuracy", "top3_accuracy", "gate_coverage", "gate_precision",
+        "cases", "in_scope", "top1_accuracy", "top3_accuracy", "baseline_top1_accuracy",
+        "baseline_top3_accuracy", "gate_coverage", "gate_precision",
         "accuracy_by_kind", "out_of_scope", "out_of_scope_held_for_review", "injection_cases",
         "injection_caught", "threshold",
     )

@@ -205,6 +205,10 @@ export interface DepartmentBacklogItem {
   abstained_count: number;
   overridden_count: number;
   pending_count: number;
+  /** Officer replied; awaiting the citizen's confirmation (still open). */
+  resolved_count?: number;
+  /** Citizen said the problem is not fixed. */
+  reopened_count?: number;
 }
 
 export interface SpikeAlertItem {
@@ -319,6 +323,9 @@ export interface StressSummary {
   in_scope: number;
   top1_accuracy: number | null;
   top3_accuracy: number | null;
+  /** Keyword baseline on the same cases (absent in runs recorded before it was added). */
+  baseline_top1_accuracy?: number | null;
+  baseline_top3_accuracy?: number | null;
   gate_coverage: number | null;
   gate_precision: number | null;
   accuracy_by_kind: Record<string, number | null>;

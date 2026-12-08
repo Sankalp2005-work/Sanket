@@ -38,5 +38,10 @@ def test_accuracy_floor_on_hard_paraphrases(report):
     assert report["top3_accuracy"] >= 0.90
 
 
+def test_sentinel_beats_the_keyword_baseline_on_hard_cases(report):
+    assert report["baseline_top1_accuracy"] is not None
+    assert report["top1_accuracy"] >= report["baseline_top1_accuracy"] + 0.20
+
+
 def test_what_auto_routes_is_mostly_right(report):
     assert report["gate_precision"] is not None and report["gate_precision"] >= 0.90

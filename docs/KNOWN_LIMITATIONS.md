@@ -29,7 +29,7 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - Dual-key verification only vetoes when Sentinel is at least 0.50 confident in a *different* department. When Sentinel has no in-vocabulary signal or is unsure, the LLM decision stands and the audit log records `dual_key_unverified`.
    - The fallback runs only when the LLM is unreachable. A reachable LLM that returns invalid output twice still abstains.
    - District gazetteer confidences (0.95 explicit, 0.85 via block, 0.40 ambiguous) are a documented rule-based policy, not learned. Everyday-word aliases ("basti", Latin "banda") need a district cue ("jila", "जिला", "district") nearby.
-   - Urgency remains rule-based (keyword tiers + YAML priors). The pitch documents' LightGBM model is not implemented.
+   - Urgency remains rule-based (keyword tiers + YAML priors). A learned model (e.g. LightGBM) needs resolution timestamps and is planned, not built.
    - Verified: `npm test` passes (see item 11 for the Windows set-up used).
    - The script bridge (Devanagari romanisation with schwa deletion + phonetic folds) is a hand-written approximation, not a full transliteration standard. Rare conjuncts and Urdu-script text are not bridged; Urdu still reaches the LLM.
 

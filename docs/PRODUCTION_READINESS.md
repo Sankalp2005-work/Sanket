@@ -1,6 +1,6 @@
 # SANKET — Production Readiness Assessment (Phase 19)
 
-**Confirmed Judging-Day Format:** Local full-stack demo (`Next.js` on `http://localhost:3000` + `FastAPI` on `http://localhost:8001` + `PostgreSQL 16 + pgvector` on `127.0.0.1:5433`). CORS is explicitly scoped to `FRONTEND_ORIGIN=http://localhost:3000` (no wildcard `*`).
+**Confirmed Judging-Day Format:** Local full-stack demo (React + Vite on `http://localhost:3000` + `FastAPI` on `http://localhost:8001` + `PostgreSQL 16 + pgvector` on `127.0.0.1:5433`). CORS is explicitly scoped to `FRONTEND_ORIGIN=http://localhost:3000` (no wildcard `*`).
 
 ---
 

@@ -104,7 +104,7 @@ Open <http://localhost:3000>. Other commands:
 | Command | What it does |
 |---|---|
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
-| `npm test` | Bootstrap everything, then run the backend test suite (123 tests) |
+| `npm test` | Bootstrap everything, then run the backend test suite (124 tests) |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 60-check end-to-end run against the live API (re-seed afterwards) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 20-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
