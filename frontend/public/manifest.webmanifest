@@ -1,0 +1,22 @@
+{
+  "name": "SANKET जनसुनवाई · Citizen grievances",
+  "short_name": "SANKET",
+  "description": "शिकायत दर्ज करें, स्थिति देखें, सहायक से पूछें। File a complaint, check its status, ask Sahayak.",
+  "lang": "hi",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e6e3dc",
+  "theme_color": "#6e0d25",
+  "categories": ["government", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "शिकायत दर्ज करें · File a complaint", "short_name": "शिकायत", "url": "/intake?source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "स्थिति देखें · Track", "short_name": "स्थिति", "url": "/track?source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

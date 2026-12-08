@@ -3,10 +3,14 @@ display_name: "UP Tourism — Pilgrim & Heritage Grievance Engine"
 taxonomy_version: "1.0"
 abstention_threshold: 0.75
 confidence_aggregation: min_dept_category_district
+dual_key_verification: true
 jurisdiction_notes: "UP Tourism circuits (Lucknow Heritage, Kashi-Varanasi, Chitrakoot Dham, Gorakhpur Buddhist Circuit)"
 spike_detection:
   window_hours: 48
   min_count: 10
+
+# `examples` train the offline Sentinel model for this domain; switching the active
+# adapter retrains it in about a second. No code changes needed.
 departments:
   - code: TOURIST_FACILITIES
     name: "Tourist Facilities & Amenities"
@@ -17,6 +21,36 @@ departments:
       - "Public Restroom Hygiene"
       - "Signage & Wayfinding"
       - "Cloakroom & Locker"
+    examples:
+      Drinking Water Kiosk:
+        - "Yatriyon ke liye lagaya RO water kiosk band pada hai, garmi mein paani nahi"
+        - "पर्यटक सुविधा केंद्र का वाटर एटीएम काम नहीं कर रहा"
+        - "Drinking water kiosk near the temple entrance is dry"
+        - "पर्यटन स्थल पर लगा आरओ प्याऊ महीनों से खराब है, यात्री बोतल खरीदने को मजबूर"
+        - "Water cooler near the ticket counter dispenses warm, dirty water"
+        - "Mela kshetra mein peene ke paani ke stall khaali pade hain"
+      Public Restroom Hygiene:
+        - "Ghat ke paas wala public toilet bahut ganda hai, paani bhi nahi"
+        - "पर्यटक स्थल पर बना सुलभ शौचालय बंद रहता है"
+        - "Toilets at the heritage site are filthy and locked for visitors"
+        - "पर्यटक शौचालय में ताला लगा रहता है और बाहर बदबू फैली है"
+        - "Sulabh complex mein safai karmchari nahi, paise lekar bhi ganda"
+        - "Ladies washroom at the heritage complex has no water, no lights and broken doors"
+      Signage & Wayfinding:
+        - "Mandir tak jaane ka koi sign board nahi, yatri bhatak jate hain"
+        - "हेरिटेज वॉक के रास्ते में दिशा सूचक बोर्ड टूटे हुए हैं"
+        - "No directional signage in English for foreign tourists"
+        - "संग्रहालय के अंदर दिशा सूचक बोर्ड केवल अंग्रेजी में हैं, हिंदी में कोई जानकारी नहीं"
+        - "Parking se ghat tak ka rasta kahin likha nahi, Google map bhi galat batata hai"
+        - "Information boards at the fort are faded and the QR audio guide code does not scan"
+      Cloakroom & Locker:
+        - "Darshan se pehle joota aur mobile jama karne ka locker kharab hai"
+        - "क्लॉक रूम में सामान जमा करने के ज्यादा पैसे लिए गए"
+        - "Cloakroom staff lost our bag and refused to take responsibility"
+        - "अमानती घर का कर्मचारी सामान जमा करने के लिए अधिक पैसे लेता है"
+        - "Locker ki chaabi kho gayi bata ke staff ne bag dene se mana kar diya"
+        - "Cloakroom at the temple closes before evening aarti and pilgrims cannot collect bags"
+
   - code: HERITAGE_MAINT
     name: "Heritage Site Maintenance"
     default_sla_days: 3
@@ -26,6 +60,36 @@ departments:
       - "Ghat Maintenance"
       - "Illumination & Lighting"
       - "Structural Preservation"
+    examples:
+      Monument Cleanliness:
+        - "Imambara parisar mein jagah jagah plastic aur kooda pada hai"
+        - "स्मारक के अंदर दीवारों पर गुटखा और गंदगी है"
+        - "Garbage piling up inside the monument complex"
+        - "स्मारक की दीवारों पर पान की पीक और नाम खुरचे गए हैं, सफाई नहीं होती"
+        - "Bagh ke fountain mein kai din se kai aur kachra jama hai"
+        - "Garbage bins at the monument overflow and monkeys spread the waste around"
+      Ghat Maintenance:
+        - "Ghat ki seedhiyan toot gayi hain, snan karte samay log fisal rahe hain"
+        - "घाट पर कीचड़ और सिल्ट जमा है, आरती स्थल गंदा है"
+        - "Ghat steps are broken and slippery, pilgrims are getting injured"
+        - "घाट पर कपड़े धोने और साबुन से गंदगी फैल रही है, चेंजिंग रूम टूटे हैं"
+        - "Ghat ki railing jang kha gayi hai, bachche paani ki taraf phisal sakte hain"
+        - "Silt has covered the lower steps of the ghat and bathers sink into mud"
+      Illumination & Lighting:
+        - "Raat mein qile ki facade lighting band rehti hai, andhera rehta hai"
+        - "घाट पर लगी लाइटें खराब हैं, रात में आरती के बाद अंधेरा"
+        - "Heritage illumination lights not working for a month"
+        - "घाट की सजावटी लाइटें आधी बंद हैं, शाम की आरती के समय अंधेरा"
+        - "Light and sound show ki projector light kharab, show radd ho jata hai"
+        - "Pathway lights inside the heritage park are off, visitors stumble after sunset"
+      Structural Preservation:
+        - "Purani haveli ki chhat aur jharokhe gir rahe hain, marammat chahiye"
+        - "किले की प्राचीर में दरारें आ गई हैं, पत्थर गिर रहे हैं"
+        - "Cracks in the old fort wall, stones falling near the visitor path"
+        - "ऐतिहासिक बावली की दीवार में दरारें आ गई हैं, पत्थर खिसक रहे हैं"
+        - "Maqbare ke gumbad mein paani risne se naqqashi kharab ho rahi hai"
+        - "Unauthorised construction right next to the protected monument is damaging its base"
+
   - code: GUIDE_OPERATORS
     name: "Guide / Tour Operator Complaints"
     default_sla_days: 2
@@ -34,6 +98,29 @@ departments:
       - "Unlicensed Guide"
       - "Overcharging / Misbehavior"
       - "Booking Fraud"
+    examples:
+      Unlicensed Guide:
+        - "Bina license wale guide gate par yatriyon ko gher lete hain"
+        - "फर्जी गाइड पर्यटकों को गलत इतिहास बताकर पैसे ले रहे हैं"
+        - "Unauthorised guides without ID cards are operating at the entry gate"
+        - "स्मारक परिसर में फर्जी गाइड पहचान पत्र दिखाकर पर्यटकों से वसूली करते हैं"
+        - "Bina ID card wale log khud ko sarkari guide bata ke saath ho lete hain"
+        - "Person posing as an approved guide gave us wrong history and demanded a tip"
+      Overcharging / Misbehavior:
+        - "Guide ne pehle 500 bola phir 2000 maange aur badtameezi ki"
+        - "टूर ऑपरेटर ने तय रकम से ज्यादा पैसे वसूले और बदसलूकी की"
+        - "Tour guide was rude and demanded extra money midway"
+        - "गाइड ने विदेशी मेहमानों से तय दर से चार गुना शुल्क लिया और अभद्रता की"
+        - "Tour wale ne beech raste mein extra paise maange, warna utaar dene ki dhamki"
+        - "The guide forced us into a souvenir shop and got angry when we refused to buy"
+      Booking Fraud:
+        - "Online tour package book kiya, operator ka number ab band hai"
+        - "नाव और दर्शन की फर्जी बुकिंग के नाम पर ठगी हुई"
+        - "Paid an advance for a pilgrimage package that turned out to be fake"
+        - "फर्जी वेबसाइट से होटल और दर्शन पैकेज की बुकिंग कराई, पहुंचने पर कोई बुकिंग नहीं मिली"
+        - "Helicopter darshan ke naam pe advance liya, phir phone uthana band"
+        - "Paid a travel agent for a group tour but the bus never came and refund is refused"
+
   - code: TOURIST_SAFETY
     name: "Tourist Safety & Security"
     default_sla_days: 1
@@ -42,6 +129,29 @@ departments:
       - "Tout Harassment"
       - "Theft / Lost Belongings"
       - "Crowd / Emergency Assistance"
+    examples:
+      Tout Harassment:
+        - "Station ke bahar dalal peecha karte hain, videshi yatriyon ko pareshan karte hain"
+        - "मंदिर के बाहर दलाल जबरदस्ती पूजा कराने का दबाव बनाते हैं"
+        - "Touts are harassing foreign tourists outside the railway station"
+        - "बस अड्डे पर एजेंट जबरदस्ती होटल ले जाने के लिए सामान खींचते हैं"
+        - "Ghat par nav wale aur pande zabardasti peeche pad jaate hain"
+        - "Touts surround foreign tourists at the gate and block their way until they pay"
+      Theft / Lost Belongings:
+        - "Mele ki bheed mein mera purse aur phone chori ho gaya"
+        - "घाट पर स्नान के दौरान बैग चोरी हो गया"
+        - "My wallet was stolen in the crowd near the temple"
+        - "स्नान के दौरान घाट से कपड़े और पर्स चोरी हो गया, कोई पुलिस सहायता नहीं"
+        - "Bus mein yatri ka bag gayab, khoya paya kendra mein koi sunwai nahi"
+        - "Lost my passport near the fort, need help with a report at the tourist police booth"
+      Crowd / Emergency Assistance:
+        - "Snan parv par bheed bekabu hai, dhakka mukki mein log gir rahe hain"
+        - "मेले में भगदड़ जैसी स्थिति है, पुलिस सहायता नहीं दिख रही"
+        - "Elderly pilgrim fainted in the queue and no first aid booth nearby"
+        - "मंदिर की कतार में बुजुर्ग श्रद्धालु बेहोश हो गए, कोई चिकित्सा सहायता नहीं मिली"
+        - "Mele mein bachcha bichhad gaya, announcement ki koi vyavastha nahi"
+        - "Barricades collapsed near the entry during the festival, no volunteers or police present"
+
   - code: HOSPITALITY_STD
     name: "Hospitality & Accommodation Standards"
     default_sla_days: 4
@@ -50,6 +160,29 @@ departments:
       - "Dharamshala / Hotel Hygiene"
       - "Tariff Dispute"
       - "Homestay Registration"
+    examples:
+      Dharamshala / Hotel Hygiene:
+        - "Dharamshala ke kamre mein khatmal aur gandi chaadar thi"
+        - "होटल के बाथरूम में पानी नहीं और कमरे में बदबू"
+        - "Hotel room was dirty and the food served was stale"
+        - "होटल के कमरे में सीलन और गंदे बाथरूम हैं, शिकायत करने पर स्टाफ ने ध्यान नहीं दिया"
+        - "Guest house mein geyser kharab aur bistar se badboo aa rahi thi"
+        - "Food served at the tourist bungalow was stale and the kitchen looked filthy"
+      Tariff Dispute:
+        - "Hotel ne booking se zyada kiraya liya aur bill nahi diya"
+        - "त्योहार के समय होटल वाले चार गुना किराया मांग रहे हैं"
+        - "Guest house charged double the displayed room tariff"
+        - "त्योहार के समय होटल ने कमरे का किराया तीन गुना कर दिया, रेट लिस्ट नहीं लगी"
+        - "Checkout ke time hidden charges jod diye, GST bill dene se mana"
+        - "Hotel cancelled our confirmed booking and is refusing to return the advance"
+      Homestay Registration:
+        - "Bina registration ke homestay chal rahe hain, suraksha ka koi intezam nahi"
+        - "होमस्टे पंजीकरण का आवेदन पर्यटन कार्यालय में लंबित है"
+        - "Homestay owner wants to register under the state scheme but portal fails"
+        - "गली में कई घर बिना पंजीकरण के पर्यटकों को कमरे किराए पर दे रहे हैं"
+        - "Homestay wale yatriyon ka pehchan patra record nahi karte"
+        - "Unregistered paying guest houses near the ghats have no fire safety at all"
+
   - code: TRANSPORT_ACCESS
     name: "Transport & Accessibility"
     default_sla_days: 2
@@ -58,3 +191,25 @@ departments:
       - "Shuttle / E-Bus Service"
       - "Parking Overcharging"
       - "Wheelchair Accessibility"
+    examples:
+      Shuttle / E-Bus Service:
+        - "Mandir tak chalne wali e-bus ghante bhar tak nahi aati"
+        - "पर्यटक शटल सेवा बंद है, ई-रिक्शा वाले मनमाना किराया लेते हैं"
+        - "Electric shuttle to the heritage zone is irregular and overcrowded"
+        - "पर्यटन स्थल तक चलने वाली शटल बस समय सारणी के अनुसार नहीं चलती"
+        - "E-rickshaw wale tay kiraye se zyada maangte hain aur meter nahi"
+        - "Last shuttle from the monument leaves before closing time and visitors are stranded"
+      Parking Overcharging:
+        - "Parking theke wale ne 50 ki jagah 300 rupaye vasool liye"
+        - "पार्किंग में बिना रसीद के ज्यादा शुल्क लिया जा रहा है"
+        - "Parking contractor charged far above the notified rate without a receipt"
+        - "पार्किंग ठेकेदार बिना रसीद के मनमानी वसूली करता है"
+        - "Bus parking mein raseed 100 ki aur vasooli 500 ki"
+        - "Parking attendants charge full day rates for one hour and refuse to give receipts"
+      Wheelchair Accessibility:
+        - "Divyang yatriyon ke liye ramp nahi hai, wheelchair upar nahi ja sakti"
+        - "घाट पर बुजुर्गों और दिव्यांगों के लिए कोई रैंप या सहारा नहीं"
+        - "No wheelchair access or ramp at the museum entrance"
+        - "दिव्यांग श्रद्धालुओं के लिए व्हीलचेयर उपलब्ध नहीं, रैंप बहुत खड़ा है"
+        - "Buzurgon ke liye battery gaadi ka intezam nahi, seedhiyan bahut hain"
+        - "No accessible toilet or lift for disabled visitors at the museum"

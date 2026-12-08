@@ -1,6 +1,7 @@
 import type { AuditLogEntry } from "@/lib/api";
 import { EmptyState } from "./EmptyState";
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { fmtDateTimeIN } from "@/lib/india";
 
 export interface AuditTimelineProps {
   entries: AuditLogEntry[];
@@ -16,8 +17,20 @@ function actionColor(action: string): string {
       return "var(--status-abstained)";
     case "overridden":
       return "var(--status-overridden)";
+    case "resolved":
+      return "var(--status-resolved)";
+    case "reopened":
+    case "dual_key_disagreement":
+    case "prompt_injection_suspected":
+    case "safety_alert":
+      return "var(--status-reopened)";
+    case "closed":
+      return "var(--status-closed)";
     case "pii_redacted":
+    case "sahayak_call_started":
       return "var(--urgency-1)";
+    case "citizen_added_detail":
+      return "var(--status-resolved)";
     default:
       return "var(--accent-primary)";
   }
@@ -123,7 +136,7 @@ export function AuditTimeline({ entries, loading = false }: AuditTimelineProps) 
                   fontFamily: "var(--font-mono)",
                 }}
               >
-                {new Date(entry.created_at).toLocaleString()}
+                {fmtDateTimeIN(entry.created_at)}
               </time>
             </div>
             <p

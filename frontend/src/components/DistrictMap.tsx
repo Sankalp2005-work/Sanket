@@ -2,6 +2,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useRef } from "react";
 import type { DistrictHeatmapItem, HeatmapResponse } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 export interface DistrictFeatureSelection {
   name: string;
@@ -155,12 +156,13 @@ export function DistrictMap({
         style: styleFeature,
         onEachFeature: (feature, layer) => {
           const name = String(feature?.properties?.name ?? "District");
+          const label = displayDistrict(name);
           const lgdCode = String(feature?.properties?.lgd_code ?? "");
           const item = byName.get(name.toLowerCase()) ?? null;
 
           const tooltipHtml = item
-            ? `<strong>${name}</strong><br/>Live Issues: <b>${item.total_count}</b><br/>High Urgency (U4-5): ${item.high_urgency_count}<br/>Human Review: ${item.abstained_count}`
-            : `<strong>${name}</strong><br/>Live Issues: <b>0</b><br/><span style="opacity:0.75">Click to view district details</span>`;
+            ? `<strong>${label}</strong><br/>Live Issues: <b>${item.total_count}</b><br/>High Urgency (U4-5): ${item.high_urgency_count}<br/>Human Review: ${item.abstained_count}`
+            : `<strong>${label}</strong><br/>Live Issues: <b>0</b><br/><span style="opacity:0.75">Click to view district details</span>`;
 
           layer.bindTooltip(tooltipHtml, { sticky: true });
 

@@ -17,12 +17,16 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import AuditLog, Grievance, GrievanceStatusEnum, InputModeEnum
-from app.models.schemas import GrievanceCreateResponse, TextGrievanceCreate
+from app.models.schemas import FilingSource, GrievanceCreateResponse, TextGrievanceCreate, VoiceTranscriptCreate
 from app.services.asr import ASRCallError, ASRClient, get_asr_client, transcribe_and_normalise_audio
+from app.services import contact_vault, registration
 from app.services.canonicaliser import run_canonicalisation_background
+from app.services.contact_vault import InvalidPhoneError, normalise_indian_mobile
+from app.services.dialect_normaliser import normalise_dialect
 from app.services.pii_redactor import RedactionResult, redact
 from app.services.ticket_id import detect_script_language, generate_ticket_id
 from app.services.vision_tagger import (
+    InvalidImageError,
     VisionCallError,
     VisionTaggerClient,
     get_vision_tagger_client,
@@ -122,6 +126,58 @@ def _persist_grievance_with_audit(
     )
 
 
+def _filing_contact(
+    raw_phone: Optional[str], consent: bool
+) -> Optional[str]:
+    """Validate the optional mobile number sent with a multipart (photo/audio) filing."""
+    if raw_phone is None or not raw_phone.strip():
+        return None
+    try:
+        phone = normalise_indian_mobile(raw_phone)
+    except InvalidPhoneError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    if not consent:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Tick the consent box to get the receipt and updates on this number.",
+        )
+    return phone
+
+
+FILING_SOURCES = {"web", "qr", "pwa"}
+
+
+def _attach_contact(
+    db: Session,
+    response: GrievanceCreateResponse,
+    phone: Optional[str],
+    assisted: bool,
+    source: Optional[str] = None,
+) -> GrievanceCreateResponse:
+    """Record where the filing came from, link the number typed at filing (unverified) and
+    send the receipt."""
+    if source in FILING_SOURCES:
+        db.add(AuditLog(grievance_id=response.grievance_id, action="filing_source", actor="citizen",
+                        reason=f"source={source}"))
+        db.commit()
+    if not phone:
+        return response
+    grievance = db.get(Grievance, response.grievance_id)
+    if grievance is None:
+        return response
+    channel = "csc" if assisted else "intake"
+    contact = contact_vault.link_contact(db, grievance, phone, channel=channel, verified=False, opt_in=True)
+    reg = registration.Registered(
+        grievance=grievance,
+        phone_code=response.phone_code,
+        safety=bool(response.safety_alert),
+        linked_masked=contact.phone_masked,
+    )
+    registration.send_receipt(phone, reg, verified=False, channel=channel)
+    response.contact_linked = contact.phone_masked
+    return response
+
+
 @router.post(
     "/text",
     response_model=GrievanceCreateResponse,
@@ -150,21 +206,17 @@ def submit_text_grievance(
         redaction=redaction,
     )
     background_tasks.add_task(run_canonicalisation_background, grievance.id)
-    return GrievanceCreateResponse(
+    response = GrievanceCreateResponse(
         ticket_id=grievance.ticket_id,
         grievance_id=grievance.id,
         status=grievance.status.value,
         detected_language=grievance.language,
         redacted_text=grievance.raw_text_redacted,
     )
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
 
 
-@router.post(
-    "/voice",
-    response_model=GrievanceCreateResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def submit_voice_grievance(
+async def _submit_voice_grievance_impl(
     background_tasks: BackgroundTasks,
     audio: UploadFile = File(...),
     language_hint: str = Form("auto"),
@@ -254,11 +306,64 @@ async def submit_voice_grievance(
 
 
 @router.post(
-    "/photo",
+    "/voice-transcript",
     response_model=GrievanceCreateResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def submit_photo_grievance(
+def submit_voice_transcript(
+    payload: VoiceTranscriptCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> GrievanceCreateResponse:
+    """Voice complaint dictated in the browser and confirmed by the citizen.
+
+    Works without any ASR key. The transcript then follows the voice pipeline: dialect
+    normalisation, PII redaction, classification and the confidence gate. A recogniser
+    confidence is kept only when the citizen submitted the transcript unchanged; a
+    corrected transcript is the citizen's own text, so no ASR confidence applies.
+    """
+    norm = normalise_dialect(payload.transcript)
+    redaction = redact(norm.normalized_text)
+    language = (
+        detect_script_language(redaction.redacted_text)
+        if payload.language_hint == "auto"
+        else payload.language_hint
+    )
+    confidence = (
+        round(payload.confidence, 4)
+        if payload.confidence and payload.confidence > 0 and not payload.edited
+        else None
+    )
+    how = "corrected by the citizen" if payload.edited else "confirmed by the citizen"
+    conf_note = f"conf={confidence:.2f}" if confidence is not None else "no recogniser confidence"
+    grievance = _persist_grievance_with_audit(
+        db,
+        raw_text_redacted=redaction.redacted_text,
+        input_mode=InputModeEnum.voice,
+        language=language,
+        initial_status=GrievanceStatusEnum.pending,
+        created_reason=(
+            f"Voice grievance dictated in the browser ({payload.engine[:64]}), transcript "
+            f"{how} ({conf_note}"
+            + (f"; dialect mappings: {', '.join(norm.applied_mappings)}" if norm.applied_mappings else "")
+            + ")"
+        ),
+        redaction=redaction,
+        transcription_confidence=confidence,
+    )
+    background_tasks.add_task(run_canonicalisation_background, grievance.id)
+    response = GrievanceCreateResponse(
+        ticket_id=grievance.ticket_id,
+        grievance_id=grievance.id,
+        status=grievance.status.value,
+        detected_language=grievance.language,
+        redacted_text=grievance.raw_text_redacted,
+        transcription_confidence=confidence,
+    )
+    return _attach_contact(db, response, payload.contact_phone, payload.assisted, payload.source)
+
+
+async def _submit_photo_grievance_impl(
     background_tasks: BackgroundTasks,
     photo: UploadFile = File(...),
     caption: str = Form(""),
@@ -299,7 +404,40 @@ async def submit_photo_grievance(
         vision_res = await asyncio.to_thread(
             tag_civic_image, image_bytes=image_bytes, vision_client=vision_client
         )
+    except InvalidImageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     except VisionCallError as exc:
+        if redacted_caption:
+            # The citizen described the problem: classify the caption like a text complaint.
+            # No vision confidence is stored, so the gate judges the text alone; the photo
+            # tagging failure is audited for the officer.
+            grievance = _persist_grievance_with_audit(
+                db,
+                raw_text_redacted=redacted_caption,
+                input_mode=InputModeEnum.photo,
+                language=detect_script_language(redacted_caption),
+                initial_status=GrievanceStatusEnum.pending,
+                created_reason="Civic photo uploaded with caption (vision tagging unavailable)",
+                redaction=redaction,
+                evidence_tags=[],
+                tag_confidence=None,
+                failure_audit_action="vision_unavailable",
+                failure_audit_reason=(
+                    f"Image tagging unavailable ({exc}); classifying from the citizen's caption."
+                ),
+            )
+            background_tasks.add_task(run_canonicalisation_background, grievance.id)
+            return GrievanceCreateResponse(
+                ticket_id=grievance.ticket_id,
+                grievance_id=grievance.id,
+                status=grievance.status.value,
+                detected_language=grievance.language,
+                redacted_text=grievance.raw_text_redacted,
+                evidence_tags=[],
+            )
         reason = f"Image vision tagging failed ({exc}); routed to human review queue."
         fallback_text = redacted_caption or "[IMAGE_TAGGING_FAILED — HUMAN VISUAL REVIEW REQUIRED]"
         grievance = _persist_grievance_with_audit(
@@ -355,3 +493,51 @@ async def submit_photo_grievance(
         evidence_tags=combined_tags,
         tag_confidence=vision_res.confidence,
     )
+
+
+@router.post(
+    "/voice",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_voice_grievance(
+    background_tasks: BackgroundTasks,
+    audio: UploadFile = File(...),
+    language_hint: str = Form("auto"),
+    contact_phone: Optional[str] = Form(None),
+    contact_consent: bool = Form(False),
+    assisted: bool = Form(False),
+    source: Optional[FilingSource] = Form(None),
+    db: Session = Depends(get_db),
+    asr_client: ASRClient = Depends(get_asr_dependency),
+) -> GrievanceCreateResponse:
+    """Transcribe voice audio, redact PII from transcript, and feed shared pipeline."""
+    phone = _filing_contact(contact_phone, contact_consent)
+    response = await _submit_voice_grievance_impl(
+        background_tasks, audio=audio, language_hint=language_hint, db=db, asr_client=asr_client
+    )
+    return _attach_contact(db, response, phone, assisted, source)
+
+
+@router.post(
+    "/photo",
+    response_model=GrievanceCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_photo_grievance(
+    background_tasks: BackgroundTasks,
+    photo: UploadFile = File(...),
+    caption: str = Form(""),
+    contact_phone: Optional[str] = Form(None),
+    contact_consent: bool = Form(False),
+    assisted: bool = Form(False),
+    source: Optional[FilingSource] = Form(None),
+    db: Session = Depends(get_db),
+    vision_client: VisionTaggerClient = Depends(get_vision_dependency),
+) -> GrievanceCreateResponse:
+    """Strip EXIF, extract civic evidence tags, redact caption, and feed shared pipeline."""
+    phone = _filing_contact(contact_phone, contact_consent)
+    response = await _submit_photo_grievance_impl(
+        background_tasks, photo=photo, caption=caption, db=db, vision_client=vision_client
+    )
+    return _attach_contact(db, response, phone, assisted, source)

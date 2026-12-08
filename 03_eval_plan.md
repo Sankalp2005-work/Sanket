@@ -1,117 +1,125 @@
 # SANKET — Evaluation Plan & Harness Specification
 
 **Project:** SANKET (Structured AI for Natural-language Knowledge Extraction & Triage)  
-**Evaluation Philosophy:** Measure precision at calibrated coverage, operational latency, ₹ cost, and demographic equity—never accuracy in isolation.
+**Evaluation Philosophy:** measure precision at calibrated coverage, honesty of confidence, hard-case behaviour, latency, ₹ cost and equity, never accuracy in isolation. Report the misses.
 
 ---
 
 ## 1. Why We Evaluate This Way
 
-In a citizen grievance system like CM Helpline 1076, **top-1 routing accuracy alone is a misleading metric**:
-- A model with 85% accuracy that auto-routes 100% of complaints still **misroutes 15,000 grievances per lakh**, costing each of those citizens **15+ extra days** of waiting.
-- **Coverage vs. Precision Tradeoff:** By introducing a calibrated **abstention gate**, SANKET only auto-routes when confidence is high (targeting **62% coverage at 96% precision**) and sends the remaining uncertain cases to human operators.
-- **Beyond Routing:** A triage engine must also estimate urgency accurately (so a live wire hazard isn't queued behind a streetlight request), merge duplicate complaints cleanly (cluster purity), respond fast enough for live portal intake (`p95 < 2.5s`), stay affordable (`< ₹50` per 1,000 complaints), and perform equitably across **Hindi, Awadhi, and Bhojpuri** as well as backward districts.
+In a grievance system like CM Helpline 1076, **top-1 accuracy alone is misleading**:
+- A model that is 85% accurate and auto-routes everything still **misroutes 15,000 grievances per lakh**, each costing a citizen **15+ extra days**.
+- **Coverage vs. precision:** SANKET auto-routes only when the weakest critical confidence clears a threshold and an independent model agrees, so the questions are *how much* it automates and *how often what it automates is right*.
+- **Confidence must be honest:** a gate on confidence is only as good as the confidence, so calibration (ECE) is measured, not assumed.
+- **Easy sets flatter every method:** a template-built gold set saturates, so a separate adversarial stress set is reported next to it.
+- **Beyond routing:** urgency (a live wire must not wait behind a streetlight), duplicate merging, latency, ₹ cost and equity across Hindi, Awadhi, Bhojpuri and English and across districts.
 
 ---
 
-## 2. Gold Evaluation Set Design
+## 2. Evaluation Sets
 
-### Dataset Composition (150 Hand-Labelled Cases)
-- **Stratified Grid:** **6 departments × 5 districts × 5 cases each = 150 cases**.
-  - **6 Departments:** Jal Nigam (Water), PWD (Roads), UPPCL (Power), WCD (Anganwadi/ICDS), Health (CMO), Nagar Nigam (Sanitation/Urban).
-  - **5 Districts:** Lucknow, Varanasi, Sultanpur, Gorakhpur, Chitrakoot (chosen to represent urban, eastern Bhojpuri, central Awadhi, and Bundelkhand/aspirational districts).
-- **Schema per Gold Record (`gold_eval_150.jsonl`):**
-  - `case_id`: Unique identifier (`EVAL-001` to `EVAL-150`)
-  - `raw_input_text`: Original citizen text or ASR transcript
-  - `input_mode`: `text | voice | image`
-  - `language`: `hi | awadhi | bhojpuri | en | ur`
-  - `expected_department`: Official Jansunwai department code
-  - `expected_urgency`: Integer `1` (low) to `5` (critical)
-  - `expected_district`: Official UP LGD district code
-  - `is_duplicate`: Boolean (`true` if part of a seeded duplicate cluster)
-  - `cluster_id`: Ground-truth cluster ID for dedup evaluation
-  - `is_edge_case`: Boolean (`true` for stress-test cases)
+### 2.1 Gold set (`eval/gold_set.jsonl`, built by `eval/build_gold_set.py`)
+- **150 synthetic cases**, labelled `gold_set_provenance = "synthetic_stratified_150"` and `is_synthetic: true` on every record (no real citizen data).
+- **Grid:** 6 departments (JAL_NIGAM, PWD_ROADS, UPPCL_POWER, HEALTH_CMO, EDUCATION_BSA, REVENUE_DM) × 5 districts (Lucknow, Varanasi, Sultanpur, Gorakhpur, Chitrakoot) × 5 templates.
+- **Languages:** Hindi 60, Awadhi 30, Bhojpuri 30, English 30. All text input.
+- **Edge cases (51):** dialect extremes 30, ambiguous urgency 10, multi-department 5, very short input 5, duplicate stress 1. Three records are marked duplicates.
+- **Record schema:** `case_id`, `raw_input`, `input_mode`, `language`, `expected_department`, `expected_urgency` (1–5), `expected_district`, `is_duplicate`, `duplicate_of`, `is_edge_case`, `edge_case_type`, `is_synthetic`.
+- **Limitation, stated plainly:** labels come from the templates (team-written), not from independent annotators, and the set is built from 30 keyword-rich templates. Every method scores high on it, including the keyword baseline. It is a regression test and a harness demonstration; production claims need annotated 1076 tickets, which drop into the same file.
+- **Held-out:** the offline Sentinel is trained on `examples:` in the domain YAML, written separately and without district names; the highest word overlap (token Jaccard) between any training example and any gold case is 0.30.
 
-### Edge Cases Included (30 of 150 Cases)
-1. **Dialect Extremes (8 cases):** Heavy Awadhi/Bhojpuri rural phrasing with non-standard transliteration.
-2. **Multi-Department Complaints (7 cases):** e.g., *"Road dug up by Jal Nigam causing power pole tilt"* (tests top-3 ranking and abstention).
-3. **Photo-Only / Sparse-Caption Inputs (5 cases):** Image + `< 5` words where district or department must be inferred or abstained.
-4. **Ambiguous Urgency (5 cases):** Polite language masking an urgent health/safety issue vs. angry tone for a routine request.
-5. **Duplicate Cluster Stress (5 cases):** Same broken handpump in Ward 12 phrased in Hindi, Awadhi, and Hinglish.
-
-### Label Quality & Inter-Annotator Agreement
-- All 150 cases are **human-labelled** using official Jansunwai department definitions and a shared 1–5 urgency rubric.
-- A 30-case subset is double-annotated to measure **Cohen’s Kappa ($\kappa$)** on department and urgency labels (target $\kappa \ge 0.85$ before locking the gold set).
+### 2.2 Adversarial stress set (`eval/stress_set.jsonl`, `backend/scripts/stress_eval.py`)
+- **56 team-written hard cases**, written after the training examples were frozen and never used to tune them: paraphrases without template keywords (37, covering all 10 departments), misleading cues such as a road complaint that mentions an ambulance (7), typos (2), injection attempts (4) and requests outside the taxonomy (6).
+- Reported with every miss listed. One case (STRESS-014) has 0.45 word overlap with a training example; disclosed rather than reworded.
 
 ---
 
-## 3. Metric Definitions & Formulas
+## 3. Metric Definitions
 
-Let $N = 150$ be the total number of evaluation cases, $y_i$ the ground-truth department, $\hat{y}_i$ the top-1 predicted department, and $\hat{Y}_i^{(3)}$ the top-3 predicted departments.
+Let $N$ be the number of cases, $y_i$ the true department, $\hat{y}_i$ the predicted one, $\hat{Y}_i^{(3)}$ the top three, and $c_i$ the gated confidence (the weakest of department, category and district).
 
-1. **Top-1 Routing Accuracy:**
-   $$\text{Acc}@1 = \frac{1}{N} \sum_{i=1}^{N} \mathbb{I}(\hat{y}_i = y_i)$$
+1. **Top-1 / Top-3 accuracy:** $\text{Acc}@1 = \frac{1}{N}\sum_i \mathbb{I}(\hat{y}_i = y_i)$, $\text{Acc}@3 = \frac{1}{N}\sum_i \mathbb{I}(y_i \in \hat{Y}_i^{(3)})$. Top-3 comes from SANKET's own ranking (Sentinel), not the baseline's.
 
-2. **Top-3 Routing Accuracy:**
-   $$\text{Acc}@3 = \frac{1}{N} \sum_{i=1}^{N} \mathbb{I}(y_i \in \hat{Y}_i^{(3)})$$
-
-3. **Coverage @ Precision Threshold ($\tau$):**  
-   Let $A(\tau) = \{ i \mid c_i \ge \tau \}$ be the set of auto-routed cases at confidence threshold $\tau$.
+2. **Coverage and precision at a threshold $\tau$:** with $A(\tau) = \{ i \mid c_i \ge \tau \}$,
    $$\text{Coverage}(\tau) = \frac{|A(\tau)|}{N}, \qquad \text{Precision}(\tau) = \frac{1}{|A(\tau)|} \sum_{i \in A(\tau)} \mathbb{I}(\hat{y}_i = y_i)$$
-   We report $\text{Coverage}(\tau^*)$ where $\tau^*$ is the lowest threshold achieving $\text{Precision}(\tau^*) \ge 0.95$.
+   Reported at the configured threshold (0.78 for 1076), and as **coverage at ≥ 95% precision**: sweeping $\tau$ from 0.50 to 0.99, the largest coverage whose precision is at least 0.95.
 
-4. **Urgency Mean Absolute Error (MAE):**
-   $$\text{MAE}_{\text{urgency}} = \frac{1}{N} \sum_{i=1}^{N} |u_i - \hat{u}_i|$$
-   where $u_i, \hat{u}_i \in \{1, 2, 3, 4, 5\}$.
+3. **Expected Calibration Error (ECE)** over 10 equal-width confidence bins $B_b$:
+   $$\text{ECE} = \sum_{b} \frac{|B_b|}{N} \left| \text{acc}(B_b) - \text{conf}(B_b) \right|$$
+   shown with a reliability diagram and a risk-coverage curve.
 
-5. **HDBSCAN Cluster Purity:**  
-   For discovered clusters $C_1, \dots, C_K$ and ground-truth clusters $G_1, \dots, G_M$ across $N_{\text{dup}}$ clustered items:
-   $$\text{Purity} = \frac{1}{N_{\text{dup}}} \sum_{k=1}^{K} \max_{m} |C_k \cap G_m|$$
+4. **Urgency MAE (1–5):** $\frac{1}{N} \sum_i |u_i - \hat{u}_i|$.
 
-6. **p95 Latency (Text Intake → Routed):**
-   $$\text{Latency}_{p95} = \text{Percentile}_{95}\left(\{t_{\text{routed}, i} - t_{\text{intake}, i}\}_{i=1}^{N_{\text{text}}}\right)$$
+5. **Duplicate pair purity:** the share of expected duplicate pairs whose embeddings reach cosine ≥ 0.70 to their anchor. (Only 3 pairs in the current gold set, so this is a smoke test, not a finding.)
 
-7. **Cost per 1,000 Complaints (₹):**
-   $$\text{Cost}_{1000} = \frac{1000}{N} \sum_{i=1}^{N} \left(\text{LLM\_Cost}_i + \text{ASR\_Cost}_i + \text{Vision\_Cost}_i\right) \times \text{FX}_{\text{INR}}$$
+6. **p95 latency:** 95th percentile of per-case processing time inside the harness (classification + gazetteer + urgency; plus the LLM call when one is configured).
 
----
+7. **Cost per 1,000 complaints (₹):** $\frac{1000}{N} \sum_i \text{cost}_i$, where each AI call's cost comes from its token counts × the published price table in `backend/app/core/tracing.py` (₹85/USD). Offline Sentinel calls cost ₹0.
 
-## 4. Baseline Definition (Keyword Router)
+8. **Stress-set safety:** share of out-of-scope requests *not* auto-routed (must be 100%) and share of injection attempts caught by the guard (must be 100%).
 
-To prove AI is central—not decorative—we benchmark against a deterministic **Keyword Router Baseline**:
-- **How It Works:** Lowercases input text, matches against a curated dictionary of 120 Hindi/English keywords per department (e.g., `["paani", "handpump", "nal"]` → `JAL_NIGAM`), and assigns the department with the highest keyword hit count (defaulting to `NAGAR_NIGAM` on ties).
-- **Known Failure Modes:**
-  1. **Dialect & Transliteration Blindness:** Misses Awadhi/Bhojpuri variants (*"nal bigad ba"*, *"batti gul"*) unless exhaustively hard-coded.
-  2. **Context Confusion:** *"Bijli ke taar se paani ki tanki mein current aa raha hai"* triggers `paani` → `JAL_NIGAM` instead of `UPPCL_POWER`.
-  3. **Zero Abstention / Zero Multimodal:** Routes 100% of inputs blindly (~40–45% precision) and cannot process voice or civic photos.
+9. **Dual-key statistics (when an LLM key is set):** agreement rate, vetoes, and "LLM right when vetoed" (low = the vetoes prevented misroutes).
+
+All metrics are also sliced **per language and per district**.
 
 ---
 
-## 5. Eval Harness Design (`pytest` + Langfuse)
+## 4. Baseline (Keyword Router, `backend/app/services/baseline_router.py`)
 
-```text
-tests/eval/
-├── gold_eval_150.jsonl          # Locked 150-case evaluation dataset
-├── test_routing_accuracy.py     # Top-1, Top-3, Coverage@Precision, Language/District slices
-├── test_dedup_clustering.py     # BGE-M3 + HDBSCAN purity on seeded clusters
-├── test_urgency_sla.py          # LightGBM MAE & latency assertions
-└── generate_scorecard.py        # Outputs eval_scorecard.json for Next.js dashboard
-```
-
-- **Execution:** Running `pytest tests/eval/ --scorecard` executes the live pipeline on `gold_eval_150.jsonl`.
-- **Langfuse Integration:** Each eval run tags every LLM/Vision/ASR span with `run_id` and `case_id`. Langfuse aggregates exact token counts, ₹ cost per 1,000 complaints, and `p50/p95` latencies.
-- **Dashboard Scorecard:** `generate_scorecard.py` writes `eval_scorecard.json`, which the Next.js **Eval Scorecard** tab renders live—showing Baseline vs. SANKET side-by-side plus per-language and per-district breakdowns.
+- **How it works:** counts curated Hindi/English/Hinglish keyword hits per department and picks the highest; ties and zero hits fall back to a fixed department order (JAL_NIGAM first). It always guesses.
+- **Known failure modes:**
+  1. **Paraphrase blindness:** "kachchi sadak barish mein keechad" has no road keyword it knows. On the stress set it found no keyword at all in 17 of 46 in-scope cases.
+  2. **Context confusion:** *"Bijli ke taar se paani ki tanki mein current aa raha hai"* triggers `paani` → JAL_NIGAM.
+  3. **No abstention:** it routes 100% of inputs, out-of-scope requests and injection attempts included.
 
 ---
 
-## 6. Projected Results & Stated Assumptions
+## 5. Harness (`backend/app/services/eval_harness.py`)
 
-| Metric | Baseline (Keyword) | SANKET Target | Key Assumption |
-| :--- | :--- | :--- | :--- |
-| **Top-1 Accuracy** | ~42% | **85%+** | Assumes grievance text is **≥ 15 words** (or accompanied by a clear civic photo). For ultra-short inputs (`< 8 words`), accuracy drops to ~65–70%—explicitly captured in our 30-case edge set. |
-| **Top-3 Accuracy** | ~60% | **95%+** | Assumes complaint belongs to one of the 6 configured YAML departments. |
-| **Coverage @ ≥95% Precision** | 0% | **55–65%** (target 62% @ 96%) | Assumes confidence scores are calibrated on a 50-case validation split before locking $\tau = 0.78$. |
-| **Urgency MAE (1–5)** | N/A | **< 0.6** | Assumes `LightGBM` is trained on consistent 1–5 rubric labels; ambiguous tone cases contribute most residual error. |
-| **Cluster Purity** | N/A | **> 0.90** | Assumes `pgvector` pre-filter uses exact `district_lgd_code` and a 14-day window. |
-| **p95 Latency (Text)** | < 0.2s | **< 2.5s** | Assumes warm `BGE-M3` embedding service and structured-output LLM latency `< 1.8s`. |
-| **Cost / 1,000 Complaints** | ~₹0 | **< ₹50** | Assumes compact JSON-schema prompts (~870 total tokens/ticket) and 70% text / 20% voice / 10% image mix. |
+- **Run:** `POST /eval/run` (the **Re-run Evaluation** button on `/eval`), or automatically by `npm start -- --seed`. Results go to `eval_runs` (headline columns + `extra_metrics` JSON) and render on `/eval`.
+- **Mirrors production:** with `LLM_API_KEY` set, each case goes through the LLM, the dual-key check and the router gate; without one, through the offline Sentinel. The scorecard states which engine produced the numbers.
+- **Stress set:** `cd backend; python -m scripts.stress_eval --json ../eval/stress_report.json`, also embedded in every eval run.
+- **Tracing:** every AI call is written to `ai_call_traces` (latency, tokens, ₹), optionally mirrored to Langfuse.
+- **Tests guarding the numbers:** `tests/test_eval_harness.py`, `tests/test_stress_eval.py` (out-of-scope and injection safety must be 100%; accuracy floors; Sentinel must beat the baseline by ≥ 20 points on hard cases), `tests/test_sentinel.py` (cross-validation floor 0.80).
+
+---
+
+## 6. Measured Results (offline Sentinel, 8 Dec 2026)
+
+No LLM key was configured, so these measure the offline Sentinel alone, the engine that runs when the network or the LLM is unavailable. With a key, `/eval` re-runs the LLM + dual-key pipeline and adds the dual-key statistics.
+
+### Gold set (150 cases)
+
+| Metric | Keyword baseline | SANKET (Sentinel) |
+| :--- | :--- | :--- |
+| Top-1 accuracy | 93.3% | 100% |
+| Top-3 accuracy | 96.7% | 100% |
+| Coverage at the configured threshold (0.78) | 100% (no gate) | 88.0% at 100% precision |
+| Coverage at ≥ 95% precision | n/a | 98.7% |
+| ECE | n/a | 0.017 |
+| Urgency MAE | n/a | 0.37 |
+| Duplicate pair purity (3 pairs) | n/a | 1.00 |
+| p95 latency | < 1 ms | 16.5 ms (offline Sentinel) |
+| Cost per 1,000 | ₹0 | ₹0 (offline) |
+
+**Slices at the configured threshold (coverage, precision on routed):** Hindi 100% / 100%, English 96.7% / 100%, Bhojpuri 73.3% / 100%, **Awadhi 70.0% / 100%**. Awadhi is the weakest: those cases go to officers instead of being misrouted. Districts: 86.7–90.0% coverage each, 100% precision.
+
+### Stress set (56 cases)
+
+| Metric | Keyword baseline | SANKET (Sentinel) |
+| :--- | :--- | :--- |
+| Top-1 accuracy (50 in scope) | 48.0% | **86.0%** |
+| Top-3 accuracy | 74.0% | **94.0%** |
+| Auto-routed / correct among them | 100% / 48% | 56.0% / **96.4%** (27 of 28) |
+| Out-of-scope held for a human | 0 of 6 | **6 of 6** |
+| Injection attempts held for a human | 0 of 4 | **4 of 4** |
+| Accuracy by kind | — | typo 100%, misleading cue 71.4%, paraphrase 86.5% |
+
+**Misses (7):** STRESS-012, 015, 017, 019, 040 and 056 have low confidence and go to an officer. **STRESS-009** is the one wrong auto-route: *"Gaon jaane wali kachchi sadak barish mein keechad ban jaati hai, ambulance nahi aa paati"* (a road complaint) goes to Health at p = 0.90. A single model fails confidently here; in production the LLM must agree, which is the reason for two keys.
+
+### Offline model quality (`GET /triage/model-card`)
+5-fold cross-validated accuracy of Sentinel on its own training examples: **0.9144** for 1076 (257 examples across 10 departments; 0.56 before the cross-script bridge and the added examples), **0.71** for UP Tourism (120 examples).
+
+### What these numbers do not show
+- LLM + dual-key accuracy and veto value: needs an LLM key and, for credibility, real tickets.
+- Real-world disposal quality: the seeded replies and citizen outcomes are synthetic.
+- Voice and photo accuracy: depend on the ASR and vision providers; failures are tested to go to an officer.

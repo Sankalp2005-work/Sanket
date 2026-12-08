@@ -18,6 +18,8 @@ class GrievanceStatusEnum(str, enum.Enum):
     auto_routed = "auto_routed"
     abstained = "abstained"
     overridden = "overridden"
+    resolved = "resolved"  # officer reported done; awaiting citizen confirmation
+    reopened = "reopened"  # citizen said the problem remains
     closed = "closed"
 
 

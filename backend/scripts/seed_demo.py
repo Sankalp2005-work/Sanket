@@ -1,9 +1,9 @@
 """One-command idempotent demo seed script for SANKET (Phase 18).
 
 Resets application tables cleanly, seeds:
-- 6 departments (jansunwai_1076), 5 UP demo districts, 12 blocks
+- 10 departments (jansunwai_1076), 75 UP districts, 12 blocks
 - 2 validated domain configs (jansunwai_1076 active, up_tourism inactive)
-- 1,500 synthetic grievances across 6 depts x 5 districts x text/voice/photo
+- 1,500 synthetic grievances across 10 depts x 75 districts x text/voice/photo
   including a 47-complaint Ward 12 broken handpump duplicate cluster & 48h spike
 - 150-case stratified gold evaluation set + baseline/scorecard run
 - Rolling 24h AI telemetry traces for the live Cost Meter
@@ -33,12 +33,20 @@ from app.models import (
     Grievance,
     GrievanceEmbedding,
     GrievanceFieldConfidence,
+    GrievanceResolution,
     GrievanceStatusEnum,
     InputModeEnum,
 )
-from app.services.domain_loader import activate_domain_config, seed_default_domain_configs
-from app.services.embedder import LocalMultilingualCivicEmbedder
+from app.services.domain_loader import (
+    DOMAINS_DIR,
+    activate_domain_config,
+    seed_default_domain_configs,
+)
+from app.services.embedder import get_embedder, used_model_name
 from app.services.eval_harness import load_gold_cases_from_jsonl, run_evaluation_harness
+from app.services.llm_client import LLMCallError
+from app.services.resolution_integrity import assess_resolution
+from app.services.sentinel import sentinel_for_domain
 from scripts.seed_db import seed_reference_data
 
 TOTAL_DEMO_COMPLAINTS = 1500
@@ -75,59 +83,42 @@ _CATEGORY_TEMPLATES: dict[str, list[tuple[str, str, str, int, int]]] = {
         ("Land Encroachment", "bhojpuri", "{dist} में सरकारी जमीन पर अतिक्रमण हटावल जाव।", 3, 6),
         ("Certificate Issuance", "en", "Income certificate verification pending at {dist} tehsil.", 1, 7),
     ],
+    "POLICE_UP": [
+        ("FIR Not Registered", "hi", "{dist} थाने में चोरी की रिपोर्ट दर्ज नहीं की जा रही, हफ्ते भर से चक्कर लगा रहा हूँ।", 4, 2),
+        ("Theft & Crime", "awadhi", "{dist} मोहल्ले मा रोज रात के बाइक चोरी होत बा, पुलिस गश्त नाही होत।", 4, 2),
+        ("Police Misconduct", "en", "Police station refused to register theft complaint in {dist} without bribe.", 4, 2),
+    ],
+    "SOCIAL_WELFARE": [
+        ("Old Age Pension", "hi", "{dist} में वृद्धावस्था पेंशन आठ महीने से खाते में नहीं आई है।", 2, 10),
+        ("Widow Pension", "bhojpuri", "{dist} में निराश्रित महिला पेंशन की किस्त तीन तिमाही से नइखे आइल।", 2, 10),
+        ("Scholarship", "en", "Post-matric SC scholarship fee reimbursement pending in {dist}.", 2, 10),
+    ],
+    "NAGAR_NIGAM": [
+        ("Garbage Collection", "hi", "{dist} नगर निगम की कूड़ा गाड़ी दस दिन से कचरा उठाने नहीं आई है।", 3, 3),
+        ("Street Cleaning", "awadhi", "{dist} वार्ड मा सफाई कर्मचारी झाड़ू लगावे नाही आवत बाड़न।", 2, 3),
+        ("Public Toilets", "en", "Municipal public toilet near {dist} bus stand is locked and uncleaned.", 2, 3),
+    ],
+    "RURAL_DEV": [
+        ("PM Awas Yojana", "hi", "{dist} ग्राम पंचायत में प्रधानमंत्री आवास की दूसरी किस्त महीनों से रुकी है।", 2, 10),
+        ("MGNREGA Wages", "bhojpuri", "{dist} में मनरेगा मजदूरी तीन महीने से खाते में नइखे आइल।", 2, 10),
+        ("Gram Panchayat Works", "en", "Gram panchayat kharanja road payment released without work in {dist}.", 2, 10),
+    ],
 }
 
 
-class _DemoSeedEvalLLM:
-    """Deterministic seed-time evaluator producing realistic gold-set metrics."""
+class _OfflineSeedLLM:
+    """LLM stand-in for seed time: always unreachable, so the scorecard is honest.
 
-    model_version = "gpt-4o-mini-demo-seed"
+    The seeded scorecard therefore measures the real offline Sentinel engine on the
+    held-out gold set (no network, no API key, no hand-written answers). Click
+    "Re-run Evaluation" on /eval with LLM_API_KEY configured to measure the LLM +
+    dual-key pipeline instead.
+    """
 
-    def __init__(self) -> None:
-        self.last_usage = {"input_tokens": 580, "output_tokens": 160}
+    model_version = "offline-seed (LLM not called)"
 
     def complete(self, messages: list[dict[str, str]]) -> str:
-        from app.services.baseline_router import baseline_keyword_route
-
-        user_msg = messages[-1]["content"]
-        base = baseline_keyword_route(user_msg)
-        dept = base.predicted_department
-        if "चापाकल" in user_msg or "नल" in user_msg:
-            dept = "JAL_NIGAM"
-        elif "बत्ती" in user_msg or "बिजली" in user_msg:
-            dept = "UPPCL_POWER"
-        elif "मास्टर" in user_msg or "विद्यालय" in user_msg or "स्कूल" in user_msg:
-            dept = "EDUCATION_BSA"
-        elif "लेखपाल" in user_msg or "दाखिल" in user_msg or "भूमि" in user_msg:
-            dept = "REVENUE_DM"
-        elif "अस्पताल" in user_msg or "स्वास्थ्य" in user_msg or "डेंगू" in user_msg:
-            dept = "HEALTH_CMO"
-        elif "सड़क" in user_msg or "पुलिया" in user_msg:
-            dept = "PWD_ROADS"
-
-        # Reflect realistic dialect confidence drop (equity gap visible for Phase 17)
-        is_dialect = any(tok in user_msg for tok in ("मा ", "बा,", "बा।", "गइल"))
-        conf = 0.74 if is_dialect else 0.91
-        dist = next(
-            (d for d in ("Lucknow", "Varanasi", "Sultanpur", "Gorakhpur", "Chitrakoot") if d in user_msg),
-            "Lucknow",
-        )
-        return json.dumps(
-            {
-                "department": dept,
-                "category": "Demo Eval",
-                "subcategory": None,
-                "district": dist,
-                "block": None,
-                "summary": "Seed evaluation summary.",
-                "field_confidence": {
-                    "department": conf,
-                    "category": 0.90,
-                    "district": 0.92,
-                    "block": 0.55,
-                },
-            }
-        )
+        raise LLMCallError("Seed-time evaluation runs offline; LLM intentionally not called")
 
 
 def ensure_all_75_up_districts(session: Session) -> None:
@@ -169,6 +160,138 @@ def ensure_all_75_up_districts(session: Session) -> None:
         session.commit()
 
 
+# Officer replies for the resolution loop. {date}, {n}, {w} are filled per ticket.
+_SPECIFIC_REPLIES: dict[str, tuple[str, ...]] = {
+    "JAL_NIGAM": (
+        "JE Jal Nigam ne {date} ko sthal nirikshan kiya, handpump ka cylinder aur {n} pipe badal kar chalu kar diya gaya. Photo sanlagn.",
+        "दिनांक {date} को अवर अभियंता द्वारा पाइपलाइन लीकेज की मरम्मत कराई गई, {n} मीटर नई पाइप डाली गई, जलापूर्ति बहाल।",
+        "Water sample tested on {date}; chlorination done in ward {w} and {n} tankers supplied until the line repair.",
+    ),
+    "PWD_ROADS": (
+        "Pothole patch work completed on {date} over {n} metres of road by the PWD gang; JE inspected. Photo attached.",
+        "दिनांक {date} को सड़क के {n} गड्ढे गिट्टी और तारकोल से भरवा दिए गए, सहायक अभियंता ने निरीक्षण किया।",
+    ),
+    "UPPCL_POWER": (
+        "Lineman ne {date} ko jala hua transformer badal kar {n}5 KVA naya transformer lagaya, bijli supply chalu.",
+        "दिनांक {date} को लाइनमैन द्वारा ढीले तार कसे गए और {n} नए खंभे लगाए गए। फोटो संलग्न।",
+        "Electricity bill revised on {date} after a fresh meter reading; excess of Rs {n}40 adjusted. Receipt no {n}{w}.",
+    ),
+    "HEALTH_CMO": (
+        "MOIC ne {date} ko PHC ka nirikshan kiya; doctor roster lagaya gaya aur {n} dawaiyon ka stock uplabdh karaya gaya.",
+        "दिनांक {date} को वार्ड {w} में फॉगिंग और लार्वा रोधी छिड़काव कराया गया, {n} संदिग्ध मरीजों की जांच की गई।",
+    ),
+    "EDUCATION_BSA": (
+        "BEO ne {date} ko vidyalaya ka nirikshan kiya; anupasthit shikshak ka {n} din ka vetan roka gaya aur roster lagaya gaya.",
+        "दिनांक {date} को विद्यालय की छत की मरम्मत कराई गई और {n} नए शौचालय चालू किए गए। फोटो संलग्न।",
+    ),
+    "REVENUE_DM": (
+        "Lekhpal ne {date} ko sthal par paimaish ki; {n} bigha sarkari bhoomi se atikraman hataya gaya, report tehsil ko bheji.",
+        "दिनांक {date} को तहसीलदार के आदेश से खतौनी में नाम संशोधित कर दर्ज किया गया, आदेश संख्या {n}{w}।",
+    ),
+    "POLICE_UP": (
+        "Thana prabhari ne {date} ko FIR sankhya {n}{w}/2026 darj ki aur beat constable ki gasht badhayi gayi.",
+        "दिनांक {date} को थाने में प्रकरण पंजीकृत कर उपनिरीक्षक द्वारा विवेचना प्रारंभ की गई, रसीद संख्या {n}{w}।",
+    ),
+    "SOCIAL_WELFARE": (
+        "Social welfare officer verified Aadhaar seeding on {date}; pending {n} months pension arrears released to bank account.",
+        "दिनांक {date} को समाज कल्याण अधिकारी द्वारा सत्यापन पूर्ण कर {n} किस्त की धनराशि खाते में अंतरित की गई।",
+    ),
+    "NAGAR_NIGAM": (
+        "Nagar Nigam sanitary inspector deployed {n} safai workers and tipper vehicle in ward {w} on {date}; garbage cleared. Photo attached.",
+        "दिनांक {date} को नगर निगम की टीम द्वारा वार्ड {w} से कचरा उठवाकर स्वच्छता निरीक्षक द्वारा निरीक्षण किया गया।",
+    ),
+    "RURAL_DEV": (
+        "BDO inspected gram panchayat on {date}; {n} days MGNREGA wage muster roll cleared and payment credited.",
+        "दिनांक {date} को खंड विकास अधिकारी द्वारा पीएम आवास की जियो-टैगिंग पूर्ण कराकर दूसरी किस्त जारी की गई।",
+    ),
+}
+# The stock replies that make "98% disposed" meaningless; SANKET's integrity check flags them.
+_STOCK_REPLIES = (
+    "शिकायत का निस्तारण कर दिया गया है।",
+    "आवश्यक कार्यवाही कर दी गई है।",
+    "Necessary action taken. Complaint disposed of.",
+    "Prakaran nistarit kar diya gaya hai.",
+    "Jaanch karke jald hi karyavahi ki jayegi.",
+)
+# Share of replies that are stock phrases, per department (illustrative demo data).
+_STOCK_RATE = {
+    "JAL_NIGAM": 0.15, "PWD_ROADS": 0.25, "UPPCL_POWER": 0.15,
+    "HEALTH_CMO": 0.20, "EDUCATION_BSA": 0.40, "REVENUE_DM": 0.50,
+    "POLICE_UP": 0.35, "SOCIAL_WELFARE": 0.30, "NAGAR_NIGAM": 0.25, "RURAL_DEV": 0.40,
+}
+
+
+def _seed_resolutions(session: Session, general_grievances, dept_by_code, rng: random.Random) -> int:
+    """Resolve ~22% of older assigned tickets, grade every reply with the real checker, and
+    record citizen verdicts. Stock replies are reopened far more often, as on the ground."""
+    from app.services.domain_loader import get_domain_runtime_by_name
+
+    runtime = get_domain_runtime_by_name(session, "jansunwai_1076")
+    sentinel = sentinel_for_domain(runtime) if runtime is not None else None
+    names = {d.code: d.name for d in runtime.departments} if runtime is not None else {}
+    code_of = {d.id: code for code, d in dept_by_code.items()}
+    prior: list[str] = []
+    count = 0
+    for g, _conf in general_grievances:
+        if g.status not in (GrievanceStatusEnum.auto_routed, GrievanceStatusEnum.overridden):
+            continue
+        if rng.random() > 0.22:
+            continue
+        code = code_of.get(g.department_id)
+        if code not in _SPECIFIC_REPLIES:
+            continue
+        stock = rng.random() < _STOCK_RATE.get(code, 0.2)
+        if stock:
+            note = rng.choice(_STOCK_REPLIES)
+        else:
+            note = rng.choice(_SPECIFIC_REPLIES[code]).format(
+                date=f"{rng.randint(1, 6):02d}/12/2026", n=rng.randint(2, 9), w=rng.randint(1, 40)
+            )
+        report = assess_resolution(note, g.raw_text_redacted, code, sentinel, prior[-300:], names)
+        prior.append(note)
+        res = GrievanceResolution(
+            grievance_id=g.id,
+            officer_id=f"officer_{code.lower()}_{rng.randint(1, 9):02d}",
+            note_redacted=note,
+            integrity_score=report.score,
+            integrity_verdict=report.verdict,
+            integrity_flags=[f.as_dict() for f in report.flags],
+            integrity_version=report.version,
+            flags_acknowledged=bool(report.flags),
+        )
+        session.add(res)
+        session.add(
+            AuditLog(
+                grievance_id=g.id,
+                action="resolved",
+                actor=res.officer_id,
+                model_version=report.version,
+                confidence_at_action=round(report.score / 100.0, 2),
+                reason=f"Resolution reported, integrity {report.score}/100 ({report.verdict}). "
+                f"Awaiting citizen confirmation. Reply: {note}",
+            )
+        )
+        verdict_roll = rng.random()
+        confirm_p, reopen_p = (0.25, 0.50) if report.verdict != "specific" else (0.70, 0.08)
+        if verdict_roll < confirm_p:
+            res.citizen_satisfied, g.status = True, GrievanceStatusEnum.closed
+            session.add(AuditLog(grievance_id=g.id, action="closed", actor="citizen",
+                                 reason="Citizen confirmed the problem is resolved."))
+        elif verdict_roll < confirm_p + reopen_p:
+            reason = rng.choice(["no_site_visit", "not_resolved", "partially_resolved"])
+            res.citizen_satisfied, res.feedback_reason = False, reason
+            g.status = GrievanceStatusEnum.reopened
+            session.add(AuditLog(grievance_id=g.id, action="reopened", actor="citizen",
+                                 reason=f"Citizen says not resolved: {reason.replace('_', ' ')}."))
+        else:
+            g.status = GrievanceStatusEnum.resolved
+        if res.citizen_satisfied is not None:
+            res.feedback_at = datetime.now(timezone.utc)
+        count += 1
+    session.flush()
+    return count
+
+
 def reset_and_seed_demo(session: Session) -> dict[str, int]:
     """Reset application tables and populate a deterministic 1,500-complaint demo state."""
     rng = random.Random(20261205)
@@ -177,7 +300,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     # 1. Clean application tables (TRUNCATE bypasses row-level delete trigger safely for reset)
     session.execute(
         text(
-            "TRUNCATE TABLE ai_call_traces, eval_runs, eval_gold_cases, "
+            "TRUNCATE TABLE otp_challenges, citizen_contacts, grievance_resolutions, ai_call_traces, eval_runs, eval_gold_cases, "
             "duplicate_cluster_members, duplicate_clusters, grievance_embeddings, "
             "grievance_field_confidence, audit_log, grievances RESTART IDENTITY CASCADE;"
         )
@@ -189,6 +312,12 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     ensure_all_75_up_districts(session)
     seed_reference_data(session)
     seed_default_domain_configs(session)
+    # A demo reset re-syncs stored adapters with config/domains/*.yaml (e.g. new Sentinel examples).
+    for cfg in session.query(DomainConfig).all():
+        disk_yaml = DOMAINS_DIR / f"{cfg.domain_name}.yaml"
+        if disk_yaml.exists():
+            cfg.yaml_content = disk_yaml.read_text(encoding="utf-8")
+    session.commit()
     cfg_1076 = (
         session.query(DomainConfig)
         .filter(DomainConfig.domain_name == "jansunwai_1076")
@@ -211,7 +340,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     hub_weights = {
         "Lucknow": 10,
         "Varanasi": 8,
-        "Prayagraj": 7,
+        "Allahabad": 7,  # GeoJSON/DB name; shown as Prayagraj
         "Kanpur Nagar": 7,
         "Agra": 6,
         "Gorakhpur": 6,
@@ -228,11 +357,13 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     # 3. Seed 47 Ward 12 broken handpump duplicates in Lucknow (last 24h) -> cluster + spike
     jal = dept_by_code["JAL_NIGAM"]
     lko = dist_by_name["Lucknow"]
-    embedder = LocalMultilingualCivicEmbedder()
+    # The configured embedder (hosted BGE-M3 when set), so live filings can join this cluster.
+    embedder = get_embedder()
     cluster_vec = np.asarray(
         embedder.embed("Ward 12 handpump broken and dirty water in Lucknow for 3 months."),
         dtype=np.float32,
     ).tolist()
+    cluster_model = used_model_name(embedder)
 
     cluster_grievances: list[Grievance] = []
     for idx in range(1, WARD12_CLUSTER_SIZE + 1):
@@ -348,7 +479,9 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     session.flush()
 
     # 5. Create Master DuplicateCluster (47 members) + embeddings + confidences + audit_log
-    master_g = cluster_grievances[0]
+    # The deduplicator elects the earliest-filed member as master; match it, or the first live
+    # duplicate would start a second Ward 12 cluster and leave this one without members.
+    master_g = min(cluster_grievances, key=lambda c: (c.created_at, c.id))
     master_cluster = DuplicateCluster(
         master_grievance_id=master_g.id,
         department_id=jal.id,
@@ -365,7 +498,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
             GrievanceEmbedding(
                 grievance_id=cg.id,
                 embedding=cluster_vec,
-                model_name=embedder.model_name,
+                model_name=cluster_model,
             )
         )
         session.add(
@@ -439,6 +572,9 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
                 )
             )
 
+    # 5b. Close the loop on older tickets: officer replies, integrity check, citizen verdicts
+    n_resolutions = _seed_resolutions(session, general_grievances, dept_by_code, rng)
+
     # 6. Populate rolling 24h AI telemetry traces for live Cost Meter
     canonical_cost = compute_call_cost_inr("canonicalise", "gpt-4o-mini", 620, 190)
     for idx in range(300):
@@ -460,7 +596,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
 
     # 7. Load 150 gold cases & compute baseline + scorecard EvalRun
     load_gold_cases_from_jsonl(session)
-    eval_res = run_evaluation_harness(session, llm_client=_DemoSeedEvalLLM())
+    eval_res = run_evaluation_harness(session, llm_client=_OfflineSeedLLM())
 
     total_g = session.query(Grievance).count()
     return {
@@ -468,6 +604,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
         "ward12_cluster_members": master_cluster.member_count,
         "gold_cases": eval_res.gold_set_size,
         "eval_run_id": eval_res.id,
+        "resolutions": n_resolutions,
     }
 
 

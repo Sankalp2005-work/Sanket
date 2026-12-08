@@ -1,11 +1,9 @@
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { useLocale } from "@/lib/locale";
 
-export type GrievanceStatus =
-  | "pending"
-  | "auto_routed"
-  | "abstained"
-  | "overridden"
-  | "closed";
+import type { GrievanceStatusValue } from "@/lib/api";
+
+export type GrievanceStatus = GrievanceStatusValue;
 
 export interface StatusChipProps {
   status: GrievanceStatus;
@@ -36,6 +34,16 @@ const STATUS_META: Record<
     color: "var(--status-overridden)",
     bg: "var(--status-overridden-bg)",
   },
+  resolved: {
+    label: "Awaiting Citizen",
+    color: "var(--status-resolved)",
+    bg: "var(--status-resolved-bg)",
+  },
+  reopened: {
+    label: "Reopened",
+    color: "var(--status-reopened)",
+    bg: "var(--status-reopened-bg)",
+  },
   closed: {
     label: "Closed",
     color: "var(--status-closed)",
@@ -43,7 +51,18 @@ const STATUS_META: Record<
   },
 };
 
+const STATUS_HI: Record<GrievanceStatus, string> = {
+  pending: "प्रक्रिया जारी",
+  auto_routed: "विभाग को भेजी गई",
+  abstained: "अधिकारी समीक्षा",
+  overridden: "विभाग बदला गया",
+  resolved: "नागरिक की पुष्टि बाकी",
+  reopened: "फिर खुली",
+  closed: "बंद",
+};
+
 export function StatusChip({ status, loading = false }: StatusChipProps) {
+  const { t } = useLocale();
   if (loading) {
     return <LoadingSkeleton variant="block" lines={1} height={22} />;
   }
@@ -75,7 +94,7 @@ export function StatusChip({ status, loading = false }: StatusChipProps) {
           backgroundColor: meta.color,
         }}
       />
-      {meta.label}
+      {t(STATUS_HI[status], meta.label)}
     </span>
   );
 }

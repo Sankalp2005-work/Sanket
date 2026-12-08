@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
@@ -6,6 +8,7 @@ import {
   AuditTimeline,
   Button,
   ClusterDetailModal,
+  ComplaintJourneyTracker,
   ConfidenceBar,
   DataTable,
   EmptyState,
@@ -17,6 +20,7 @@ import {
   UrgencyBadge,
   type DataTableColumn,
   type UrgencyLevel,
+  ResolutionQualityPanel,
 } from "@/components";
 import {
   fetchFilterMeta,
@@ -29,10 +33,12 @@ import {
   type GrievanceDetail,
   type GrievanceListItem,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 const PAGE_SIZE = 15;
 
 export default function DashboardPage() {
+  const { t } = useLocale();
   const [meta, setMeta] = useState<FilterMetaResponse | null>(null);
   const [items, setItems] = useState<GrievanceListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -58,6 +64,8 @@ export default function DashboardPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
   const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
+  const [ticketQuery, setTicketQuery] = useState("");
+  const [trackingId, setTrackingId] = useState<number | null>(null);
 
   useEffect(() => {
     void fetchFilterMeta()
@@ -82,6 +90,7 @@ export default function DashboardPage() {
         abstained_first: abstainedFirst,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
+        ticket: ticketQuery.trim() || undefined,
       });
       setItems(res.items);
       setTotal(res.total);
@@ -93,6 +102,7 @@ export default function DashboardPage() {
       setLoadingList(false);
     }
   }, [
+    ticketQuery,
     departmentId,
     districtId,
     minUrgency,
@@ -153,6 +163,7 @@ export default function DashboardPage() {
   };
 
   const resetFilters = () => {
+    setTicketQuery("");
     setDepartmentId("");
     setDistrictId("");
     setMinUrgency("");
@@ -172,14 +183,14 @@ export default function DashboardPage() {
     },
     {
       key: "dept",
-      header: "Department",
+      header: t("विभाग", "Department"),
       render: (row) => (
         <div style={{ display: "grid", gap: 2 }}>
           <span style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
             {row.department_name ?? "Unassigned"}
           </span>
           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            {row.district_name ?? "District unassigned"}
+            {displayDistrict(row.district_name) ?? "District unassigned"}
           </span>
         </div>
       ),
@@ -206,14 +217,12 @@ export default function DashboardPage() {
         row.overall_confidence !== null ? (
           <ConfidenceBar value={row.overall_confidence * 100} />
         ) : (
-          <span style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
-            Pending
-          </span>
+          <span style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>{t("बाकी", "Pending")}</span>
         ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("स्थिति", "Status"),
       render: (row) => <StatusChip status={row.status} />,
     },
     {
@@ -225,9 +234,7 @@ export default function DashboardPage() {
             size="sm"
             variant={selectedId === row.id ? "primary" : "secondary"}
             onClick={() => void loadDetail(row.id)}
-          >
-            Inspect
-          </Button>
+          >{t("देखें", "Inspect")}</Button>
           <Link
             to={`/dashboard/${row.id}`}
             style={{
@@ -236,9 +243,7 @@ export default function DashboardPage() {
               fontWeight: 600,
               whiteSpace: "nowrap",
             }}
-          >
-            Full View
-          </Link>
+          >{t("पूरा विवरण", "Full View")}</Link>
         </div>
       ),
     },
@@ -256,33 +261,26 @@ export default function DashboardPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-            Officer Operations Queue
-          </h1>
+          <h1 style={{ margin: 0, fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)" }}>{t("शिकायत सूची", "Complaint queue")}</h1>
           <p
             style={{
               margin: "4px 0 0",
               fontSize: "0.875rem",
               color: "var(--text-muted)",
             }}
-          >
-            Review abstained cases, inspect AI routing reasons & per-field
-            confidence, and apply audited human overrides.
-          </p>
+          >{t("टिकट खोजें, समीक्षा वाली शिकायतें देखें और विभाग बदलें।", "Find a ticket, review cases that need an officer, and update routing.")}</p>
         </div>
         <Button
           variant="secondary"
           size="sm"
           onClick={() => void loadList()}
           disabled={loadingList}
-        >
-          Refresh Queue
-        </Button>
+        >{t("सूची फिर लोड करें", "Refresh Queue")}</Button>
       </header>
 
       {/* Filter Bar */}
       <section
-        aria-label="Queue Filters"
+        aria-label={t("सूची छाँटें", "Queue Filters")}
         style={{
           backgroundColor: "var(--bg-surface)",
           border: "1px solid var(--border-subtle)",
@@ -292,6 +290,32 @@ export default function DashboardPage() {
           gap: 12,
         }}
       >
+        <div style={{ display: "grid", gap: 6, maxWidth: 420 }}>
+          <label
+            htmlFor="filter-ticket"
+            style={{ fontWeight: 700 }}
+          >{t("टिकट या फ़ोन कोड", "Ticket or phone code")}</label>
+          <input
+            id="filter-ticket"
+            type="search"
+            placeholder="SANKET-2026-… or 13384223"
+            value={ticketQuery}
+            onChange={(e) => {
+              setTicketQuery(e.target.value);
+              setPage(1);
+            }}
+            style={{
+              backgroundColor: "var(--bg-canvas)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-sm)",
+              padding: "10px 12px", minHeight: 44,
+              fontSize: "0.8125rem",
+              fontFamily: "var(--font-mono)",
+            }}
+          />
+        </div>
+
         <div
           style={{
             display: "grid",
@@ -303,9 +327,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-department"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              Department
-            </label>
+            >{t("विभाग", "Department")}</label>
             <select
               id="filter-department"
               value={departmentId}
@@ -322,10 +344,10 @@ export default function DashboardPage() {
                 fontSize: "0.8125rem",
               }}
             >
-              <option value="">All Departments</option>
+              <option value="">{t("सभी विभाग", "All Departments")}</option>
               {meta?.departments.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}
+                  {displayDistrict(d.name)}
                 </option>
               ))}
             </select>
@@ -335,9 +357,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-district"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              District
-            </label>
+            >{t("ज़िला", "District")}</label>
             <select
               id="filter-district"
               value={districtId}
@@ -354,7 +374,7 @@ export default function DashboardPage() {
                 fontSize: "0.8125rem",
               }}
             >
-              <option value="">All Districts</option>
+              <option value="">{t("सभी ज़िले", "All Districts")}</option>
               {meta?.districts.map((dist) => (
                 <option key={dist.id} value={dist.id}>
                   {dist.name}
@@ -367,9 +387,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-status"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              Status
-            </label>
+            >{t("स्थिति", "Status")}</label>
             <select
               id="filter-status"
               value={statusFilter}
@@ -386,12 +404,14 @@ export default function DashboardPage() {
                 fontSize: "0.8125rem",
               }}
             >
-              <option value="">All Statuses</option>
-              <option value="abstained">Human Review (Abstained)</option>
-              <option value="auto_routed">Auto-Routed</option>
-              <option value="overridden">Overridden</option>
-              <option value="pending">Pending Processing</option>
-              <option value="closed">Closed</option>
+              <option value="">{t("सभी स्थितियाँ", "All Statuses")}</option>
+              <option value="abstained">{t("अधिकारी समीक्षा", "Human Review (Abstained)")}</option>
+              <option value="auto_routed">{t("विभाग को भेजी गई", "Auto-Routed")}</option>
+              <option value="overridden">{t("विभाग बदला गया", "Overridden")}</option>
+              <option value="resolved">{t("नागरिक की पुष्टि बाकी", "Awaiting citizen")}</option>
+              <option value="reopened">{t("फिर खुली", "Reopened")}</option>
+              <option value="pending">{t("प्रक्रिया जारी", "Pending Processing")}</option>
+              <option value="closed">{t("बंद", "Closed")}</option>
             </select>
           </div>
 
@@ -399,9 +419,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-min-urgency"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              Min Urgency
-            </label>
+            >{t("न्यूनतम तात्कालिकता", "Min Urgency")}</label>
             <select
               id="filter-min-urgency"
               value={minUrgency}
@@ -418,12 +436,12 @@ export default function DashboardPage() {
                 fontSize: "0.8125rem",
               }}
             >
-              <option value="">Any</option>
-              <option value="5">5 - Critical</option>
-              <option value="4">4 - High</option>
-              <option value="3">3 - Medium</option>
-              <option value="2">2 - Routine</option>
-              <option value="1">1 - Low</option>
+              <option value="">{t("कोई भी", "Any")}</option>
+              <option value="5">{t("5 — अत्यंत गंभीर", "5 - Critical")}</option>
+              <option value="4">{t("4 — उच्च", "4 - High")}</option>
+              <option value="3">{t("3 — मध्यम", "3 - Medium")}</option>
+              <option value="2">{t("2 — सामान्य", "2 - Routine")}</option>
+              <option value="1">{t("1 — कम", "1 - Low")}</option>
             </select>
           </div>
 
@@ -431,9 +449,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-max-urgency"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              Max Urgency
-            </label>
+            >{t("अधिकतम तात्कालिकता", "Max Urgency")}</label>
             <select
               id="filter-max-urgency"
               value={maxUrgency}
@@ -450,12 +466,12 @@ export default function DashboardPage() {
                 fontSize: "0.8125rem",
               }}
             >
-              <option value="">Any</option>
-              <option value="5">5 - Critical</option>
-              <option value="4">4 - High</option>
-              <option value="3">3 - Medium</option>
-              <option value="2">2 - Routine</option>
-              <option value="1">1 - Low</option>
+              <option value="">{t("कोई भी", "Any")}</option>
+              <option value="5">{t("5 — अत्यंत गंभीर", "5 - Critical")}</option>
+              <option value="4">{t("4 — उच्च", "4 - High")}</option>
+              <option value="3">{t("3 — मध्यम", "3 - Medium")}</option>
+              <option value="2">{t("2 — सामान्य", "2 - Routine")}</option>
+              <option value="1">{t("1 — कम", "1 - Low")}</option>
             </select>
           </div>
 
@@ -463,9 +479,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-date-from"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              From Date
-            </label>
+            >{t("इस तारीख से", "From Date")}</label>
             <input
               id="filter-date-from"
               type="date"
@@ -489,9 +503,7 @@ export default function DashboardPage() {
             <label
               htmlFor="filter-date-to"
               style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}
-            >
-              To Date
-            </label>
+            >{t("इस तारीख तक", "To Date")}</label>
             <input
               id="filter-date-to"
               type="date"
@@ -538,12 +550,8 @@ export default function DashboardPage() {
                 setAbstainedFirst(e.target.checked);
                 setPage(1);
               }}
-            />
-            Show Abstained (Needs Human Review) First
-          </label>
-          <Button variant="secondary" size="sm" onClick={resetFilters}>
-            Clear Filters
-          </Button>
+            />{t("अधिकारी समीक्षा वाली शिकायतें पहले दिखाएँ", "Show Abstained (Needs Human Review) First")}</label>
+          <Button variant="secondary" size="sm" onClick={resetFilters}>{t("छँटाई हटाएँ", "Clear Filters")}</Button>
         </div>
       </section>
 
@@ -632,6 +640,12 @@ export default function DashboardPage() {
                       {detail.duplicate_count} similar merged ? Inspect
                     </button>
                   )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setTrackingId(detail.id)}
+                  >{t("शिकायत का सफ़र देखें", "Track Live Journey")}</Button>
                   <StatusChip status={detail.status} />
                   {detail.urgency_score && (
                     <UrgencyBadge
@@ -662,9 +676,7 @@ export default function DashboardPage() {
                     color: "var(--accent-primary)",
                     fontWeight: 600,
                   }}
-                >
-                  Open Dedicated Ticket Page →
-                </Link>
+                >{t("टिकट का पूरा पेज खोलें →", "Open Dedicated Ticket Page →")}</Link>
               </div>
 
               <div
@@ -684,9 +696,7 @@ export default function DashboardPage() {
                     textTransform: "uppercase",
                     letterSpacing: "0.04em",
                   }}
-                >
-                  Redacted Grievance Text
-                </div>
+                >{t("निजी विवरण हटाने के बाद शिकायत", "Redacted Grievance Text")}</div>
                 <div style={{ fontSize: "0.9375rem", lineHeight: 1.5 }}>
                   {detail.raw_text_redacted}
                 </div>
@@ -710,9 +720,7 @@ export default function DashboardPage() {
                     color: "var(--accent-primary)",
                     textTransform: "uppercase",
                   }}
-                >
-                  Decision & Routing Reason
-                </div>
+                >{t("निर्णय और विभाग चुनने का कारण", "Decision & Routing Reason")}</div>
                 <div style={{ fontSize: "0.875rem", lineHeight: 1.45 }}>
                   {detail.routing_reason ?? "Pending AI routing decision."}
                 </div>
@@ -728,7 +736,7 @@ export default function DashboardPage() {
                 >
                   <span>Dept: {detail.department_name ?? "Unassigned"}</span>
                   <span>Category: {detail.category ?? "—"}</span>
-                  <span>District: {detail.district_name ?? "Unassigned"}</span>
+                  <span>District: {displayDistrict(detail.district_name) ?? "Unassigned"}</span>
                   <span>Block: {detail.block_name ?? "—"}</span>
                 </div>
               </div>
@@ -743,9 +751,7 @@ export default function DashboardPage() {
                         fontWeight: 600,
                         color: "var(--text-secondary)",
                       }}
-                    >
-                      Per-Field Confidence Breakdown
-                    </div>
+                    >{t("हर फ़ील्ड का विश्वास स्तर", "Per-Field Confidence Breakdown")}</div>
                     <div
                       style={{
                         display: "grid",
@@ -801,9 +807,7 @@ export default function DashboardPage() {
               )}
 
               <div style={{ display: "grid", gap: 10 }}>
-                <h3 style={{ margin: 0, fontSize: "0.9375rem" }}>
-                  Immutable Audit History
-                </h3>
+                <h3 style={{ margin: 0, fontSize: "0.9375rem" }}>{t("कार्रवाई का स्थायी रिकॉर्ड", "Immutable Audit History")}</h3>
                 <AuditTimeline entries={auditEntries} />
               </div>
             </>
@@ -811,17 +815,32 @@ export default function DashboardPage() {
 
           {!loadingDetail && !detail && !detailError && (
             <EmptyState
-              title="No ticket selected"
-              description="Select a grievance row above to inspect its routing reason and audit trail."
+              title={t("कोई टिकट चुना नहीं गया", "No ticket selected")}
+              description={t("विभाग चुनने का कारण और कार्रवाई देखने के लिए ऊपर से शिकायत चुनें।", "Select a grievance row above to inspect its routing reason and audit trail.")}
             />
           )}
         </section>
       )}
 
+      <ResolutionQualityPanel />
+
       <ClusterDetailModal
         clusterId={activeClusterId}
         onClose={() => setActiveClusterId(null)}
       />
+
+      {trackingId !== null && (
+        <ComplaintJourneyTracker
+          grievanceId={trackingId}
+          initialDetail={detail && detail.id === trackingId ? detail : null}
+          mode="modal"
+          onClose={() => setTrackingId(null)}
+          onUpdated={(updated) => {
+            if (detail && detail.id === updated.id) setDetail(updated);
+            void loadList();
+          }}
+        />
+      )}
     </div>
   );
 }

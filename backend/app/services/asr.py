@@ -4,7 +4,7 @@ from typing import Optional, Protocol
 import httpx
 from pydantic import BaseModel, Field
 
-from app.core.config import get_settings
+from app.core.config import first_configured_key, get_settings, is_configured_key
 from app.core.tracing import estimate_tokens, record_ai_call_trace
 from app.services.dialect_normaliser import normalise_dialect
 
@@ -97,24 +97,39 @@ class WhisperAndIndicASRClient:
         filename: str,
         language_hint: str = "auto",
     ) -> tuple[str, float, str]:
-        if not self.api_key or self.api_key.startswith("your_"):
-            raise ASRCallError("ASR_API_KEY is not configured")
+        from app.services import indic_stack
+
         if not audio_bytes:
             raise ASRCallError("Audio payload is empty")
+        indic = indic_stack.provider()
+        if not is_configured_key(self.api_key) and not indic:
+            raise ASRCallError("ASR_API_KEY is not configured (nor BHASHINI_* / SARVAM_API_KEY)")
+
+        # India first: Bhashini (MeitY) or Sarvam, trained on Indian speech. Whisper stays
+        # as the fallback when they fail or are not configured.
+        primary_err: Optional[Exception] = None
+        if indic and language_hint in {"auto", "hi", "awadhi", "bhojpuri", "en"}:
+            try:
+                t = indic_stack.transcribe(
+                    audio_bytes, filename, "hi" if language_hint == "auto" else language_hint
+                )
+                return t.text, t.confidence, t.provider
+            except indic_stack.IndicError as exc:
+                primary_err = exc
 
         candidates: list[tuple[str, float, str]] = []
-        primary_err: Optional[Exception] = None
-        try:
-            txt, conf = self._call_endpoint(
-                self.whisper_url,
-                self.whisper_model,
-                audio_bytes,
-                filename,
-                language_hint,
-            )
-            candidates.append((txt, conf, self.whisper_model))
-        except Exception as exc:
-            primary_err = exc
+        if is_configured_key(self.api_key):
+            try:
+                txt, conf = self._call_endpoint(
+                    self.whisper_url,
+                    self.whisper_model,
+                    audio_bytes,
+                    filename,
+                    language_hint,
+                )
+                candidates.append((txt, conf, self.whisper_model))
+            except Exception as exc:
+                primary_err = exc
 
         if self.indic_url and language_hint in {"awadhi", "bhojpuri"}:
             try:
@@ -185,7 +200,7 @@ def transcribe_and_normalise_audio(
 def get_asr_client() -> ASRClient:
     settings = get_settings()
     return WhisperAndIndicASRClient(
-        api_key=settings.asr_api_key or settings.llm_api_key,
+        api_key=first_configured_key(settings.asr_api_key, settings.llm_api_key),
         whisper_url=settings.asr_api_url,
         whisper_model=settings.asr_model,
         indic_url=settings.indic_asr_api_url,

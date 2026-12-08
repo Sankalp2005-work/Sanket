@@ -32,7 +32,8 @@ def test_seed_is_idempotent():
         first = seed_reference_data(session)
         second = seed_reference_data(session)
 
-    assert first["departments"] == 6
+    # 5 MVP districts at minimum; the demo seed may already have added all 75.
+    assert first["departments"] == 10
     assert first["districts"] in {5, 75}
     assert first["blocks"] >= 12
     assert second == first

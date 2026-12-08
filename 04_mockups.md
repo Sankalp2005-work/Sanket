@@ -1,89 +1,107 @@
-# SANKET — UI Screen Specifications & Mockups
+# SANKET — UI Screens (as built)
 
-**Visual Design System:** Dark Government Operations Portal (*NIC / UP Control Room aesthetic*).  
-- **Palette:** Deep Slate Background (`#0B1120`), Elevated Card Surface (`#111827`), Subtle Border (`#1F2937`), Primary Saffron/Amber Accent (`#F59E0B`), Verification Emerald (`#10B981`), Abstention/Warning Gold (`#FBBF24`), Critical Urgency Crimson (`#EF4444`), Crisp Off-White Text (`#F9FAFB`), Muted Metadata (`#9CA3AF`).  
-- **Typography:** `Inter` for English/UI metrics, `Noto Sans Devanagari` for Hindi/Awadhi/Bhojpuri text and daily briefings, `JetBrains Mono` for Ticket IDs, LGD codes, and confidence percentages.
+These are screenshots of the running application, captured by the automated UI test
+(`scripts/e2e/ui_check.py`, headless Edge) on 8 Dec 2026 with the seeded demo data and no LLM key, so
+classification is done by the offline Sentinel. Ticket numbers in the images are test tickets.
 
----
-
-## Screen 1: Citizen & Operator Intake Interface
-
-### Purpose
-Allows citizens or 1076 call-center operators to submit a grievance via **text, voice note, or civic photo** and immediately observe SANKET’s transparent, step-by-step triage pipeline.
-
-### Layout Structure
-- **Top Bar:** SANKET logo + tagline (*"Har complaint ek signal hai — SANKET usse samajhta hai"*), active **Domain Adapter Pill** (live toggle dropdown: `CM Helpline 1076` ↔ `UP Tourism`), and **Language Selector** (`Hindi | Awadhi | Bhojpuri | English`).
-- **Center Split (2-Column, 55% / 45%):**
-  - **Left Column — Multimodal Input Card:**
-    - **Text Area:** Placeholder *"Apni shikayat yahan likhein (Hindi, Awadhi, Bhojpuri, ya English mein)..."* with live script badge (`Devanagari` / `Latin`).
-    - **Voice Record Bar:** Large tactile microphone button (`Record Voice Note`) with live waveform visualizer, timer (`00:18 / 00:30`), and sample pre-loaded Awadhi audio clips for 1-click demo testing.
-    - **Photo Dropzone:** Drag-and-drop civic photo uploader with thumbnail preview (e.g., unfinished Anganwadi building or waterlogged road).
-    - **Primary CTA:** Full-width amber button **`Submit & Triage with SANKET`**.
-  - **Right Column — Live Pipeline Stepper & Result Card:**
-    - **4-Step Animated Progress Tracker:**  
-      1. `ASR & Dialect Normalizer` (shows raw vs. normalized transcript if voice)  
-      2. `PII Redactor` (displays green shield: *"1 phone number masked before AI"*)  
-      3. `Canonicaliser & Dedup` (extracts `GrievanceObject` + checks `pgvector` clusters)  
-      4. `Confidence Gate & Router` (`AUTO_ROUTED` or `ABSTAINED_HUMAN_REVIEW`)
-    - **Result Card:**
-      - **Ticket ID:** `TKT-LKO-0041` (monospace) + **District/Block LGD:** `Lucknow (157) • Ward 12`
-      - **Routed Department:** `UP Jal Nigam` with **Confidence Pill (`94%`)**
-      - **Urgency Badge:** `Urgency 4/5 — High` (orange/crimson badge) + **Estimated SLA:** `48 Hours`
-      - **Duplicate Heat Banner (if matched):** *"Merged into Master Ticket #TKT-LKO-0041 (47 similar complaints)"*
-      - **Routing Reason:** Clear 1-sentence explanation citing text/visual evidence.
+**Design system** (`frontend/src/styles/tokens.css`): a light, paper-toned government palette. Canvas `#e6e3dc`, surfaces `#f4f2ec`, primary accent maroon `#6e0d25`, text `#171415`. Status colours: auto-routed green `#146c43`, human review violet `#5b21b6`, awaiting citizen teal `#0f766e`, reopened red `#b42318`. Type: Plus Jakarta Sans for the interface, Devanagari text rendered at the same size as Latin, JetBrains Mono for ticket IDs, confidences and costs. Inline styles over CSS variables, no CSS framework; reusable components are documented in `frontend/COMPONENTS.md`.
 
 ---
 
-## Screen 2: Officer Dashboard — Queue View
+## Screen 1: Intake with live AI triage (`/intake`)
 
-### Purpose
-Primary workspace for Block/District Nodal Officers and 1076 Supervisors to review **abstained tickets**, inspect **auto-routed decisions**, merge/monitor **duplicate clusters**, and execute **human overrides**.
+**Purpose:** a citizen or 1076 operator submits text, a voice note or a photo, and sees, before submitting, how SANKET reads it.
 
-### Layout Structure
-- **Top Filter Toolbar:**
-  - Dropdown filters: **Department** (`All | Jal Nigam | PWD | UPPCL | WCD | Health | Nagar Nigam`), **District** (`All 5 MVP Districts`), **Urgency** (`5 - Critical` down to `1`), **Status** (`Needs Human Review (Abstained) | Auto-Routed | Overridden`), and **Date Range**.
-  - Quick toggle pill: **`Show Abstained First`** (default ON).
-- **Main Split Workspace (40% Left Queue List / 60% Right Detail Inspector):**
-  - **Left Panel — Incoming Grievance Queue:**
-    - Compact scrollable cards sorted by Urgency × Cluster Heat Score.
-    - Each card displays:
-      - **Input Mode Icon:** Microphone (Voice), Document (Text), or Camera (Photo).
-      - **Urgency Badge:** Color-coded `U5` to `U1` pill.
-      - **2-Line Snippet:** Redacted Hindi summary (e.g., *"Ward 12 ka handpump 3 mahine se kharab hai..."*).
-      - **Confidence Progress Bar:** Thin horizontal bar (`94%` green vs. `61%` amber `ABSTAINED`).
-      - **Master Ticket Indicator:** Glowing amber badge **`47 similar complaints merged`** on clustered items.
-      - **Suggested Department:** e.g., `→ UP Jal Nigam`.
-  - **Right Panel — Ticket Inspector & Override Controls:**
-    - **Evidence Section:** Displays redacted text, dialect-normalized transcript (if voice), and visual evidence tags (`["unfinished_construction", "no_roof"]`) beside the uploaded photo.
-    - **AI Reasoning Box:** Explicit `routing_reason` or `abstention_reason` (e.g., *"Abstained: Department WCD (91%), but District LGD missing (42%)"*).
-    - **Confidence Breakdown:** Mini horizontal bars for `Department`, `Category`, `District`, `Block`, `Urgency`.
-    - **Human Override Bar (Sticky Footer):**
-      - Department selector dropdown + District/Block selector.
-      - **Mandatory Override Reason Dropdown:** `Wrong Department | Multi-Department Split | Wrong District/Block | Insufficient Info | Other`.
-      - Green **`Confirm & Route`** button and Amber **`Save Override (Logs to Audit Trail)`** button. *(No "Auto-Close" button exists, enforcing the No Auto-Closure policy.)*
+![Live triage while typing](docs/screenshots/01_intake_live_triage.jpg)
+
+- **Tabs:** Text, Voice Note, Civic Photo (Vision); language auto-detect (Devanagari / Latin).
+- **Live AI triage panel** (re-analysed 350 ms after typing stops, nothing stored):
+  - decision banner: *Would auto-route* or *Would go to human review*, with the reason;
+  - **confidence gate meter**: the weakest critical field against the threshold line (0.85 / 0.78 here);
+  - department probability bars (top three);
+  - district (here *Lucknow, inferred from block Chinhat, 0.85*), category, urgency with SLA, and **PII redacted** (*1 phone*);
+  - **evidence chips:** each word's share of the evidence for the department.
+
+![Prompt-injection guard in the live panel](docs/screenshots/02_intake_injection_guard.jpg)
+
+- **Injection guard:** text addressed to the AI triggers a red line, the gate drops to 0.20 and the decision becomes human review. The department bars still show the real complaint (Jal Nigam).
+
+![Voice tab: browser dictation](docs/screenshots/09_intake_voice_dictation.jpg)
+
+- **Voice Note:** *Speak your complaint* uses the browser's speech service (no ASR key); the words appear in an editable box, the same live triage runs on them, and a note says whether the text is the recogniser's (with its confidence) or corrected by the citizen. An audio clip can still be recorded or uploaded for server-side Whisper.
 
 ---
 
-## Screen 3: District Heatmap, Insights & Eval Scorecard
+## Screen 2: Officer queue and disposal quality (`/dashboard`)
 
-### Purpose
-Executive command view for Department Heads, District Magistrates, and CM Office leadership to spot geographic spikes, read the **Hindi Daily Briefing**, track department backlogs, and monitor live AI quality and cost.
+![Officer queue with disposal-quality panel](docs/screenshots/03_dashboard_disposal_quality.jpg)
 
-### Layout Structure (2×2 Responsive Grid + Top KPI Strip)
-- **Top KPI Strip (4 Cards):**
-  1. `Total Complaints Processed` (`1,542`)
-  2. `Auto-Routed @ ≥95% Precision` (`62.4%`)
-  3. `Active Spike Clusters` (`7 Hotspots`)
-  4. **Live Cost Meter:** **`₹42.80 / 1,000 complaints`** *(₹66.00 spent today • 1,542 processed • 962 auto-routed)*
-- **Top-Left Quadrant — UP District Heatmap (Leaflet):**
-  - Interactive GeoJSON map of Uttar Pradesh highlighting the 5 active districts (`Lucknow`, `Varanasi`, `Sultanpur`, `Gorakhpur`, `Chitrakoot`) with choropleth density shading (dark teal → amber → crimson).
-  - Clicking any district filters the adjacent charts and displays ward/block hotspot pins.
-- **Top-Right Quadrant — Spike Alert & Top 5 Categories:**
-  - **Pulsing Alert Banner:** *"SPIKE ALERT: Ward 12 Waterlogging & Handpump — 34 complaints in 48 hours (Heat Score: 47). Escalate to Jal Nigam EE?"* with one-click **`Escalate Master Ticket`** button.
-  - **Top 5 Complaint Categories This Week:** Horizontal bar chart showing volume + week-over-week `%` change.
-- **Bottom-Left Quadrant — Auto-Generated Hindi Daily Briefing (*Dainik Samiksha*):**
-  - Clean Devanagari card with speaker/copy icon, displaying a concise 5-line morning summary for department heads:
-    > *"आज की मुख्य समीक्षा: लखनऊ के वार्ड 12 में पेयजल व जलभराव की 34 नई शिकायतें दर्ज हुई हैं। सुल्तानपुर के कुड़ेभार ब्लॉक में सड़क क्षति के मामलों में 22% की वृद्धि देखी गई। कुल 62.4% शिकायतें स्वतः सही विभाग को भेजी गईं, जबकि 37.6% अस्पष्ट मामलों को मानव समीक्षा हेतु रोका गया।"*
-- **Bottom-Right Quadrant — Department Backlog & Live Eval Scorecard Tab:**
-  - **Department Backlog Bar Chart:** Stacked bars comparing `Auto-Routed`, `Human Review`, and `Cluster Merged` across the 6 departments.
-  - **Eval Scorecard Toggle:** Switches to live `pytest` results from the 150-case gold set (Top-1 `86.7%` vs. Baseline `42.0%`, Urgency MAE `0.54`, Cluster Purity `0.92`, p95 Latency `1.9s`, and Language Equity breakdown for Hindi / Awadhi / Bhojpuri).
+- **Disposal quality · is "resolved" really resolved?** Replies graded, flagged share, copy-paste stock replies, reopened by citizens, average integrity; expandable per-department detail and the most repeated replies. (Seeded replies are synthetic.)
+- **Filters:** department, district (current names, e.g. Prayagraj), status (including *Awaiting Citizen* and *Reopened*), urgency range, date range (Indian calendar days); **Show Abstained First** on by default.
+- **Queue rows:** input mode (TXT / VOX / IMG), ticket ID, language, redacted snippet, department and district, urgency badge, confidence bar, status chip, *Inspect* and *Full View*.
+
+---
+
+## Screen 3: Ticket detail and closing the loop (`/dashboard/:id`)
+
+![Officer reply flagged](docs/screenshots/04_officer_reply_flagged.jpg)
+
+- **Top:** ticket, urgency and status chips, redacted text, the routing or abstention explanation, department, category, district, block, SLA, per-field confidence bars.
+- **Second key · independent explanation:** how the offline Sentinel reads the stored text, its own gate decision, department bars and evidence chips.
+- **Human override:** department and district selectors; **Save Override** stays disabled until a mandatory reason is chosen.
+- **Close the loop:** the officer writes what was done. The integrity meter updates while typing. A stock reply (*"Your complaint has been resolved"*) scores 0 with stated flags, and **Send** stays disabled unless the officer ticks an acknowledgement, which is audited.
+
+![Officer reply specific](docs/screenshots/05_officer_reply_specific.jpg)
+
+- A specific reply (action, date, official, reference, photo, place) scores 100/100 and lists its strengths. *Send reply and ask citizen to confirm* sets the status to **Awaiting Citizen**.
+- **Immutable audit history** at the bottom: every step with actor, model version, confidence and reason.
+
+---
+
+## Screen 4: Public tracking (`/track/:ticket`)
+
+![Closed by the citizen](docs/screenshots/06_track_closed_by_citizen.jpg)
+
+- No login and no personal data: no complaint text, name or phone.
+- **Stage** in Hindi first, then English; department, district, category, filed date, **due date** (and a *past the deadline* badge when overdue).
+- **Timeline:** received → sent to the department → department reported it resolved → reopened on your feedback → … → closed after your confirmation.
+- **Department's reply**, then *"क्या आपकी समस्या हल हो गई? · Is your problem solved?"*: **Yes** closes the complaint; **No** asks for a reason (no one visited, problem still there, …) and an optional comment (redacted), and reopens it.
+
+## Screen 4b: Sahayak 24×7, the citizen's AI helpline (`/sahayak/:ticket`)
+
+![Sahayak voice call about a complaint](docs/screenshots/10_sahayak_call.jpg)
+
+- Opened from the receipt (*"AI सहायक से बात करें"*) or the tracking page; or enter the ticket number on `/sahayak`. No login and no phone number.
+- **Call view:** animated voice indicator, status (*speaking / listening / thinking*), call timer, and an engine badge (the AI model, or *Offline engine*).
+- The assistant greets in Hindi, speaks each reply aloud and listens again (hands-free); tapping **Speak** while it talks interrupts it. Language toggle हिंदी / English, voice on/off, suggestion chips, and a text box for typing.
+- Details the citizen adds show *"✓ अधिकारी के लिए जोड़ा गया · Added for the officer"*; the officer sees them in the ticket's audit timeline. Ending the call shows how many details reached the officer.
+- A standing note says it is an AI assistant and not to share Aadhaar, phone numbers or OTPs.
+
+---
+
+## Screen 5: Evaluation and trust layer (`/eval`)
+
+![Evaluation scorecard and trust layer](docs/screenshots/07_eval_trust_layer.jpg)
+
+- **Header:** live cost and telemetry meter; run number, gold-set size and provenance (`synthetic_stratified_150`); *About this run* states which engine produced the numbers.
+- **Headline cards:** top-1 and top-3 against the keyword baseline, coverage at ≥ 95% precision with the configured threshold's coverage and precision, urgency MAE, cluster purity, p95 latency, ₹ per 1,000.
+- **Trust layer:** which engine decided each case; **reliability diagram with ECE**; **coverage vs precision by threshold** with the configured threshold marked; offline Sentinel card (with its model card); dual-key card (agreement, vetoes, LLM accuracy when vetoed; needs an LLM key); **adversarial stress set** card with the keyword baseline on the same cases and every miss listed.
+- **Equity tables:** per language and per district, with baseline top-1, coverage and precision on routed cases.
+
+---
+
+## Screen 6: District heatmap, spikes and Hindi briefing (`/heatmap`, `/briefing`)
+
+![Heatmap, spikes, backlog and briefing](docs/screenshots/08_heatmap.jpg)
+
+- **Spike alerts:** a category crossing the YAML threshold in 48 hours in one district, with the department.
+- **75-district choropleth** (offline GeoJSON) and a district grid; selecting a district lists its open issues with urgency and status and links to *Inspect & Override*.
+- **Top 5 categories** for the last 7 days, and the **open department backlog** stacked by status (auto-routed, awaiting citizen, human review, overridden, pending, reopened).
+- **दैनिक समीक्षा, Hindi daily briefing:** five lines generated from SQL facts. With an LLM key it is written by the model and every number is checked against the facts (otherwise a template is used); *Verify Source Facts* shows the underlying counts.
+
+---
+
+## Also built
+- **`/admin/domain`:** upload and validate a YAML adapter, activate it live (1076 ↔ UP Tourism); the Sentinel retrains automatically.
+- **`/briefing`:** the Hindi briefing on its own page.
+- **Landing page `/`:** live counts and entry points.

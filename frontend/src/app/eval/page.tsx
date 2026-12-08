@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -6,6 +8,7 @@ import {
   CostMeterWidget,
   EmptyState,
   ErrorBanner,
+  EvalTrustPanel,
   LoadingSkeleton,
 } from "@/components";
 import {
@@ -19,6 +22,7 @@ import {
   type EvalSliceMetrics,
   type SystemHealthMetricsResponse,
 } from "@/lib/api";
+import { fmtDateTimeIN } from "@/lib/india";
 
 function pct(val: number): string {
   return `${(val * 100).toFixed(1)}%`;
@@ -99,6 +103,7 @@ function SliceTable({
 }
 
 export default function EvalPage() {
+  const { t } = useLocale();
   const [scorecard, setScorecard] = useState<EvalRunResponse | null>(null);
   const [costMeter, setCostMeter] = useState<CostMeterResponse | null>(null);
   const [systemHealth, setSystemHealth] =
@@ -176,9 +181,7 @@ export default function EvalPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-            Live Evaluation Scorecard & Equity Breakdown
-          </h1>
+          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>{t("मॉडल मूल्यांकन और समूहवार परिणाम", "Live Evaluation Scorecard & Equity Breakdown")}</h1>
           <p
             style={{
               margin: "4px 0 0",
@@ -196,13 +199,13 @@ export default function EvalPage() {
           loading={running}
           onClick={() => void handleRunEval()}
         >
-          {running ? "Running Gold Set..." : "Re-run Evaluation"}
+          {running ? "Running Gold Set..." : "Re-run Evaluation (offline engine)"}
         </Button>
       </header>
 
       {error && (
         <ErrorBanner
-          title="Evaluation Error"
+          title={t("मूल्यांकन में समस्या", "Evaluation Error")}
           message={error}
           onRetry={() => void loadScorecard()}
         />
@@ -214,7 +217,7 @@ export default function EvalPage() {
 
       {!loading && !scorecard && (
         <EmptyState
-          title="No evaluation run recorded yet"
+          title={t("अभी कोई मूल्यांकन दर्ज नहीं है", "No evaluation run recorded yet")}
           description="Click 'Re-run Evaluation' above to execute the pipeline across eval/gold_set.jsonl."
           actionLabel="Run Evaluation Now"
           onAction={() => void handleRunEval()}
@@ -247,15 +250,26 @@ export default function EvalPage() {
                 color: "var(--text-muted)",
               }}
             >
-              {new Date(scorecard.run_at).toLocaleString()}
+              {fmtDateTimeIN(scorecard.run_at)}
             </span>
           </div>
 
           {scorecard.notes && (
-            <ErrorBanner
-              title="Evaluation Run Notice"
-              message={scorecard.notes}
-            />
+            <div
+              role="note"
+              style={{
+                border: "1px solid var(--border-strong)",
+                borderLeft: "3px solid var(--accent-primary)",
+                borderRadius: "var(--radius-sm)",
+                backgroundColor: "var(--bg-surface)",
+                padding: "10px 14px",
+                fontSize: "0.875rem",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <strong style={{ color: "var(--text-primary)" }}>About this run: </strong>
+              {scorecard.notes}
+            </div>
           )}
 
           {/* 7 Core Metrics Grid */}
@@ -340,12 +354,16 @@ export default function EvalPage() {
             ))}
           </div>
 
+          {scorecard.extra_metrics?.calibration && (
+            <EvalTrustPanel metrics={scorecard.extra_metrics} />
+          )}
+
           <SliceTable
-            title="Language Equity Breakdown (Hindi / Awadhi / Bhojpuri / English)"
+            title={t("भाषावार परिणाम (हिन्दी, अवधी, भोजपुरी, अंग्रेज़ी)", "Language Equity Breakdown (Hindi / Awadhi / Bhojpuri / English)")}
             slices={scorecard.by_language}
           />
           <SliceTable
-            title="District Equity Breakdown"
+            title={t("ज़िलावार परिणाम", "District Equity Breakdown")}
             slices={scorecard.by_district}
           />
         </>

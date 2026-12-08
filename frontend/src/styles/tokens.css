@@ -61,6 +61,10 @@
   --status-overridden-bg: rgba(3, 105, 161, 0.10);
   --status-closed: #57534e;
   --status-closed-bg: rgba(87, 83, 78, 0.11);
+  --status-resolved: #0f766e;
+  --status-resolved-bg: rgba(15, 118, 110, 0.11);
+  --status-reopened: #b42318;
+  --status-reopened-bg: rgba(180, 35, 24, 0.09);
 
   /* Feedback & Destructive */
   --error-text: #7f1d1d;

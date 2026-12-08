@@ -4,12 +4,16 @@ import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import {
   AuditTimeline,
+  Button,
   ClusterDetailModal,
+  ComplaintJourneyTracker,
   ConfidenceBar,
   EmptyState,
   ErrorBanner,
+  LiveTriagePreview,
   LoadingSkeleton,
   OverrideModal,
+  ResolutionPanel,
   StatusChip,
   UrgencyBadge,
   type UrgencyLevel,
@@ -18,11 +22,14 @@ import {
   fetchFilterMeta,
   fetchGrievanceAudit,
   fetchGrievanceById,
+  fetchWhoAmI,
   overrideGrievance,
   type AuditLogEntry,
   type FilterMetaResponse,
   type GrievanceDetail,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
+import TranslateComplaint from "@/components/TranslateComplaint";
 
 export default function GrievanceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -30,11 +37,13 @@ export default function GrievanceDetailPage() {
 
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [activeClusterId, setActiveClusterId] = useState<number | null>(null);
+  const [showTracker, setShowTracker] = useState(false);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [meta, setMeta] = useState<FilterMetaResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [overriding, setOverriding] = useState(false);
+  const [verifiedOfficer, setVerifiedOfficer] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!Number.isFinite(grievanceId) || grievanceId <= 0) {
@@ -45,14 +54,16 @@ export default function GrievanceDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [g, audit, filterMeta] = await Promise.all([
+      const [g, audit, filterMeta, me] = await Promise.all([
         fetchGrievanceById(grievanceId),
         fetchGrievanceAudit(grievanceId),
         fetchFilterMeta(),
+        fetchWhoAmI().catch(() => null),
       ]);
       setDetail(g);
       setAuditEntries(audit);
       setMeta(filterMeta);
+      setVerifiedOfficer(me?.officer ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load grievance detail."
@@ -130,6 +141,24 @@ export default function GrievanceDetailPage() {
 
       {!loading && detail && (
         <>
+          {detail.status !== "closed" &&
+            auditEntries.some((e) => e.action === "safety_alert") && (
+              <div
+                role="alert"
+                data-testid="officer-safety-alert"
+                style={{
+                  padding: "12px 16px",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--status-reopened)",
+                  backgroundColor: "var(--status-reopened-bg)",
+                  color: "var(--status-reopened)",
+                  fontWeight: 600,
+                  fontSize: "0.9375rem",
+                }}
+              >
+                🚨 Safety Alert: this complaint triggered danger signals and was held from AI auto-routing for immediate officer action.
+              </div>
+            )}
           <section
             style={{
               backgroundColor: "var(--bg-surface)",
@@ -205,6 +234,14 @@ export default function GrievanceDetailPage() {
                     }
                   />
                 )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowTracker(true)}
+                >
+                  Track Live Journey
+                </Button>
                 <StatusChip status={detail.status} />
               </div>
             </div>
@@ -221,6 +258,7 @@ export default function GrievanceDetailPage() {
             >
               {detail.raw_text_redacted}
             </div>
+            <TranslateComplaint grievanceId={detail.id} />
 
             <div
               style={{
@@ -265,7 +303,7 @@ export default function GrievanceDetailPage() {
               </div>
               <div>
                 <span style={{ color: "var(--text-muted)" }}>District: </span>
-                <strong>{detail.district_name ?? "Unassigned"}</strong>
+                <strong>{displayDistrict(detail.district_name) ?? "Unassigned"}</strong>
               </div>
               <div>
                 <span style={{ color: "var(--text-muted)" }}>Block: </span>
@@ -339,16 +377,33 @@ export default function GrievanceDetailPage() {
               )}
           </section>
 
+          <LiveTriagePreview
+            text={detail.raw_text_redacted}
+            debounceMs={0}
+            minChars={3}
+            title="Second key · independent explanation"
+            subtitle="How the offline Sentinel model reads the stored (redacted) text, and which words drive it. Use it to sanity-check the routing or an override."
+          />
+
           {meta && (
             <OverrideModal
               departments={meta.departments}
               districts={meta.districts}
               currentDepartmentId={detail.department_id}
               currentDistrictId={detail.district_id}
+              verifiedOfficer={verifiedOfficer}
               submitting={overriding}
               onSubmit={handleOverride}
             />
           )}
+
+          <ResolutionPanel
+            grievanceId={detail.id}
+            ticketId={detail.ticket_id}
+            status={detail.status}
+            verifiedOfficer={verifiedOfficer}
+            onResolved={() => void loadAll()}
+          />
 
           <section
             style={{
@@ -372,6 +427,19 @@ export default function GrievanceDetailPage() {
         clusterId={activeClusterId}
         onClose={() => setActiveClusterId(null)}
       />
+
+      {showTracker && detail && (
+        <ComplaintJourneyTracker
+          grievanceId={detail.id}
+          initialDetail={detail}
+          mode="modal"
+          onClose={() => setShowTracker(false)}
+          onUpdated={(updated) => {
+            setDetail(updated);
+            void loadAll();
+          }}
+        />
+      )}
     </div>
   );
 }

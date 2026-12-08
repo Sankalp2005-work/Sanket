@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,8 @@ class DomainDepartmentSchema(BaseModel):
     default_sla_days: int = Field(default=5, ge=1, le=90)
     default_urgency_prior: int = Field(default=1, ge=1, le=5)
     categories: list[str] = Field(default_factory=list, min_length=1)
+    # Optional training examples for the offline Sentinel model, keyed by category.
+    examples: dict[str, list[str]] = Field(default_factory=dict)
 
     @field_validator("code")
     @classmethod
@@ -26,6 +28,22 @@ class DomainDepartmentSchema(BaseModel):
         if not cleaned or " " in cleaned:
             raise ValueError("Department code must be non-empty without spaces")
         return cleaned
+
+    @model_validator(mode="after")
+    def check_example_categories(self) -> "DomainDepartmentSchema":
+        unknown = sorted(set(self.examples) - set(self.categories))
+        if unknown:
+            raise ValueError(
+                f"Department {self.code}: examples reference unknown categories {unknown}"
+            )
+        cleaned: dict[str, list[str]] = {}
+        for cat, texts in self.examples.items():
+            kept = [t.strip() for t in (texts or []) if isinstance(t, str) and t.strip()]
+            if any(len(t) > 500 for t in kept):
+                raise ValueError(f"Department {self.code}: examples must be <= 500 characters")
+            cleaned[cat] = kept
+        self.examples = cleaned
+        return self
 
 
 class DomainSpikeSchema(BaseModel):
@@ -39,6 +57,8 @@ class DomainYamlSchema(BaseModel):
     taxonomy_version: str = Field(default="1.0", min_length=1, max_length=32)
     abstention_threshold: float = Field(..., ge=0.0, le=1.0)
     confidence_aggregation: str = Field(default="min_dept_category_district")
+    # Require the offline Sentinel to corroborate the LLM before auto-routing.
+    dual_key_verification: bool = True
     jurisdiction_notes: Optional[str] = None
     spike_detection: DomainSpikeSchema = Field(default_factory=DomainSpikeSchema)
     departments: list[DomainDepartmentSchema] = Field(..., min_length=1)
@@ -166,3 +186,18 @@ def get_active_domain_runtime(db: Session) -> Optional[DomainYamlSchema]:
     if active is None:
         return None
     return parse_and_validate_domain_yaml(active.yaml_content)
+
+
+def get_domain_runtime_by_name(db: Session, domain_name: str) -> Optional[DomainYamlSchema]:
+    """Parse a domain adapter by name: stored config first, then config/domains/<name>.yaml."""
+    row = db.execute(
+        select(DomainConfig).where(DomainConfig.domain_name == domain_name)
+    ).scalar_one_or_none()
+    if row is not None:
+        return parse_and_validate_domain_yaml(row.yaml_content)
+    path = DOMAINS_DIR / f"{domain_name}.yaml"
+    if path.exists():
+        parsed = parse_and_validate_domain_yaml(path.read_text(encoding="utf-8"))
+        if parsed.domain_name == domain_name:
+            return parsed
+    return None

@@ -26,6 +26,22 @@ _KEYWORD_DICT: dict[str, list[str]] = {
         "land", "mutation", "lekhpal", "tehsil", "certificate", "ration",
         "encroachment", "जमीन", "भूमि", "लेखपाल", "तहसील", "राशन", "प्रमाणपत्र",
     ],
+    "POLICE_UP": [
+        "police", "thana", "fir", "daroga", "chori", "theft", "harassment",
+        "dhamki", "पुलिस", "थाना", "चोरी", "एफआईआर", "धमकी",
+    ],
+    "SOCIAL_WELFARE": [
+        "pension", "widow", "vidhwa", "divyang", "scholarship", "chhatravritti",
+        "पेंशन", "विधवा", "दिव्यांग", "छात्रवृत्ति",
+    ],
+    "NAGAR_NIGAM": [
+        "nagar nigam", "garbage", "kooda", "kachra", "safai", "stray", "sulabh",
+        "नगर निगम", "कूड़ा", "कचरा", "सफाई", "आवारा",
+    ],
+    "RURAL_DEV": [
+        "awas", "manrega", "mgnrega", "panchayat", "pradhan", "job card",
+        "आवास", "मनरेगा", "पंचायत", "प्रधान",
+    ],
 }
 
 _DEFAULT_FALLBACK_ORDER = [
@@ -35,6 +51,10 @@ _DEFAULT_FALLBACK_ORDER = [
     "HEALTH_CMO",
     "EDUCATION_BSA",
     "REVENUE_DM",
+    "POLICE_UP",
+    "SOCIAL_WELFARE",
+    "NAGAR_NIGAM",
+    "RURAL_DEV",
 ]
 
 

@@ -3,6 +3,8 @@
 .env.local
 .env.*.local
 backend/.env
+.env.production
+backend/.env.production
 frontend/.env
 frontend/.env.local
 

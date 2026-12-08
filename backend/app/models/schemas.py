@@ -1,11 +1,49 @@
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 AllowedLanguage = Literal["auto", "hi", "en", "ur", "awadhi", "bhojpuri"]
 
 
-class TextGrievanceCreate(BaseModel):
+# Where a web filing came from (QR poster, installed app): counted on the loop-health page.
+FilingSource = Literal["web", "qr", "pwa"]
+
+class ContactFields(BaseModel):
+    """Optional mobile number for a receipt and updates (web form or CSC helper).
+
+    Stored encrypted, never in the complaint text. Linked unverified until the citizen
+    proves the number (OTP, a WhatsApp message or a call from it).
+    """
+
+    contact_phone: Optional[str] = Field(default=None, max_length=20)
+    contact_consent: bool = Field(
+        default=False, description="Citizen agrees to receive the receipt and updates on this number"
+    )
+    assisted: bool = Field(default=False, description="Filed by a CSC operator or helper for the citizen")
+    source: Optional[FilingSource] = Field(
+        default=None, description="Where the filer came from: a QR poster, the installed app, or the web site"
+    )
+
+    @field_validator("contact_phone")
+    @classmethod
+    def validate_contact_phone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        from app.services.contact_vault import InvalidPhoneError, normalise_indian_mobile
+
+        try:
+            return normalise_indian_mobile(value)
+        except InvalidPhoneError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_validator(mode="after")
+    def _consent_needed(self) -> "ContactFields":
+        if self.contact_phone and not self.contact_consent:
+            raise ValueError("Tick the consent box to get the receipt and updates on this number.")
+        return self
+
+
+class TextGrievanceCreate(ContactFields):
     text: str = Field(..., description="Citizen grievance text (1 to 5000 characters)")
     language: Optional[AllowedLanguage] = Field(
         default="auto",
@@ -23,6 +61,32 @@ class TextGrievanceCreate(BaseModel):
         return stripped
 
 
+class VoiceTranscriptCreate(ContactFields):
+    """A voice complaint transcribed in the citizen's browser (Web Speech API).
+
+    The citizen sees the transcript, may correct it, and submits it. No audio reaches
+    the server.
+    """
+
+    transcript: str = Field(..., description="Transcript shown to and submitted by the citizen")
+    confidence: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Recogniser confidence, if the browser reports one"
+    )
+    edited: bool = Field(default=False, description="True if the citizen corrected the transcript")
+    language_hint: Literal["auto", "hi", "awadhi", "bhojpuri", "en"] = "auto"
+    engine: str = Field(default="browser-web-speech", max_length=64)
+
+    @field_validator("transcript")
+    @classmethod
+    def validate_transcript(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Transcript cannot be empty.")
+        if len(stripped) > 5000:
+            raise ValueError("Transcript must not exceed 5000 characters.")
+        return stripped
+
+
 class GrievanceCreateResponse(BaseModel):
     ticket_id: str
     grievance_id: int
@@ -33,6 +97,30 @@ class GrievanceCreateResponse(BaseModel):
     evidence_tags: Optional[list[str]] = None
     tag_confidence: Optional[float] = None
     abstention_reason: Optional[str] = None
+    # The ticket as digits only, for the phone line keypad (see services/phone_code.py).
+    phone_code: Optional[str] = None
+    # Set when the complaint mentions a threat to someone's safety: show the 112 advice.
+    safety_alert: Optional[str] = None
+    contact_linked: Optional[str] = None  # masked number the receipt went to
+    # Lets the filer read this one complaint back (X-Receipt-Token), see app/core/access.py.
+    receipt_token: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _fill_derived(self) -> "GrievanceCreateResponse":
+        if self.phone_code is None:
+            from app.services.phone_code import phone_code
+
+            self.phone_code = phone_code(self.ticket_id)
+        if self.receipt_token is None:
+            from app.core.access import receipt_token
+
+            self.receipt_token = receipt_token(self.grievance_id)
+        if self.safety_alert is None and self.redacted_text:
+            from app.services.urgency_model import SAFETY_ADVICE_EN, SAFETY_ADVICE_HI, safety_signals
+
+            if safety_signals(self.redacted_text):
+                self.safety_alert = f"{SAFETY_ADVICE_HI} {SAFETY_ADVICE_EN}"
+        return self
 
 
 class GrievanceDetailResponse(BaseModel):

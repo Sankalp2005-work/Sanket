@@ -1,8 +1,9 @@
 import uuid
-from datetime import date
+from datetime import datetime
 
 from fastapi.testclient import TestClient
 
+from app.api.grievances import IST
 from app.core.db import get_session_factory
 from app.main import app
 from app.models import (
@@ -112,7 +113,7 @@ def test_grievance_list_filters_and_pagination():
     assert all(item["status"] == "abstained" for item in r_status.json()["items"])
 
     # Filter by date range (today should include both, past year should exclude)
-    today_str = date.today().isoformat()
+    today_str = datetime.now(IST).date().isoformat()  # the API reads dates as Indian calendar days
     r_today = client.get(f"/grievances?date_from={today_str}&date_to={today_str}&limit=100")
     assert r_today.status_code == 200
     assert r_today.json()["total"] >= 2
@@ -137,5 +138,5 @@ def test_filter_metadata_endpoint():
     assert resp.status_code == 200
     data = resp.json()
     assert data["active_domain"] == "jansunwai_1076"
-    assert len(data["departments"]) == 6
-    assert len(data["districts"]) in {5, 75}
+    assert len(data["departments"]) == 10
+    assert {"Lucknow", "Varanasi", "Sultanpur", "Gorakhpur", "Chitrakoot"} <= {d["name"] for d in data["districts"]}

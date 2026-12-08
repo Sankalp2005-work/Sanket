@@ -1,10 +1,11 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import asc, case, desc, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.access import officer_actor
 from app.core.db import get_db
 from app.models import (
     AuditLog,
@@ -25,15 +26,19 @@ from app.models.schemas import (
     GrievanceListResponse,
     GrievanceOverrideRequest,
 )
+from app.services import messaging
 from app.services.domain_loader import get_active_domain_runtime
 from app.services.router import compute_overall_confidence, load_routing_config
+
+# India has one time zone and no daylight saving.
+IST = timezone(timedelta(hours=5, minutes=30))
 
 router = APIRouter(prefix="/grievances", tags=["grievances"])
 
 
 def _build_detail_response(grievance: Grievance, db: Session) -> GrievanceDetailResponse:
     conf_map = {
-        fc.field_name: fc.confidence_value for fc in grievance.field_confidences
+        fc.field_name: fc.effective_value for fc in grievance.field_confidences
     }
     overall_conf: Optional[float] = None
     if conf_map:
@@ -142,6 +147,9 @@ def list_grievances(
     abstained_first: bool = True,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    ticket: Optional[str] = Query(
+        default=None, max_length=64, description="Ticket number or the keypad phone code (helpline lookup)"
+    ),
     db: Session = Depends(get_db),
 ) -> GrievanceListResponse:
     """List grievances with multi-criteria filters and offset pagination."""
@@ -152,6 +160,12 @@ def list_grievances(
         )
 
     filters = []
+    if ticket and ticket.strip():
+        from app.services.phone_code import find_by_phone_code
+
+        wanted = ticket.strip().upper()
+        found = find_by_phone_code(db, wanted) if wanted.isdigit() else None
+        filters.append(Grievance.ticket_id == (found.ticket_id if found else wanted))
     if department_id is not None:
         filters.append(Grievance.department_id == department_id)
     if district_id is not None:
@@ -162,11 +176,13 @@ def list_grievances(
         filters.append(Grievance.urgency_score <= max_urgency)
     if status_filter is not None:
         filters.append(Grievance.status == status_filter)
+    # Officers pick calendar days in Indian time: "today" must include a complaint filed at
+    # 01:00 IST, which is still yesterday in UTC.
     if date_from is not None:
-        start_dt = datetime.combine(date_from, time.min, tzinfo=timezone.utc)
+        start_dt = datetime.combine(date_from, time.min, tzinfo=IST)
         filters.append(Grievance.created_at >= start_dt)
     if date_to is not None:
-        end_dt = datetime.combine(date_to, time.max, tzinfo=timezone.utc)
+        end_dt = datetime.combine(date_to, time.max, tzinfo=IST)
         filters.append(Grievance.created_at <= end_dt)
 
     total = db.execute(
@@ -220,7 +236,7 @@ def list_grievances(
 
     items: list[GrievanceListItem] = []
     for row in rows:
-        conf_map = {fc.field_name: fc.confidence_value for fc in row.field_confidences}
+        conf_map = {fc.field_name: fc.effective_value for fc in row.field_confidences}
         overall_conf: Optional[float] = None
         if conf_map:
             overall_conf, _, _ = compute_overall_confidence(
@@ -259,6 +275,29 @@ def list_grievances(
     return GrievanceListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/by-ticket/{ticket_id}", response_model=GrievanceDetailResponse)
+def get_grievance_by_ticket(
+    ticket_id: str,
+    db: Session = Depends(get_db),
+) -> GrievanceDetailResponse:
+    """Retrieve a stored grievance by its public ticket_id (case-insensitive)."""
+    cleaned = ticket_id.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ticket ID cannot be empty.",
+        )
+    grievance = db.execute(
+        select(Grievance).where(func.lower(Grievance.ticket_id) == cleaned.lower())
+    ).scalar_one_or_none()
+    if grievance is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Ticket '{cleaned}' not found",
+        )
+    return _build_detail_response(grievance, db)
+
+
 @router.get("/{grievance_id}", response_model=GrievanceDetailResponse)
 def get_grievance(
     grievance_id: int,
@@ -278,6 +317,7 @@ def get_grievance(
 def override_grievance(
     grievance_id: int,
     payload: GrievanceOverrideRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> GrievanceDetailResponse:
     """Human officer override of department (and optional district) with mandatory audit reason."""
@@ -312,7 +352,7 @@ def override_grievance(
     grievance.department_id = new_dept.id
     grievance.status = GrievanceStatusEnum.overridden
 
-    actor = (payload.officer_id or "").strip() or "officer_1076_mvp"
+    actor = officer_actor(request, payload.officer_id)
     db.add(
         AuditLog(
             grievance_id=grievance.id,
@@ -328,6 +368,7 @@ def override_grievance(
     )
     db.commit()
     db.refresh(grievance)
+    messaging.notify_status(grievance.id, "overridden")
     return _build_detail_response(grievance, db)
 
 

@@ -166,3 +166,70 @@ def test_config_threshold_change_flips_routing_decision(tmp_path: Path):
 
         res_lenient = route_grievance(g.id, session, config_path=lenient_cfg)
         assert res_lenient.status == "auto_routed"
+
+
+def test_safety_alert_never_auto_routes_and_shows_112_across_endpoints():
+    """Safety signals force human review regardless of confidence, log safety_alert, and show 112."""
+    danger_text = "Lucknow ke Chinhat mein padosi jaan se maarne ki dhamki de raha hai aur maar peet karta hai."
+    stub = StubLLMClient(
+        {
+            "department": "POLICE_UP",
+            "category": "Threats & Harassment",
+            "subcategory": None,
+            "district": "Lucknow",
+            "block": "Chinhat",
+            "summary": "Citizen faces threats and physical assault in Chinhat, Lucknow.",
+            "field_confidence": {
+                "department": 0.99,
+                "category": 0.98,
+                "district": 0.99,
+                "block": 0.95,
+            },
+        }
+    )
+
+    # 1. Triage preview surfaces safety signals and holds for officer action
+    prev = client.post("/triage/preview", json={"text": danger_text})
+    assert prev.status_code == 200
+    pv = prev.json()
+    assert pv["decision"] == "human_review"
+    assert pv["urgency"]["score"] == 5 and pv["urgency"]["sla_days"] == 1
+    assert pv["urgency"]["safety"]
+    assert "112" in pv["decision_reason"]
+
+    # 2. Intake receipt includes 112 safety_alert immediately
+    resp = client.post("/grievances/text", json={"text": danger_text, "language": "auto"})
+    assert resp.status_code == 201
+    created = resp.json()
+    assert created["safety_alert"] and "112" in created["safety_alert"]
+
+    # 3. Even 0.99 LLM confidence cannot auto-route a safety complaint
+    session_factory = get_session_factory()
+    with session_factory() as session:
+        g = _seed_grievance(session, danger_text)
+        ok = canonicalise_grievance(g.id, session, llm_client=stub)
+        assert ok is True
+        session.refresh(g)
+        assert g.status == GrievanceStatusEnum.abstained
+        assert g.urgency_score == 5 and g.sla_days == 1
+        actions = {
+            a.action: a
+            for a in session.query(AuditLog).filter(AuditLog.grievance_id == g.id).all()
+        }
+        assert "safety_alert" in actions and "112" in actions["safety_alert"].reason
+        assert "abstained" in actions and "Safety alert" in actions["abstained"].reason
+        ticket = g.ticket_id
+
+    # 4. Public /track timeline exposes safety_alert label
+    tr = client.get(f"/track/{ticket}")
+    assert tr.status_code == 200
+    events = [e for e in tr.json()["timeline"] if e["event"] == "safety_alert"]
+    assert events and "112" in events[0]["label_en"] and "112" in events[0]["label_hi"]
+
+    # 5. Widow pension bereavement mention does NOT falsely trigger 112 safety alert
+    benign = client.post(
+        "/grievances/text",
+        json={"text": "Lucknow mein pati ki maut ke baad vidhwa pension nahi mil rahi.", "language": "auto"},
+    )
+    assert benign.status_code == 201
+    assert benign.json()["safety_alert"] is None

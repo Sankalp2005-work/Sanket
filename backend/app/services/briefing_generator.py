@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import time
@@ -15,6 +16,7 @@ from app.services.analytics_service import (
     get_department_backlog,
     get_district_heatmap,
 )
+from app.services.json_reply import parse_json_reply
 from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
 from app.services.spike_detector import detect_spikes
 
@@ -116,7 +118,7 @@ def render_template_briefing_hi(facts: dict[str, Any]) -> str:
     if facts["active_spikes"]:
         sp = facts["active_spikes"][0]
         lines.append(
-            f"स्पइक चेतावनी: {sp['district']} में {sp['category']} की {sp['count']} शिकायतें पिछले {sp['window_hours']} घंटों में दर्ज हुई हैं — त्वरित कार्रवाई अपेक्षित है।"
+            f"स्पाइक चेतावनी: {sp['district']} में {sp['category']} की {sp['count']} शिकायतें पिछले {sp['window_hours']} घंटों में दर्ज हुई हैं — त्वरित कार्रवाई अपेक्षित है।"
         )
     else:
         lines.append("पिछले 48 घंटों में किसी जिले या श्रेणी में असामान्य स्पाइक दर्ज नहीं हुआ है।")
@@ -168,6 +170,10 @@ def _validate_briefing_output(
     return None
 
 
+BRIEFING_CACHE_SECONDS = 15 * 60
+_BRIEFING_CACHE: dict[str, tuple[float, "BriefingResponse"]] = {}
+
+
 def generate_hindi_briefing(
     db: Session,
     llm_client: Optional[LLMClient] = None,
@@ -178,7 +184,14 @@ def generate_hindi_briefing(
     all_depts = [
         d.name for d in db.execute(select(Department)).scalars().all()
     ]
-    client = llm_client or get_llm_client()
+    # The same facts give the same briefing: reuse a validated LLM briefing instead of paying
+    # (and waiting) again on every page load. New complaints change the facts and the key.
+    cache_key = hashlib.sha256(json.dumps(facts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+    cached = _BRIEFING_CACHE.get(cache_key) if llm_client is None else None
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+    # A dashboard is waiting: on a rate limit, use the verified template rather than waiting.
+    client = llm_client or get_llm_client(rate_limit_retries=0)
 
     system_prompt = (
         "You are SANKET's administrative briefing writer for Uttar Pradesh department heads. "
@@ -211,7 +224,7 @@ def generate_hindi_briefing(
                 latency_ms=elapsed_ms,
                 success=True,
             )
-            parsed = json.loads(raw)
+            parsed = parse_json_reply(raw)
             candidate_text = str(parsed.get("briefing_hi", "")).strip()
         except (LLMCallError, Exception) as exc:
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -229,13 +242,17 @@ def generate_hindi_briefing(
 
         validation_err = _validate_briefing_output(candidate_text, facts, all_depts)
         if validation_err is None:
-            return BriefingResponse(
+            result = BriefingResponse(
                 briefing_hi=candidate_text,
                 generated_at=datetime.now(timezone.utc),
                 generation_mode="llm",
                 validation_notes=None,
                 source_facts=facts,
             )
+            if llm_client is None:
+                _BRIEFING_CACHE.clear()  # keep only the latest facts
+                _BRIEFING_CACHE[cache_key] = (time.monotonic() + BRIEFING_CACHE_SECONDS, result)
+            return result
 
         last_issue = validation_err
         if attempt == 0:

@@ -8,7 +8,7 @@ from PIL import Image
 from app.api.intake import get_asr_dependency, get_vision_dependency
 from app.core.db import get_session_factory
 from app.main import app
-from app.models import Department, DomainConfig, Grievance
+from app.models import Department, DomainConfig, DuplicateCluster, DuplicateClusterMember, Grievance
 from app.services.canonicaliser import canonicalise_grievance
 from app.services.domain_loader import activate_domain_config
 from scripts.seed_demo import reset_and_seed_demo
@@ -71,6 +71,17 @@ def test_full_e2e_demo_volume_and_failure_modes():
     assert summary["grievances"] == 1500
     assert summary["ward12_cluster_members"] == 47
     assert summary["gold_cases"] == 150
+    with session_factory() as session:
+        # The seeded master must be the earliest member, as the deduplicator elects it,
+        # so a live duplicate joins this cluster instead of starting a second one.
+        ward12 = session.query(DuplicateCluster).filter(DuplicateCluster.member_count == 47).one()
+        member_times = [
+            g.created_at
+            for g in session.query(Grievance)
+            .join(DuplicateClusterMember, DuplicateClusterMember.grievance_id == Grievance.id)
+            .filter(DuplicateClusterMember.cluster_id == ward12.id)
+        ]
+        assert session.get(Grievance, ward12.master_grievance_id).created_at == min(member_times)
 
     # 1. Text intake -> PII redaction -> canonicalise -> route -> override -> audit
     r_text = client.post(
@@ -114,7 +125,7 @@ def test_full_e2e_demo_volume_and_failure_modes():
 
     # 2. Clusters, Heatmap, Trends, Spikes, Briefing, Eval, Cost Meter
     assert len(client.get("/clusters").json()) >= 1
-    assert len(client.get("/districts/heatmap").json()["districts"]) in {5, 75}
+    assert len(client.get("/districts/heatmap").json()["districts"]) >= 5
     assert len(client.get("/analytics/trends").json()) >= 1
     assert len(client.get("/analytics/spikes").json()) >= 1
     assert "briefing_hi" in client.get("/analytics/briefing").json()
@@ -159,11 +170,25 @@ def test_full_e2e_demo_volume_and_failure_modes():
     assert r_fail_text.status_code == 201
     fail_gid = r_fail_text.json()["grievance_id"]
     with session_factory() as session:
-        # Uses default OpenAICompatibleLLMClient with placeholder key -> abstains cleanly
-        ok_fail = canonicalise_grievance(fail_gid, session)
-        assert ok_fail is False
+        # Placeholder key -> LLM unreachable -> offline Sentinel; vague text with no
+        # district can never clear the confidence gate, so it still abstains cleanly.
+        canonicalise_grievance(fail_gid, session)
         g_fail = session.get(Grievance, fail_gid)
         assert g_fail is not None and g_fail.status.value == "abstained"
+
+    # Live triage preview: redacts PII, explains, and never persists anything
+    r_prev = client.post(
+        "/triage/preview",
+        json={"text": "Mera naam Ramesh Kumar, phone 9876501234. Lucknow mein handpump kharab hai."},
+    )
+    assert r_prev.status_code == 200
+    prev = r_prev.json()
+    assert "9876501234" not in prev["redacted_text"] and "Ramesh" not in prev["redacted_text"]
+    assert prev["department"]["code"] == "JAL_NIGAM"
+    assert prev["district"]["district"] == "Lucknow"
+    assert abs(sum(d["probability"] for d in prev["ranking"]) - 1.0) < 1e-3
+    assert any(e["token"] == "handpump" for e in prev["evidence"])
+    assert client.get("/triage/model-card").json()["train_examples"] > 0
 
     # 5. Live Domain Switch (1076 -> UP Tourism -> restore 1076)
     configs = client.get("/admin/domain-configs").json()

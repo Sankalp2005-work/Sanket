@@ -1,19 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { HindiBriefingPanel } from "@/components";
+import { Button, HindiBriefingPanel } from "@/components";
 import { fetchHindiBriefing, type BriefingResponse } from "@/lib/api";
 
+const WINDOW_OPTIONS = [3, 7, 14, 30] as const;
+
 export default function BriefingPage() {
+  const [days, setDays] = useState<number>(7);
   const [briefing, setBriefing] = useState<BriefingResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadBriefing = useCallback(async () => {
+  const loadBriefing = useCallback(async (windowDays: number) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchHindiBriefing(7);
+      const res = await fetchHindiBriefing(windowDays);
       setBriefing(res);
     } catch (err) {
       setError(
@@ -27,33 +30,61 @@ export default function BriefingPage() {
   }, []);
 
   useEffect(() => {
-    void loadBriefing();
-  }, [loadBriefing]);
+    void loadBriefing(days);
+  }, [days, loadBriefing]);
 
   return (
     <div style={{ display: "grid", gap: 18, maxWidth: 900 }}>
-      <header>
-        <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
-          Hindi Daily Briefing (दैनिक समीक्षा)
-        </h1>
-        <p
-          style={{
-            margin: "4px 0 0",
-            fontSize: "0.875rem",
-            color: "var(--text-muted)",
-          }}
+      <header
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div>
+          <h1 style={{ margin: 0, fontSize: "1.375rem" }}>
+            Hindi Daily Briefing (दैनिक समीक्षा)
+          </h1>
+          <p
+            style={{
+              margin: "4px 0 0",
+              fontSize: "0.875rem",
+              color: "var(--text-muted)",
+            }}
+          >
+            Auto-generated administrative summary strictly grounded in live
+            department backlog, category trends, district counts, and active
+            spikes.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Briefing Window"
+          style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}
         >
-          Auto-generated administrative summary strictly grounded in live
-          department backlog, category trends, district counts, and active
-          spikes.
-        </p>
+          {WINDOW_OPTIONS.map((opt) => (
+            <Button
+              key={opt}
+              type="button"
+              size="sm"
+              variant={days === opt ? "primary" : "secondary"}
+              onClick={() => setDays(opt)}
+            >
+              {opt}d
+            </Button>
+          ))}
+        </div>
       </header>
 
       <HindiBriefingPanel
         briefing={briefing}
         loading={loading}
         error={error}
-        onRefresh={() => void loadBriefing()}
+        onRefresh={() => void loadBriefing(days)}
       />
     </div>
   );

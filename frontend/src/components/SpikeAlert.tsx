@@ -31,9 +31,9 @@ export function SpikeAlert({ spikes }: SpikeAlertProps) {
         gap: 10,
       }}
     >
-      {spikes.map((spike) => (
+      {spikes.map((spike, idx) => (
         <div
-          key={`${spike.district_id}-${spike.category}`}
+          key={`${spike.district_id}-${spike.department_id ?? "all"}-${spike.category}-${idx}`}
           role="alert"
           style={{
             padding: "12px 16px",

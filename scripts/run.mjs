@@ -18,9 +18,6 @@ const IS_WIN = process.platform === "win32";
 const VENV_DIR = path.join(BACKEND_DIR, ".venv");
 const VENV_BIN = path.join(VENV_DIR, IS_WIN ? "Scripts" : "bin");
 const VENV_PYTHON = path.join(VENV_BIN, IS_WIN ? "python.exe" : "python");
-const VENV_ALEMBIC = path.join(VENV_BIN, IS_WIN ? "alembic.exe" : "alembic");
-const VENV_UVICORN = path.join(VENV_BIN, IS_WIN ? "uvicorn.exe" : "uvicorn");
-const VENV_PYTEST = path.join(VENV_BIN, IS_WIN ? "pytest.exe" : "pytest");
 
 const args = new Set(process.argv.slice(2));
 const FORCE_SEED = args.has("--seed") || args.has("--seed-only");
@@ -31,7 +28,8 @@ const OPEN_BROWSER = args.has("--open");
 const PG_HOST = "127.0.0.1";
 const PG_PORT = 5433;
 const API_PORT = 8001;
-const WEB_PORT = 3000;
+// Frontend port: 3000 by default; set SANKET_WEB_PORT when 3000 is taken by another app.
+const WEB_PORT = Number(process.env.SANKET_WEB_PORT) || 3000;
 
 let startedLocalPg = false;
 let localPgBinDir = null;
@@ -293,10 +291,44 @@ $$;
   );
 }
 
+// A port can be open while PostgreSQL no longer answers (e.g. on Windows after the terminal
+// that started it was killed, new server processes fail with 0xC0000142). Ask it properly.
+function pgAnswers(pgBin) {
+  const exe = path.join(pgBin, IS_WIN ? "pg_isready.exe" : "pg_isready");
+  if (!fs.existsSync(exe)) return true; // cannot check (e.g. Docker): trust the open port
+  const res = spawnSync(exe, ["-h", PG_HOST, "-p", String(PG_PORT), "-t", "5"], { stdio: "ignore" });
+  return res.status === 0;
+}
+
+function killLocalPostgresOnPort() {
+  if (!IS_WIN) return;
+  const out = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" }).stdout || "";
+  const pids = new Set();
+  for (const line of out.split(/\r?\n/)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols[1] && cols[1].endsWith(`:${PG_PORT}`) && cols[3] === "LISTENING") pids.add(cols[4]);
+  }
+  for (const pid of pids) {
+    const info = spawnSync("tasklist", ["/FI", `PID eq ${pid}`, "/NH"], { encoding: "utf8" }).stdout || "";
+    if (/postgres\.exe/i.test(info)) spawnSync("taskkill", ["/F", "/T", "/PID", pid], { stdio: "ignore" });
+  }
+}
+
 async function ensureDatabase() {
   if (await isPortOpen(PG_HOST, PG_PORT)) {
-    logStep(`PostgreSQL already listening on ${PG_HOST}:${PG_PORT}.`);
-    return;
+    const bin = findLocalPostgresBinDir();
+    if (!bin || pgAnswers(bin)) {
+      logStep(`PostgreSQL already listening on ${PG_HOST}:${PG_PORT}.`);
+      return;
+    }
+    logWarn(`PostgreSQL on ${PG_HOST}:${PG_PORT} is not answering; restarting the local server...`);
+    if (fs.existsSync(path.join(PGDATA_DIR, "PG_VERSION"))) {
+      spawnSync(path.join(bin, IS_WIN ? "pg_ctl.exe" : "pg_ctl"), ["-D", PGDATA_DIR, "-m", "immediate", "stop"], {
+        stdio: "ignore",
+      });
+    }
+    killLocalPostgresOnPort();
+    await new Promise((r) => setTimeout(r, 1500));
   }
 
   if (tryDockerComposeUp()) {
@@ -316,6 +348,9 @@ async function ensureDatabase() {
   }
 
   localPgBinDir = pgBin;
+  // Lets psycopg's pure-Python mode load this libpq when its compiled wheel is blocked
+  // by Windows Application Control. Child processes inherit process.env.
+  process.env.PATH = `${pgBin}${path.delimiter}${process.env.PATH || ""}`;
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const initdbExe = path.join(pgBin, IS_WIN ? "initdb.exe" : "initdb");
   const pgCtlExe = path.join(pgBin, IS_WIN ? "pg_ctl.exe" : "pg_ctl");
@@ -335,19 +370,30 @@ async function ensureDatabase() {
   }
 
   logStep(`Starting local PostgreSQL on ${PG_HOST}:${PG_PORT}...`);
-  const startRes = spawnSync(
-    pgCtlExe,
-    ["-D", PGDATA_DIR, "-l", PGLOG_FILE, "-o", `-p ${PG_PORT}`, "-w", "start"],
-    { stdio: "ignore", cwd: ROOT_DIR }
-  );
+  // Detached (own hidden console on Windows): the server must not depend on this terminal,
+  // or its new backend processes fail to start once the terminal is closed.
+  const startRes = await new Promise((resolve) => {
+    const child = spawn(pgCtlExe, ["-D", PGDATA_DIR, "-l", PGLOG_FILE, "-o", `-p ${PG_PORT}`, "-w", "start"], {
+      stdio: "ignore",
+      cwd: ROOT_DIR,
+      detached: IS_WIN,
+      windowsHide: true,
+    });
+    child.on("exit", (code) => resolve({ status: code }));
+    child.on("error", () => resolve({ status: 1 }));
+  });
+  // pg_ctl can report failure while crash recovery finishes in the background; what matters
+  // is whether the server ends up answering.
+  const listening = await waitForPort(PG_HOST, PG_PORT, 15000);
+  if (!listening || !pgAnswers(pgBin)) {
+    throw new Error(
+      `Failed to start local PostgreSQL (pg_ctl exit ${startRes.status}). Check ${PGLOG_FILE}.`
+    );
+  }
   if (startRes.status !== 0) {
-    throw new Error(`Failed to start local PostgreSQL. Check ${PGLOG_FILE}.`);
+    logWarn(`pg_ctl reported exit ${startRes.status}, but PostgreSQL is answering; continuing.`);
   }
   startedLocalPg = true;
-
-  if (!(await waitForPort(PG_HOST, PG_PORT, 15000))) {
-    throw new Error(`Local PostgreSQL failed to listen on ${PG_HOST}:${PG_PORT}.`);
-  }
 
   provisionLocalPostgresRoles(pgBin);
   logStep("Local PostgreSQL + pgvector is ready.");
@@ -355,7 +401,9 @@ async function ensureDatabase() {
 
 function ensureSchemaAndSeed() {
   logStep("Verifying database schema (alembic upgrade head)...");
-  runChecked(VENV_ALEMBIC, ["upgrade", "head"], { cwd: BACKEND_DIR });
+  // "python -m" rather than the alembic.exe/pytest.exe/uvicorn.exe shims: Windows
+  // Application Control (Smart App Control, WDAC) blocks those unsigned launchers.
+  runChecked(VENV_PYTHON, ["-m", "alembic", "upgrade", "head"], { cwd: BACKEND_DIR });
 
   const countScript = `
 from sqlalchemy import text
@@ -383,7 +431,7 @@ with get_engine().connect() as conn:
 
 function runTestSuite() {
   logStep("Running backend pytest suite...");
-  runChecked(VENV_PYTEST, ["-v"], { cwd: BACKEND_DIR });
+  runChecked(VENV_PYTHON, ["-m", "pytest", "-v"], { cwd: BACKEND_DIR });
   logStep("Running frontend TypeScript typecheck...");
   runNpmSync(["run", "typecheck"], FRONTEND_DIR);
   logStep("All checks passed.");
@@ -443,9 +491,14 @@ async function startServices() {
   if (await isPortOpen("127.0.0.1", API_PORT)) {
     throw new Error(`Port ${API_PORT} is already in use. Stop the existing backend process and retry.`);
   }
-  if (await isPortOpen("127.0.0.1", WEB_PORT)) {
-    throw new Error(`Port ${WEB_PORT} is already in use. Stop the existing frontend process and retry.`);
+  if ((await isPortOpen("127.0.0.1", WEB_PORT)) || (await isPortOpen("::1", WEB_PORT))) {
+    throw new Error(
+      `Port ${WEB_PORT} is already in use. Stop that process, or pick another port, e.g. ` +
+        `SANKET_WEB_PORT=3100 npm start (PowerShell: $env:SANKET_WEB_PORT=3100; npm start).`
+    );
   }
+  // The API's CORS allow-list must include the port the UI is served on.
+  process.env.FRONTEND_ORIGIN = `http://localhost:${WEB_PORT}`;
 
   process.on("SIGINT", () => shutdown(0));
   process.on("SIGTERM", () => shutdown(0));
@@ -454,8 +507,12 @@ async function startServices() {
   const apiChild = spawnPrefixed(
     "api",
     "36",
-    VENV_UVICORN,
-    ["app.main:app", "--host", "127.0.0.1", "--port", String(API_PORT)],
+    VENV_PYTHON,
+    [
+      "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", String(API_PORT),
+      // Development: SANKET_API_RELOAD=1 restarts the API when backend code changes.
+      ...(process.env.SANKET_API_RELOAD === "1" ? ["--reload", "--reload-dir", "app"] : []),
+    ],
     BACKEND_DIR
   );
 
@@ -488,7 +545,7 @@ async function startServices() {
 
   const [apiReady, webReady] = await Promise.all([
     waitForHttp(`http://127.0.0.1:${API_PORT}/health`, 45000),
-    waitForHttp(`http://127.0.0.1:${WEB_PORT}`, 90000),
+    waitForHttp(`http://localhost:${WEB_PORT}`, 90000),
   ]);
 
   if (shuttingDown) {

@@ -45,6 +45,9 @@ class DepartmentBacklogItem(BaseModel):
     abstained_count: int
     overridden_count: int
     pending_count: int
+    # Closing-the-loop states: still open until the citizen confirms.
+    resolved_count: int = 0  # officer replied, awaiting the citizen
+    reopened_count: int = 0  # citizen said it is not fixed
 
 
 def load_up_districts_geojson() -> dict[str, Any]:
@@ -201,6 +204,8 @@ def get_department_backlog(
                 ),
                 0,
             ).label("pending_count"),
+            _status_count(GrievanceStatusEnum.resolved).label("resolved_count"),
+            _status_count(GrievanceStatusEnum.reopened).label("reopened_count"),
         )
         .outerjoin(Grievance, Grievance.department_id == Department.id)
         .where(Department.domain == domain)
@@ -219,6 +224,12 @@ def get_department_backlog(
             abstained_count=int(row.abstained_count),
             overridden_count=int(row.overridden_count),
             pending_count=int(row.pending_count),
+            resolved_count=int(row.resolved_count),
+            reopened_count=int(row.reopened_count),
         )
         for row in rows
     ]
+
+
+def _status_count(status: GrievanceStatusEnum):
+    return func.coalesce(func.sum(case((Grievance.status == status, 1), else_=0)), 0)

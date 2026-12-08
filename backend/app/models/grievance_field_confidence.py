@@ -21,3 +21,15 @@ class GrievanceFieldConfidence(Base):
     )
 
     grievance = relationship("Grievance", back_populates="field_confidences")
+
+    @property
+    def effective_value(self) -> float:
+        """Confidence the router gates on.
+
+        ``confidence_value`` keeps the model's raw self-report for audit;
+        ``calibrated_confidence_value`` holds the value after dual-key verification
+        (e.g. capped when the offline Sentinel model disagrees).
+        """
+        if self.calibrated_confidence_value is not None:
+            return self.calibrated_confidence_value
+        return self.confidence_value

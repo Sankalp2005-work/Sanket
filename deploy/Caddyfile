@@ -1,0 +1,7 @@
+# HTTPS in front of the SANKET web container (certificates from Let's Encrypt).
+# Point SANKET_DOMAIN's DNS A record at this server, and open ports 80 and 443.
+{$SANKET_DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy web:80
+}

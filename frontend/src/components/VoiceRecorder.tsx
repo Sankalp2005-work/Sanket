@@ -1,4 +1,6 @@
 "use client";
+import { useLocale } from "@/lib/locale";
+
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./Button";
@@ -36,6 +38,7 @@ export function VoiceRecorder({
   onSelectAudio,
   selectedFilename,
 }: VoiceRecorderProps) {
+  const { t } = useLocale();
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
@@ -180,7 +183,7 @@ export function VoiceRecorder({
             cursor: disabled ? "not-allowed" : "pointer",
           }}
         >
-          <span>Or Upload Audio (.wav / .mp3 / .ogg)</span>
+          <span>{t("या ऑडियो फ़ाइल चुनें", "Or upload audio (.wav / .mp3 / .ogg)")}</span>
           <input
             type="file"
             accept=".wav,.mp3,.ogg,.webm,.m4a,audio/*"

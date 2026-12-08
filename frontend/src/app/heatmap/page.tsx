@@ -35,6 +35,7 @@ import {
   type SpikeAlertItem,
   type SystemHealthMetricsResponse,
 } from "@/lib/api";
+import { displayDistrict } from "@/lib/districts";
 
 export default function HeatmapPage() {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
@@ -54,6 +55,7 @@ export default function HeatmapPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshingBriefing, setRefreshingBriefing] = useState(false);
+  const [briefingError, setBriefingError] = useState<string | null>(null);
 
   const loadDistrictIssues = useCallback(
     async (selection: DistrictFeatureSelection | null) => {
@@ -90,12 +92,17 @@ export default function HeatmapPage() {
     setLoading(true);
     setError(null);
     try {
-      const [hm, tr, bl, sp, br, cm, sh] = await Promise.all([
+      // The Hindi briefing may call the LLM: load it on its own so the map never waits for it.
+      setRefreshingBriefing(true);
+      fetchHindiBriefing(7)
+        .then(setBriefing)
+        .catch(() => setBriefing(null))
+        .finally(() => setRefreshingBriefing(false));
+      const [hm, tr, bl, sp, cm, sh] = await Promise.all([
         fetchDistrictHeatmap(),
         fetchAnalyticsTrends(7, 5),
         fetchDepartmentBacklog(),
         fetchAnalyticsSpikes(),
-        fetchHindiBriefing(7),
         fetchCostMeter(24),
         fetchSystemHealthMetrics(24),
       ]);
@@ -103,7 +110,6 @@ export default function HeatmapPage() {
       setTrends(tr);
       setBacklog(bl);
       setSpikes(sp);
-      setBriefing(br);
       setCostMeter(cm);
       setSystemHealth(sh);
 
@@ -135,9 +141,16 @@ export default function HeatmapPage() {
 
   const handleRefreshBriefing = async () => {
     setRefreshingBriefing(true);
+    setBriefingError(null);
     try {
       const fresh = await fetchHindiBriefing(7);
       setBriefing(fresh);
+    } catch (err) {
+      setBriefingError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh Hindi daily briefing."
+      );
     } finally {
       setRefreshingBriefing(false);
     }
@@ -226,7 +239,7 @@ export default function HeatmapPage() {
                 const active = byNameMap.get(d.name.toLowerCase());
                 return (
                   <option key={d.name} value={d.name}>
-                    {d.name}
+                    {displayDistrict(d.name)}
                     {active ? ` (${active.total_count} issues)` : ""}
                   </option>
                 );
@@ -263,7 +276,7 @@ export default function HeatmapPage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(360px, 100%), 1fr))",
               gap: 20,
               alignItems: "stretch",
             }}
@@ -344,7 +357,7 @@ export default function HeatmapPage() {
                       }}
                     >
                       <div style={{ fontSize: "0.8125rem", fontWeight: 700 }}>
-                        {d.district_name}
+                        {displayDistrict(d.district_name)}
                       </div>
                       <div
                         style={{
@@ -693,6 +706,7 @@ export default function HeatmapPage() {
           <HindiBriefingPanel
             briefing={briefing}
             loading={refreshingBriefing}
+            error={briefingError}
             onRefresh={() => void handleRefreshBriefing()}
           />
         </>

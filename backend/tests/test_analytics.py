@@ -52,7 +52,8 @@ def test_heatmap_trends_and_backlog_exclude_closed():
     r_map = client.get("/districts/heatmap")
     assert r_map.status_code == 200
     map_data = r_map.json()
-    assert len(map_data["districts"]) in {5, 75}
+    # The 5 MVP districts are always present; the demo seed may add all 75 UP districts.
+    assert {"Lucknow", "Varanasi", "Sultanpur", "Gorakhpur", "Chitrakoot"} <= {d["district_name"] for d in map_data["districts"]}
     assert map_data["geojson"]["type"] == "FeatureCollection"
     lko_item = next(d for d in map_data["districts"] if d["district_name"] == "Lucknow")
     assert lko_item["total_count"] >= 16
@@ -67,9 +68,14 @@ def test_heatmap_trends_and_backlog_exclude_closed():
     r_backlog = client.get("/analytics/backlog")
     assert r_backlog.status_code == 200
     backlog = r_backlog.json()
-    assert len(backlog) == 6
+    assert len(backlog) == 10
     jal_backlog = next(b for b in backlog if b["department_code"] == "JAL_NIGAM")
     assert jal_backlog["open_total"] == open_jal_before
+    # Every open status is counted somewhere, so the stacked chart adds up to the total.
+    parts = ("auto_routed_count", "abstained_count", "overridden_count", "pending_count",
+             "resolved_count", "reopened_count")
+    for row in backlog:
+        assert sum(row[p] for p in parts) == row["open_total"], row["department_code"]
 
 
 def test_spike_detection_fires_above_threshold_and_quiet_below(tmp_path: Path):
