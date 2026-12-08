@@ -1,5 +1,8 @@
+import ast
+import json
+import re
 import time
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -17,6 +20,28 @@ def _retry_after_seconds(resp: httpx.Response, cap: float = MAX_RETRY_WAIT_SECON
     except ValueError:
         wait = 2.0
     return max(0.5, min(cap, wait))
+
+_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+
+def parse_llm_json_object(raw_text: str) -> dict[str, Any]:
+    """Extract and parse a JSON object from model output, handling fences/wrappers."""
+    cleaned = _JSON_FENCE_RE.sub("", raw_text).strip()
+    if not cleaned.startswith("{") and "{" in cleaned:
+        cleaned = cleaned[cleaned.find("{") :]
+    try:
+        parsed, _ = json.JSONDecoder().raw_decode(cleaned)
+    except json.JSONDecodeError as exc:
+        # Some lightweight local VLMs emit single-quoted Python dicts when asked for JSON
+        last_brace = cleaned.rfind("}")
+        candidate = cleaned[: last_brace + 1] if last_brace != -1 else cleaned
+        try:
+            parsed = ast.literal_eval(candidate)
+        except (SyntaxError, ValueError):
+            raise ValueError(f"Invalid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON object, got {type(parsed).__name__}")
+    return parsed
 
 
 class LLMCallError(RuntimeError):
@@ -121,4 +146,5 @@ def get_llm_client(
         reasoning_effort=settings.llm_reasoning_effort,
         rate_limit_retries=rate_limit_retries,
         max_retry_wait_seconds=max_retry_wait_seconds,
+        timeout_seconds=settings.llm_timeout_seconds,
     )

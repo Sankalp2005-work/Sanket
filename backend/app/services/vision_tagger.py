@@ -186,4 +186,5 @@ def get_vision_tagger_client() -> VisionTaggerClient:
         api_key=first_configured_key(settings.vision_api_key, settings.llm_api_key),
         api_url=settings.vision_api_url,
         model=settings.vision_model,
+        timeout_seconds=settings.vision_timeout_seconds,
     )

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # Optional second model on the same provider, used by the Sahayak voice assistant when the
     # main model fails or is rate limited (e.g. openai/gpt-oss-20b on Groq).
     llm_fallback_model: str = ""
+    llm_timeout_seconds: float = 90.0
     embedding_api_url: str = ""
     embedding_api_key: str = ""
     embedding_model: str = "BAAI/bge-m3"
@@ -30,6 +31,8 @@ class Settings(BaseSettings):
     vision_api_key: str = ""
     vision_api_url: str = "https://api.openai.com/v1/chat/completions"
     vision_model: str = "Qwen/Qwen2.5-VL-72B-Instruct"
+    vision_timeout_seconds: float = 90.0
+    tts_api_url: str = ""
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
