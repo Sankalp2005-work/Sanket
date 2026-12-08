@@ -22,7 +22,7 @@ from app.api.triage import warm_up as warm_up_sentinel
 from app.api.voice import router as voice_router
 from app.core.access import officer_gate
 from app.core.config import get_settings
-from app.core.deploy_check import enforce_or_raise
+from app.core.deploy_check import HOSTED_ENVS, app_env, enforce_or_raise
 
 settings = get_settings()
 
@@ -36,9 +36,9 @@ def _warm_sentinel() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # APP_ENV=production: refuse to start with demo settings or missing keys.
+    # APP_ENV=production/demo: refuse to start with unsafe settings or missing keys.
     report = enforce_or_raise(settings)
-    for warning in report.warnings if settings.app_env.lower() == "production" else []:
+    for warning in report.warnings if app_env(settings) in HOSTED_ENVS else []:
         logging.getLogger(__name__).warning("Deployment: %s", warning)
     if settings.sentinel_enabled:
         # Train the offline model in the background so the first complaint is not slowed down.
@@ -49,7 +49,8 @@ async def lifespan(_: FastAPI):
     yield
 
 
-_production = settings.app_env.strip().lower() == "production"
+# A hosted server (production or public demo): API docs off, CORS only for the web app.
+_production = app_env(settings) in HOSTED_ENVS
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,

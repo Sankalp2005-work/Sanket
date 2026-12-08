@@ -25,6 +25,8 @@ export interface HealthResponse {
   service: string;
   version: string;
   timestamp: string;
+  /** "demo" on a public demo server (synthetic data): the app shows a banner. */
+  app_env?: "development" | "demo" | "production";
   components: {
     api: ComponentHealth;
     database: ComponentHealth;
@@ -1029,6 +1031,8 @@ export interface ChannelsResponse {
   phone_code: string | null;
   otp_required: boolean;
   whatsapp_live: boolean;
+  /** A real SMS gateway with a DLT OTP template is configured. */
+  sms_live: boolean;
   whatsapp_number: string | null;
   whatsapp_link: string | null;
   demo_outbox: boolean;
@@ -1037,7 +1041,8 @@ export interface ChannelsResponse {
 
 export interface OtpSentResponse {
   sent_to: string;
-  transport: "whatsapp_cloud" | "demo" | string;
+  /** whatsapp_cloud | demo (WhatsApp simulator) | sms_msg91 | sms_demo */
+  transport: "whatsapp_cloud" | "demo" | "sms_msg91" | "sms_demo" | string;
   expires_in: number;
 }
 
@@ -1081,10 +1086,17 @@ export function fetchChannels(ticketId: string): Promise<ChannelsResponse> {
   return apiRequest<ChannelsResponse>(`/track/${encodeURIComponent(ticketId.trim())}/channels`);
 }
 
-export function requestOtp(ticketId: string, phone: string, consent: boolean): Promise<OtpSentResponse> {
+export type OtpVia = "auto" | "whatsapp" | "sms";
+
+export function requestOtp(
+  ticketId: string,
+  phone: string,
+  consent: boolean,
+  via: OtpVia = "auto"
+): Promise<OtpSentResponse> {
   return apiRequest<OtpSentResponse>(`/track/${encodeURIComponent(ticketId.trim())}/otp`, {
     method: "POST",
-    body: JSON.stringify({ phone, consent }),
+    body: JSON.stringify({ phone, consent, via }),
   });
 }
 

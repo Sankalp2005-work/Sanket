@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6e0d25" />
+    <title>SANKET · इंटरनेट नहीं है</title>
+    <style>
+      body { margin: 0; font-family: "Noto Sans Devanagari", system-ui, sans-serif; background: #e6e3dc; color: #171415; }
+      main { max-width: 480px; margin: 0 auto; padding: 32px 20px; display: grid; gap: 16px; }
+      h1 { font-size: 1.5rem; margin: 0; }
+      p { margin: 0; line-height: 1.5; }
+      a.btn, button { display: block; text-align: center; min-height: 52px; line-height: 52px; border-radius: 999px;
+        font-size: 1.0625rem; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; }
+      a.call { background: #6e0d25; color: #fff; }
+      button { background: #fff; color: #171415; border: 1px solid #b9b3a8; width: 100%; }
+      .muted { color: #5a5455; font-size: 0.9375rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" width="56" height="56" alt="SANKET" />
+      <h1>इंटरनेट कनेक्शन नहीं है</h1>
+      <p class="muted">No internet connection. Your complaint can still be filed by phone.</p>
+      <a class="btn call" href="tel:1076">📞 1076 पर कॉल करें · Call 1076</a>
+      <p class="muted">बिना इंटरनेट, किसी भी फ़ोन से। आपको टिकट नंबर SMS पर मिलेगा।</p>
+      <button type="button" onclick="location.reload()">🔄 फिर से कोशिश करें · Try again</button>
+      <p class="muted">आपात स्थिति? <a href="tel:112">112</a> · Emergency? Call 112.</p>
+    </main>
+  </body>
+</html>

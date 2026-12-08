@@ -123,6 +123,7 @@ class Settings(BaseSettings):
     sms_template_receipt: str = ""  # MSG91 template IDs (linked to DLT template IDs)
     sms_template_status: str = ""
     sms_template_reminder: str = ""
+    sms_template_otp: str = ""  # one-time code; DLT category "service implicit" (OTP)
     # Number citizens dial for the helpline, quoted in SMS (UP Jansunwai: 1076).
     helpline_number: str = "1076"
 

@@ -9,6 +9,11 @@ export interface LiveTriagePreviewProps {
   minChars?: number;
   title?: string;
   subtitle?: string;
+  /**
+   * Citizen view: a plain summary (where it goes, district, due date, safety) with the full
+   * model analysis folded away. Officers and demos use the full view.
+   */
+  citizen?: boolean;
 }
 
 const VIA_LABEL: Record<TriagePreviewResponse["district"]["via"], string> = {
@@ -73,6 +78,7 @@ export function LiveTriagePreview({
   minChars = 8,
   title = "Live AI triage",
   subtitle = "Offline Sentinel model on this server · no LLM call · nothing stored until you submit",
+  citizen = false,
 }: LiveTriagePreviewProps) {
   const [result, setResult] = useState<TriagePreviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,7 +142,7 @@ export function LiveTriagePreview({
           <span style={eyebrow}>{title}</span>
           <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{subtitle}</span>
         </div>
-        {result && (
+        {result && !citizen && (
           <span
             style={{
               ...mono,
@@ -154,19 +160,80 @@ export function LiveTriagePreview({
 
       {tooShort ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
-          Start typing. SANKET will show the department, district and urgency it would assign,
-          and the words that drove the decision.
+          {citizen
+            ? "लिखना शुरू करें: यहाँ दिखेगा कि शिकायत किस विभाग और ज़िले को जाएगी। · Start typing to see which department and district it goes to."
+            : "Start typing. SANKET will show the department, district and urgency it would assign, and the words that drove the decision."}
         </p>
       ) : error ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
-          Preview unavailable: {error}. You can still submit the complaint.
+          {citizen ? "अंदाज़ा अभी उपलब्ध नहीं, आप शिकायत फिर भी भेज सकते हैं। · " : ""}Preview unavailable: {error}. You can
+          still submit the complaint.
         </p>
       ) : !result ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>Analysing…</p>
+      ) : citizen ? (
+        <CitizenSummary result={result} stale={loading} />
       ) : (
         <PreviewBody result={result} stale={loading} />
       )}
     </section>
+  );
+}
+
+function CitizenSummary({ result, stale }: { result: TriagePreviewResponse; stale: boolean }) {
+  const routed = result.decision === "auto_route";
+  const hasSafety = (result.urgency.safety?.length ?? 0) > 0;
+  const lead = result.has_signal ? result.ranking[0] : undefined;
+  const district = result.district.display_name ?? result.district.district;
+  const piiFound = Object.keys(result.pii_counts).length > 0;
+  const line = { margin: 0, fontSize: "0.9375rem", lineHeight: 1.45 } as const;
+
+  return (
+    <div style={{ display: "grid", gap: 10, opacity: stale ? 0.6 : 1, transition: "opacity 0.15s ease" }}>
+      {hasSafety && (
+        <p role="alert" data-testid="live-safety-alert" style={{ ...line, color: "var(--status-reopened)", fontWeight: 700 }}>
+          🚨 आपकी जान या सुरक्षा को खतरा हो तो तुरंत 112 पर कॉल करें। · If anyone is in danger, call 112 now.
+        </p>
+      )}
+      <p style={line}>
+        🏢 विभाग · Department: <strong>{lead ? lead.name : "अभी तय नहीं · not clear yet"}</strong>
+      </p>
+      <p style={line}>
+        📍 ज़िला · District:{" "}
+        <strong>{district ?? "नहीं लिखा · not named"}</strong>
+        {!district && (
+          <span style={{ color: "var(--text-muted)" }}> (ज़िला और गाँव/वार्ड लिखें तो जल्दी पहुँचेगी · add your district)</span>
+        )}
+      </p>
+      {lead && (
+        <p style={line}>
+          ⏱️ समय-सीमा · Due in: <strong>{result.urgency.sla_days} दिन · days</strong>
+        </p>
+      )}
+      <p style={{ ...line, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
+        {routed
+          ? "✓ सीधे विभाग को भेजी जाएगी। · It will go straight to the department."
+          : "👤 एक अधिकारी पढ़कर सही विभाग चुनेंगे। · An officer will read it and choose the department."}
+      </p>
+      {result.injection.suspected && (
+        <p role="alert" style={{ ...line, fontSize: "0.8125rem", color: "var(--status-abstained)" }}>
+          Prompt-injection guard: an officer will confirm the department.
+        </p>
+      )}
+      {piiFound && (
+        <p style={{ ...line, fontSize: "0.8125rem", color: "var(--text-muted)" }}>
+          🔒 आपका नंबर/नाम AI से छिपा दिया गया। · Your number/name is hidden from the AI.
+        </p>
+      )}
+      <details>
+        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--text-muted)", minHeight: 28 }}>
+          पूरा विश्लेषण · Full analysis
+        </summary>
+        <div style={{ marginTop: 10 }}>
+          <PreviewBody result={result} stale={false} />
+        </div>
+      </details>
+    </div>
   );
 }
 

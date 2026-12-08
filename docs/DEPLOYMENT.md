@@ -90,7 +90,15 @@ problems, until all of the following are true:
 | `DATABASE_URL` does not use the development password | |
 
 It also turns off the interactive API docs (`/docs`). It warns, but still starts, when
-there is no LLM key, no WhatsApp, no SMS, or no automatic loop sweep.
+there is no LLM key, no WhatsApp, no SMS, no SMS OTP template, or no automatic loop sweep.
+
+**One-time codes without WhatsApp.** Citizens choose "WhatsApp" or "SMS" on `/track`. With
+`SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY`, `SMS_SENDER_ID` and `SMS_TEMPLATE_OTP` set, the code
+goes by SMS when asked, when WhatsApp is not configured, or when the WhatsApp send fails
+(for example a number that never messaged the business number). Register the `otp` text
+from `backend/app/services/sms.py` (`TEMPLATES["otp"]`) on your DLT portal as a
+service-implicit template first. Without WhatsApp **and** without the SMS template the web
+confirmation stays locked and citizens confirm by phone keypad only.
 
 ### Access model
 
@@ -114,22 +122,46 @@ each officer their own login. See `docs/KNOWN_LIMITATIONS.md`.
 
 ## 6. Public demo server
 
-For judges or a pilot demo with sample data and the developer outbox, run in demo mode.
-The start-up check does not block it.
+For judges, trainings or stakeholder walk-throughs with sample data, run in demo mode:
 
 ```bash
 APP_ENV=demo SEED_DEMO=true docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Set these in `backend/.env.production`:
-
-- `DEMO_OUTBOX=true`, so the WhatsApp and phone simulators work.
-- `CITIZEN_OTP_REQUIRED=true`.
-- An `OFFICER_ACCESS_KEY` anyway: a public URL is found quickly.
+`APP_ENV=demo` keeps the hardening that matters on any public server (valid
+`CONTACT_ENCRYPTION_KEY`, no development database password, public https URLs, signed
+webhooks, API docs off, CORS closed). The demo switches are allowed and only reported as
+warnings: `DEMO_OUTBOX=true` (the WhatsApp/SMS and phone simulators work and show the
+one-time codes), `CITIZEN_OTP_REQUIRED` on or off, and an empty `OFFICER_ACCESS_KEY` (the
+officer console is open, which is fine only with synthetic data; set a key if you do not
+want visitors to change the demo). Every page shows a red banner: "Demo server with
+synthetic data. For a real complaint call 1076."
 
 `SEED_DEMO=true` loads the 1,500-complaint demo dataset only when the database is empty.
 
 Never use demo mode with real citizens' numbers.
+
+### A 3-minute demo on that server
+
+1. Phone: open the site, tap **शिकायत दर्ज करें**, type or speak a complaint naming a
+   district; the preview shows where it will go. Submit and note the ticket.
+2. Officer (laptop): **Officer console → Queue**, open the ticket, write a specific reply
+   and send it.
+3. Phone: **स्थिति देखें**, verify the number (choose SMS; read the code in **WhatsApp
+   demo** on the officer menu), tap **नहीं** to reopen, then after a second officer reply
+   tap **हाँ, हल हो गई**. The ticket closes only on the citizen's confirmation, and the
+   audit trail shows every step.
+4. Officer: **QR posters** prints a poster for a district; scanning it opens the form with
+   the place already filled in.
+
+## 6a. Installable app and offline page
+
+The web app is a PWA: `manifest.webmanifest`, icons and `sw.js` are served from the site
+root, so Android Chrome offers "Add to home screen" (also a button on the home page).
+The service worker caches only the hashed build files and an offline page ("no internet:
+call 1076"); it never caches API answers, so complaint data stays on the server. After a
+deployment, visitors get the new version on their next page load. It is registered in
+production builds only.
 
 ## 7. Updating, backups, logs
 

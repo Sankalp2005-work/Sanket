@@ -108,3 +108,29 @@ def test_production_check_blocks_unsafe_settings(overrides, fragment):
 
 def test_development_never_blocks_start_up():
     enforce_or_raise(_prod(app_env="development", demo_outbox=True, contact_encryption_key=""))
+
+
+def test_demo_server_allows_demo_switches_but_keeps_the_hardening():
+    demo = _prod(app_env="demo", demo_outbox=True, citizen_otp_required=False, officer_access_key="")
+    report = check(demo)
+    assert report.errors == []
+    assert any("APP_ENV=demo" in w for w in report.warnings)
+    assert any("DEMO_OUTBOX=true" in w for w in report.warnings)
+    enforce_or_raise(demo)  # starts
+    # Security that matters even with synthetic data still blocks start-up.
+    for overrides in ({"contact_encryption_key": ""}, {"public_web_url": "http://localhost:3000"},
+                      {"database_url": "postgresql+psycopg://sanket:sanket_dev_password@db/x"}):
+        with pytest.raises(RuntimeError, match="APP_ENV=demo"):
+            enforce_or_raise(_prod(app_env="demo", demo_outbox=True, **overrides))
+
+
+def test_otp_warning_depends_on_whatsapp_or_sms():
+    none = check(_prod())
+    assert any("Neither WhatsApp nor an SMS OTP" in w for w in none.warnings)
+    sms_ready = check(_prod(sms_provider="msg91", msg91_auth_key="k" * 32, sms_sender_id="UPSNKT",
+                            sms_template_otp="tmpl-otp"))
+    assert not any("OTP" in w for w in sms_ready.warnings)
+
+
+def test_health_reports_the_app_env_for_the_demo_banner():
+    assert client.get("/health").json()["app_env"] == "development"

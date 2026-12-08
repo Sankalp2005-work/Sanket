@@ -119,7 +119,7 @@ def test_officer_translation_with_sarvam_sends_only_redacted_text(env, monkeypat
 def test_india_status_lists_languages_and_dlt_templates():
     body = client.get("/india/status").json()
     assert {"hi", "ur", "en"} <= {lang["code"] for lang in body["languages"]}
-    assert set(body["sms"]["dlt_templates"]) == {"receipt", "status", "reminder"}
+    assert set(body["sms"]["dlt_templates"]) == {"receipt", "status", "reminder", "otp"}
     assert body["timezone"].startswith("Asia/Kolkata")
 
 

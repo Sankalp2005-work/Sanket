@@ -47,12 +47,12 @@ export function PhotoUpload({
       >
         <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
           {selectedFile
-            ? `Selected: ${selectedFile.name}`
-            : "Click to Upload Civic Issue Photo (.jpg, .png, .webp)"}
+            ? `चुनी गई · Selected: ${selectedFile.name}`
+            : "📷 फ़ोटो खींचें या चुनें · Take or choose a photo"}
         </span>
         <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-          EXIF GPS/device metadata is stripped server-side before vision tagging
-          (max 10 MB).
+          फ़ोटो से आपकी लोकेशन और फ़ोन की जानकारी हटा दी जाती है (10 MB तक)। · Location and phone details
+          are removed from the photo (max 10 MB).
         </span>
         <input
           type="file"
@@ -100,7 +100,7 @@ export function PhotoUpload({
             color: "var(--text-secondary)",
           }}
         >
-          Optional Short Caption (passes through PII redaction)
+          दो शब्द लिखें (ज़रूरी नहीं) · Short caption (optional)
         </label>
         <input
           id="photo-caption"

@@ -30,8 +30,8 @@ export default function FilingContactFields({ value, onChange, disabled }: Props
       </legend>
       <label style={{ display: "grid", gap: 4, fontSize: "0.8125rem" }}>
         <span style={{ color: "var(--text-secondary)" }}>
-          रसीद और हर अपडेट WhatsApp पर, और समाधान के बाद पुष्टि के लिए कॉल · Receipt and updates on
-          WhatsApp, and a call to confirm the fix
+          रसीद और हर अपडेट WhatsApp या SMS पर, और समाधान के बाद पुष्टि के लिए कॉल · Receipt and updates on
+          WhatsApp or SMS, and a call to confirm the fix
         </span>
         <input
           type="tel"

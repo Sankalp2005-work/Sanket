@@ -180,7 +180,7 @@ export function VoiceRecorder({
             cursor: disabled ? "not-allowed" : "pointer",
           }}
         >
-          <span>Or Upload Audio (.wav / .mp3 / .ogg)</span>
+          <span>या ऑडियो फ़ाइल चुनें · Or upload audio (.wav / .mp3 / .ogg)</span>
           <input
             type="file"
             accept=".wav,.mp3,.ogg,.webm,.m4a,audio/*"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   BrowserDictation,
   Button,
@@ -33,6 +33,19 @@ import {
 import { displayDistrict } from "@/lib/districts";
 
 type InputTab = "text" | "voice" | "photo";
+
+// A QR poster or a link from a CSC/office can name the place: /intake?district=Lucknow&ward=12.
+// It only pre-fills the start of the text; the citizen can change it. Letters, digits,
+// spaces and a few marks only, so a crafted link cannot inject anything odd.
+const cleanPlace = (v: string | null) =>
+  (v ?? "").replace(/[^\p{L}\p{N} .,-]/gu, "").trim().slice(0, 40);
+
+function placePrefix(params: URLSearchParams): string {
+  const district = cleanPlace(params.get("district"));
+  const ward = cleanPlace(params.get("ward"));
+  if (!district) return "";
+  return ward ? `${district} ward ${ward}: ` : `${district}: `;
+}
 const MAX_CHARS = 5000;
 const EMPTY_DICTATION: DictationValue = { text: "", confidence: null, edited: false };
 
@@ -47,10 +60,15 @@ const safetyBanner = {
 } as const;
 
 export default function IntakePage() {
-  const [activeTab, setActiveTab] = useState<InputTab>("text");
+  const [params] = useSearchParams();
+  const prefix = placePrefix(params);
+  const [activeTab, setActiveTab] = useState<InputTab>(() => {
+    const mode = params.get("mode");
+    return mode === "voice" || mode === "photo" ? mode : "text";
+  });
 
   // Text state
-  const [text, setText] = useState("");
+  const [text, setText] = useState(prefix);
   const [language, setLanguage] = useState<IntakeLanguage>("auto");
 
   // Voice state
@@ -61,7 +79,7 @@ export default function IntakePage() {
 
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoCaption, setPhotoCaption] = useState("");
+  const [photoCaption, setPhotoCaption] = useState(prefix);
 
   // Optional mobile number for the receipt (citizen or CSC helper)
   const [contact, setContact] = useState<FilingContact>({});
@@ -78,6 +96,7 @@ export default function IntakePage() {
   const [detail, setDetail] = useState<GrievanceDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [showTracker, setShowTracker] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const trimmedLength = text.trim().length;
 
@@ -85,21 +104,21 @@ export default function IntakePage() {
     if (err instanceof ApiError) {
       if (err.statusCode >= 500) {
         setErrorState({
-          title: `Server Error (${err.statusCode})`,
+          title: `सर्वर में दिक्कत · Server error (${err.statusCode})`,
           message:
-            "The SANKET backend encountered an internal error while saving your grievance. Please retry in a moment.",
+            "आपकी शिकायत अभी सेव नहीं हो पाई। थोड़ी देर बाद फिर भेजें या 1076 पर कॉल करें। · Your complaint could not be saved. Please try again in a moment or call 1076.",
         });
       } else {
         setErrorState({
-          title: `Submission Rejected (${err.statusCode})`,
+          title: `कृपया जाँचें · Please check (${err.statusCode})`,
           message: err.message,
         });
       }
     } else {
       setErrorState({
-        title: "Network Error",
+        title: "इंटरनेट से संपर्क नहीं · No connection",
         message:
-          "Could not reach the SANKET backend server. Please verify the API is running and try again.",
+          "SANKET तक नहीं पहुँच पाए। इंटरनेट जाँचकर फिर भेजें, या 1076 पर कॉल करें। · Could not reach SANKET. Check your internet and try again, or call 1076.",
       });
     }
   };
@@ -126,7 +145,7 @@ export default function IntakePage() {
     if (activeTab === "text") {
       if (trimmedLength === 0) {
         setErrorState({
-          title: "Validation Error",
+          title: "कृपया जाँचें · Please check",
           message:
             "Please enter your grievance description before submitting (cannot be empty).",
         });
@@ -134,7 +153,7 @@ export default function IntakePage() {
       }
       if (trimmedLength > MAX_CHARS) {
         setErrorState({
-          title: "Validation Error",
+          title: "कृपया जाँचें · Please check",
           message: `Grievance text is ${trimmedLength} characters. Maximum allowed is ${MAX_CHARS} characters.`,
         });
         return;
@@ -157,7 +176,7 @@ export default function IntakePage() {
     if (activeTab === "voice" && !voiceFile && dictation.text.trim()) {
       if (dictation.text.trim().length > MAX_CHARS) {
         setErrorState({
-          title: "Validation Error",
+          title: "कृपया जाँचें · Please check",
           message: `Transcript is longer than ${MAX_CHARS} characters.`,
         });
         return;
@@ -187,7 +206,7 @@ export default function IntakePage() {
     if (activeTab === "voice") {
       if (!voiceFile || !voiceFilename) {
         setErrorState({
-          title: "Validation Error",
+          title: "कृपया जाँचें · Please check",
           message: "Speak your complaint, or record / upload an audio file first.",
         });
         return;
@@ -214,7 +233,7 @@ export default function IntakePage() {
 
     if (!photoFile) {
       setErrorState({
-        title: "Validation Error",
+        title: "कृपया जाँचें · Please check",
         message: "Please select a civic-issue photo before submitting.",
       });
       return;
@@ -284,15 +303,16 @@ export default function IntakePage() {
   }, [receipt]);
 
   const handleReset = () => {
-    setText("");
+    setText(prefix);
     setLanguage("auto");
     setVoiceFile(null);
     setVoiceFilename(null);
     setVoiceDialect("auto");
     setDictation(EMPTY_DICTATION);
     setPhotoFile(null);
-    setPhotoCaption("");
+    setPhotoCaption(prefix);
     setContact({});
+    setCopied(false);
     setReceipt(null);
     setDetail(null);
     setErrorState(null);
@@ -302,8 +322,8 @@ export default function IntakePage() {
   return (
     <div style={{ display: "grid", gap: 20, maxWidth: 840 }}>
       <header>
-        <h1 style={{ fontSize: "1.375rem", margin: 0 }}>
-          Citizen Multimodal Grievance Intake
+        <h1 style={{ fontSize: "1.5rem", margin: 0 }}>
+          शिकायत दर्ज करें · File a complaint
         </h1>
         <p
           style={{
@@ -312,9 +332,8 @@ export default function IntakePage() {
             color: "var(--text-muted)",
           }}
         >
-          Submit via Text (Hindi / English / Urdu), Voice Note (Awadhi /
-          Bhojpuri / Hindi), or Civic Photo. PII is redacted locally before any
-          external AI call.
+          लिखकर, बोलकर या फ़ोटो भेजकर, अपनी भाषा में। आपका नाम और नंबर AI को नहीं भेजा जाता। · Write, speak
+          or send a photo, in your own language. Your name and number are never sent to the AI.
         </p>
       </header>
 
@@ -342,7 +361,7 @@ export default function IntakePage() {
           {/* Mode Tabs */}
           <div
             role="tablist"
-            aria-label="Intake mode"
+            aria-label="How do you want to tell us?"
             style={{
               display: "flex",
               gap: 8,
@@ -353,9 +372,9 @@ export default function IntakePage() {
           >
             {(
               [
-                { id: "text", label: "Text Intake" },
-                { id: "voice", label: "Voice Note" },
-                { id: "photo", label: "Civic Photo (Vision)" },
+                { id: "text", label: "✍️ लिखकर · Text" },
+                { id: "voice", label: "🎤 बोलकर · Voice Note" },
+                { id: "photo", label: "📷 फ़ोटो · Photo" },
               ] as const
             ).map((tab) => (
               <Button
@@ -364,8 +383,9 @@ export default function IntakePage() {
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 variant={activeTab === tab.id ? "primary" : "secondary"}
-                size="sm"
+                size="md"
                 disabled={submitting}
+                style={{ minHeight: 44 }}
                 onClick={() => {
                   setActiveTab(tab.id);
                   setErrorState(null);
@@ -387,7 +407,7 @@ export default function IntakePage() {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  Input Language
+                  भाषा · Language
                 </label>
                 <select
                   id="grievance-language"
@@ -406,7 +426,7 @@ export default function IntakePage() {
                     maxWidth: 280,
                   }}
                 >
-                  <option value="auto">Auto-detect (Devanagari / Latin)</option>
+                  <option value="auto">अपने आप पहचानें · Auto-detect</option>
                   <option value="hi">Hindi (हिन्दी)</option>
                   <option value="en">English</option>
                   <option value="ur">Urdu (اردو)</option>
@@ -431,7 +451,7 @@ export default function IntakePage() {
                       color: "var(--text-secondary)",
                     }}
                   >
-                    Grievance Description
+                    आपकी समस्या क्या है? · Your complaint
                   </label>
                   <span
                     style={{
@@ -468,7 +488,12 @@ export default function IntakePage() {
                 />
               </div>
 
-              <LiveTriagePreview text={text} />
+              <LiveTriagePreview
+                text={text}
+                citizen
+                title="आपकी शिकायत कहाँ जाएगी · Where it will go"
+                subtitle="लिखते-लिखते अंदाज़ा; भेजने तक कुछ सेव नहीं होता · Live preview; nothing is saved until you submit"
+              />
             </>
           )}
 
@@ -483,7 +508,7 @@ export default function IntakePage() {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  Spoken Language / Dialect Hint
+                  आप किस भाषा में बोलेंगे? · Spoken language
                 </label>
                 <select
                   id="voice-dialect"
@@ -500,7 +525,7 @@ export default function IntakePage() {
                     maxWidth: 280,
                   }}
                 >
-                  <option value="auto">Auto-detect</option>
+                  <option value="auto">अपने आप पहचानें · Auto-detect</option>
                   <option value="hi">Hindi (हिन्दी)</option>
                   <option value="awadhi">Awadhi (अवधी)</option>
                   <option value="bhojpuri">Bhojpuri (भोजपुरी)</option>
@@ -516,7 +541,7 @@ export default function IntakePage() {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  Speak (browser dictation, no ASR key needed)
+                  माइक दबाकर बोलें · Tap the mic and speak
                 </span>
                 <BrowserDictation
                   value={dictation}
@@ -527,7 +552,12 @@ export default function IntakePage() {
               </div>
 
               {dictation.text.trim().length > 0 && !voiceFile && (
-                <LiveTriagePreview text={dictation.text} />
+                <LiveTriagePreview
+                  text={dictation.text}
+                  citizen
+                  title="आपकी शिकायत कहाँ जाएगी · Where it will go"
+                  subtitle="भेजने तक कुछ सेव नहीं होता · Nothing is saved until you submit"
+                />
               )}
 
               <span
@@ -537,7 +567,7 @@ export default function IntakePage() {
                   color: "var(--text-secondary)",
                 }}
               >
-                Or send an audio clip (server-side Whisper ASR)
+                या आवाज़ रिकॉर्ड करके भेजें · Or record a voice note
               </span>
               <VoiceRecorder
                 disabled={submitting}
@@ -586,10 +616,10 @@ export default function IntakePage() {
               disabled={submitting}
               onClick={handleReset}
             >
-              Clear
+              मिटाएँ · Clear
             </Button>
-            <Button type="submit" variant="primary" loading={submitting}>
-              {submitting ? "Processing..." : "Submit Grievance"}
+            <Button type="submit" variant="primary" size="lg" loading={submitting}>
+              {submitting ? "भेजी जा रही है… · Sending" : "शिकायत भेजें · Submit Grievance"}
             </Button>
           </div>
         </form>
@@ -622,7 +652,7 @@ export default function IntakePage() {
                   letterSpacing: "0.05em",
                 }}
               >
-                Grievance Recorded
+                शिकायत दर्ज हो गई · Complaint registered
               </div>
               <div
                 style={{
@@ -634,6 +664,36 @@ export default function IntakePage() {
                 }}
               >
                 {receipt.ticket_id}
+              </div>
+              <div style={{ fontSize: "0.875rem", color: "var(--text-secondary)", marginTop: 4 }}>
+                यह नंबर लिख लें या सेव करें: इसी से स्थिति देखें। · Save this number to check the status.
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(receipt.ticket_id)
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false));
+                  }}
+                >
+                  {copied ? "✓ कॉपी हो गया · Copied" : "📋 नंबर कॉपी करें · Copy"}
+                </Button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `मेरी SANKET शिकायत: ${receipt.ticket_id}. स्थिति: ${window.location.origin}/track/${receipt.ticket_id}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ display: "inline-flex" }}
+                >
+                  <Button size="sm" variant="secondary">💬 WhatsApp पर सेव करें · Save on WhatsApp</Button>
+                </a>
+                <Link to={`/track/${receipt.ticket_id}`} style={{ display: "inline-flex" }}>
+                  <Button size="sm" variant="secondary">🔎 स्थिति देखें · Track</Button>
+                </Link>
               </div>
               {receipt.safety_alert && (
                 <div role="alert" data-testid="safety-alert" style={{ ...safetyBanner, marginTop: 8 }}>
@@ -648,7 +708,7 @@ export default function IntakePage() {
               )}
               {receipt.contact_linked && (
                 <div data-testid="receipt-sent" style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: 2 }}>
-                  📱 रसीद WhatsApp पर भेजी गई · Receipt sent on WhatsApp to{" "}
+                  📱 रसीद आपके मोबाइल पर भेजी गई · Receipt sent to{" "}
                   <strong style={{ fontFamily: "var(--font-mono)" }}>{receipt.contact_linked}</strong>
                   {" "}· उस नंबर से <code>START {receipt.ticket_id}</code> भेजकर या कॉल करके अपडेट चालू करें
                 </div>
@@ -657,6 +717,18 @@ export default function IntakePage() {
             <StatusChip status={detail?.status ?? receipt.status} />
           </div>
 
+          {receipt.abstention_reason && (
+            <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--text-secondary)" }}>
+              👤 एक अधिकारी आपकी शिकायत पढ़कर सही विभाग चुनेंगे। · An officer will read your complaint and pick
+              the right department.
+            </p>
+          )}
+
+          <details>
+            <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--text-muted)", minHeight: 32 }}>
+              तकनीकी विवरण · Technical details
+            </summary>
+          <div style={{ display: "grid", gap: 12, marginTop: 10 }}>
           <div
             style={{
               display: "grid",
@@ -753,6 +825,9 @@ export default function IntakePage() {
             />
           )}
 
+          </div>
+          </details>
+
           {loadingDetail && <LoadingSkeleton variant="card" />}
 
           {detail && (
@@ -777,7 +852,7 @@ export default function IntakePage() {
                 }}
               >
                 <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
-                  Live Pipeline State (GET /grievances/{detail.id})
+                  कहाँ भेजी गई · Where it went
                 </span>
                 {detail.urgency_score && (
                   <UrgencyBadge
@@ -792,11 +867,11 @@ export default function IntakePage() {
               </div>
               <div>
                 <strong>Department:</strong>{" "}
-                {detail.department_name ?? "Pending / Unassigned"} |{" "}
+                {detail.department_name ?? "अधिकारी तय करेंगे · Officer to assign"} |{" "}
                 <strong>District:</strong>{" "}
-                {displayDistrict(detail.district_name) ?? "Unassigned"} |{" "}
-                <strong>SLA:</strong>{" "}
-                {detail.sla_days !== null ? `${detail.sla_days}d` : "—"}
+                {displayDistrict(detail.district_name) ?? "—"} |{" "}
+                <strong>समय-सीमा · Due in:</strong>{" "}
+                {detail.sla_days !== null ? `${detail.sla_days} दिन · days` : "—"}
               </div>
               {detail.routing_reason && (
                 <div style={{ color: "var(--text-secondary)" }}>
@@ -845,17 +920,17 @@ export default function IntakePage() {
               loading={loadingDetail}
               onClick={() => void handleLoadDetail()}
             >
-              Refresh Triage Status (GET)
+              🔄 ताज़ा करें · Refresh
             </Button>
             <Button
               variant="primary"
               size="sm"
               onClick={() => setShowTracker(true)}
             >
-              Track Live Journey (14-Step)
+              शिकायत का सफ़र देखें · Track journey
             </Button>
             <Button variant="secondary" size="sm" onClick={handleReset}>
-              Submit Another Grievance
+              नई शिकायत · File another
             </Button>
           </div>
         </section>

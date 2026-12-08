@@ -92,6 +92,8 @@ jobs:
           curl -fsS $base/healthz
           curl -fsS $base/ | grep -q '<div id="root">'
           curl -fsS $base/track | grep -q '<div id="root">'
+          curl -fsS $base/manifest.webmanifest | grep -q '"start_url"'
+          curl -fsS $base/sw.js | grep -q 'offline.html'
           curl -fsS $base/api/health | grep -q '"database":{"status":"healthy"'
           curl -fsS $base/api/privacy/notice | grep -q 'Digital Personal Data Protection Act'
           # Officer routes are closed without the key, open with it.

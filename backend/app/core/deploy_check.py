@@ -1,7 +1,15 @@
 """Start-up safety check for a real deployment.
 
 With ``APP_ENV=production`` the API refuses to start while any error below is present, so
-a demo setting cannot reach citizens by accident. Run it by hand before deploying::
+a demo setting cannot reach citizens by accident.
+
+``APP_ENV=demo`` is for a public demo server with synthetic data (judges, trainings,
+stakeholder walk-throughs): the same hardening (encryption key, database password, public
+https URLs, signed webhooks, API docs off), but the developer outbox, the WhatsApp/phone
+simulators and an open officer console are allowed and reported as warnings. The web app
+shows a "demo, synthetic data" banner. Never collect real complaints on a demo server.
+
+Run it by hand before deploying::
 
     python -m app.core.deploy_check
 """
@@ -24,9 +32,22 @@ def _is_local(url: str) -> bool:
     return host in {"", "localhost", "127.0.0.1", "0.0.0.0", "::1"}
 
 
+HOSTED_ENVS = {"production", "demo"}
+
+
+def app_env(s: Settings) -> str:
+    env = s.app_env.strip().lower()
+    return env if env in HOSTED_ENVS else "development"
+
+
 def check(s: Settings) -> DeployReport:
     r = DeployReport()
     err, warn = r.errors.append, r.warnings.append
+    demo = app_env(s) == "demo"
+    # In demo mode the demo switches are expected: report them, do not block.
+    demo_ok = warn if demo else err
+    if demo:
+        warn("APP_ENV=demo: public demo with synthetic data. Do not collect real complaints here.")
 
     # Keys and access
     key = s.contact_encryption_key.strip()
@@ -43,7 +64,7 @@ def check(s: Settings) -> DeployReport:
             err("CONTACT_ENCRYPTION_KEY is not a valid Fernet key (32 url-safe base64 bytes).")
     officer_key = s.officer_access_key.strip()
     if not officer_key:
-        err("OFFICER_ACCESS_KEY is empty: anyone could override, resolve and read complaints.")
+        demo_ok("OFFICER_ACCESS_KEY is empty: anyone could override, resolve and read complaints.")
     elif len(officer_key) < 24:
         err("OFFICER_ACCESS_KEY is shorter than 24 characters.")
     if "sanket_dev_password" in s.database_url:
@@ -51,10 +72,10 @@ def check(s: Settings) -> DeployReport:
 
     # Demo switches
     if s.demo_outbox:
-        err("DEMO_OUTBOX=true: the developer outbox shows message text including one-time codes, "
+        demo_ok("DEMO_OUTBOX=true: the developer outbox shows message text including one-time codes, "
             "and the WhatsApp and phone simulators skip signature checks. Set DEMO_OUTBOX=false.")
     if not s.citizen_otp_required:
-        err("CITIZEN_OTP_REQUIRED=false: anyone who knows a ticket number could confirm or reopen it.")
+        demo_ok("CITIZEN_OTP_REQUIRED=false: anyone who knows a ticket number could confirm or reopen it.")
 
     # Webhooks must be authenticated
     if is_configured_key(s.twilio_auth_token):
@@ -78,9 +99,15 @@ def check(s: Settings) -> DeployReport:
     # Degraded but safe
     if not is_configured_key(s.llm_api_key):
         warn("No LLM_API_KEY: complaints are routed by the offline Sentinel model only.")
-    if not is_configured_key(s.whatsapp_token):
-        warn("WhatsApp is not configured: one-time codes cannot be sent, so citizens confirm fixes "
-             "by phone keypad only (and the web confirmation stays locked).")
+    sms_otp = (s.sms_provider.strip().lower() == "msg91" and is_configured_key(s.msg91_auth_key)
+               and bool(s.sms_sender_id.strip()) and bool(s.sms_template_otp.strip()))
+    if not is_configured_key(s.whatsapp_token) and not sms_otp:
+        warn("Neither WhatsApp nor an SMS OTP template (SMS_TEMPLATE_OTP) is configured: one-time "
+             "codes cannot be sent, so citizens confirm fixes by phone keypad only and the web "
+             "confirmation stays locked.")
+    elif not sms_otp:
+        warn("No SMS OTP template: citizens without WhatsApp cannot verify on the web. "
+             "Register SMS_TEMPLATE_OTP on DLT.")
     if s.sms_provider == "off":
         warn("SMS_PROVIDER=off: basic-phone users get no SMS receipt or reminders.")
     if s.loop_sweep_interval_minutes <= 0:
@@ -90,12 +117,12 @@ def check(s: Settings) -> DeployReport:
 
 
 def enforce_or_raise(s: Settings | None = None) -> DeployReport:
-    """Raise RuntimeError in production when any error is present; return the report."""
+    """Raise RuntimeError on a hosted server (production/demo) with any error; return the report."""
     s = s or get_settings()
     report = check(s)
-    if s.app_env.strip().lower() == "production" and report.errors:
+    if app_env(s) in HOSTED_ENVS and report.errors:
         lines = "\n  - ".join(report.errors)
-        raise RuntimeError(f"Refusing to start with APP_ENV=production:\n  - {lines}")
+        raise RuntimeError(f"Refusing to start with APP_ENV={app_env(s)}:\n  - {lines}")
     return report
 
 

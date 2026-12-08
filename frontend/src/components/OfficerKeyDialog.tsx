@@ -4,7 +4,7 @@ import { OFFICER_KEY_REQUIRED_EVENT, getOfficerKey, setOfficerKey } from "@/lib/
 import { Button } from "./Button";
 
 // Citizen pages never ask for the officer key (their own calls are public). The home page
-// is where citizens often land too: its officer figures simply stay empty without a key.
+// is the citizen front door and calls no officer API; /about holds the officer overview.
 const CITIZEN_PATHS = ["/intake", "/track", "/sahayak", "/privacy"];
 const isCitizenPage = (path: string) => path === "/" || CITIZEN_PATHS.some((p) => path.startsWith(p));
 

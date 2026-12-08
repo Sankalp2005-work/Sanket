@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.main import app
 from app.models import AuditLog, CitizenContact, Department, Grievance, GrievanceStatusEnum, InputModeEnum
-from app.services import contact_vault, messaging, otp, whatsapp_bot
+from app.services import contact_vault, messaging, otp, sms, whatsapp_bot
 from app.services.phone_code import find_by_phone_code, phone_code
 
 client = TestClient(app)
@@ -138,6 +138,44 @@ def test_otp_flow_sends_on_whatsapp_verifies_and_never_logs_the_number():
     assert r.status_code == 400
     assert all(phone not in e["reason"] for e in _audit(gid))
     assert "citizen_contact_verified" in [e["action"] for e in _audit(gid)]
+
+
+def test_otp_by_sms_on_request_and_as_fallback_when_whatsapp_fails(monkeypatch):
+    # Citizen asks for SMS: the code goes out on the DLT OTP template (demo outbox here).
+    _, ticket = _grievance()
+    phone = _phone()
+    r = client.post(f"/track/{ticket}/otp", json={"phone": phone, "consent": True, "via": "sms"})
+    assert r.status_code == 200, r.text
+    assert r.json()["transport"] == "sms_demo"
+    text = _last_out(phone)
+    assert text.startswith("[SMS]") and ticket in text
+    code = _code_from_outbox(phone)
+    v = client.post(f"/track/{ticket}/otp/verify", json={"phone": phone, "code": code})
+    assert v.status_code == 200, v.text
+
+    # Live WhatsApp fails (number never messaged us) and SMS is ready: same request falls back.
+    monkeypatch.setattr(messaging, "whatsapp_configured", lambda: True)
+    monkeypatch.setattr(sms, "sms_otp_ready", lambda: True)
+    monkeypatch.setattr(messaging, "send_otp", lambda *a, **k: messaging.SendResult(False, "whatsapp_cloud", error="131047"))
+    _, ticket2 = _grievance()
+    phone2 = _phone()
+    r = client.post(f"/track/{ticket2}/otp", json={"phone": phone2, "consent": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["transport"] == "sms_demo"
+    assert ticket2 in _last_out(phone2)
+    assert client.get(f"/track/{ticket2}/channels").json()["sms_live"] is True
+
+    # Both channels fail: a clear 502, not a silent success.
+    monkeypatch.setattr(sms, "send_otp", lambda *a, **k: messaging.SendResult(False, "sms_msg91", error="gateway down"))
+    _, ticket3 = _grievance()
+    r = client.post(f"/track/{ticket3}/otp", json={"phone": _phone(), "consent": True})
+    assert r.status_code == 502 and "gateway down" in r.json()["detail"]
+
+
+def test_otp_rejects_unknown_channel():
+    _, ticket = _grievance()
+    r = client.post(f"/track/{ticket}/otp", json={"phone": _phone(), "consent": True, "via": "pigeon"})
+    assert r.status_code == 422
 
 
 def test_otp_cooldown_and_the_first_verified_number_owns_the_complaint():

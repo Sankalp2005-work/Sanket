@@ -64,7 +64,8 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - The Twilio trial number is a US number: dialling it from India is an international call, so the demo uses "call me" (Twilio calls a verified number). Trial calls play Twilio's notice first. Hindi speech recognition and the voice come from Twilio and Amazon Polly, not Bhashini.
    - Conversation state (WhatsApp sessions, call history, webhook de-duplication, developer outbox) is kept in memory and lost on restart; with several API workers it should move to Redis or the database.
    - `CONTACT_ENCRYPTION_KEY` defaults to a development key in `.sanket/contact.key`. Losing or changing it makes stored numbers unreadable: no updates can be sent to them, but they can verify again.
-   - The demo outbox and simulator (`DEMO_OUTBOX=true`) show masked numbers and message text, including codes. They must be off in any shared deployment.
+   - The demo outbox and simulator (`DEMO_OUTBOX=true`) show masked numbers and message text, including codes. They must be off in any deployment with real citizens (`APP_ENV=demo` allows them for synthetic-data demos only).
+   - One-time codes can go by SMS (added 2026-12-08): on request, when WhatsApp is not configured, or when the WhatsApp send fails. This needs a DLT-registered OTP template (`SMS_TEMPLATE_OTP`) and a sender ID; until those are approved SMS codes appear only in the demo outbox. Codes are not yet offered as a voice call for people who cannot read SMS.
 
 16. **Filing by phone/WhatsApp and the loop watchdog (added 2026-12-08):**
    - Phone registration relies on Twilio's hi-IN speech recognition. It is untested on real Awadhi/Bhojpuri calls; the read-back and keypad confirmation guard against bad transcripts, and a complaint with no keypad confirmation is filed but flagged for the officer.
@@ -102,4 +103,10 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - The Docker images and the production compose file are built and smoke-tested in CI; they could not be run on the Windows development machine (no Docker).
    - The API runs one worker (the loop watchdog and Sentinel model live in-process); scaling out needs the watchdog moved to a single scheduler.
    - The 14-step journey tracker (officer view) shows field steps (site visit, repair approval, crew) that SANKET does not record: they stay "upcoming" until the department reports the work done.
+
+19. **Citizen front end (added 2026-12-08):**
+   - Citizen pages are Hindi-first with English alongside; there is no language switcher or full Urdu (right-to-left) interface yet, and officer pages are English.
+   - The QR poster link only pre-fills the place at the start of the complaint text; it is not a separate field, and scans are not counted.
+   - The offline page tells people to call 1076; complaints typed while offline are not queued for sending later.
+   - "Add to home screen" depends on the browser: Android Chrome and desktop Edge/Chrome show the prompt; on iPhone the citizen uses Share → Add to Home Screen.
 

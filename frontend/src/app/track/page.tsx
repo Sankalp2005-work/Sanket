@@ -401,8 +401,8 @@ function FeedbackForm({
       <strong style={{ fontSize: "1rem" }}>क्या आपकी समस्या हल हो गई? · Is your problem solved?</strong>
       {locked ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }} data-testid="feedback-locked">
-          🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp कोड से सत्यापित करें। · Verify your mobile number with the
-          WhatsApp code above first, so only you can close or reopen your complaint.
+          🔒 जवाब देने से पहले ऊपर अपना मोबाइल नंबर WhatsApp या SMS कोड से सत्यापित करें। · Verify your mobile number with the
+          WhatsApp or SMS code above first, so only you can close or reopen your complaint.
         </p>
       ) : !unsolved ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

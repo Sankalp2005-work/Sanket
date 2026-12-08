@@ -1,4 +1,9 @@
-"""One-time codes sent over WhatsApp, and the short-lived token a verified citizen gets.
+"""One-time codes sent over WhatsApp or SMS, and the short-lived token a verified citizen gets.
+
+Which channel carries the code: the citizen may ask for one (``via``). Otherwise WhatsApp
+when it is live, else SMS when a DLT OTP template is set, else the demo outbox. If the
+WhatsApp send fails (for example the number has never messaged us) and SMS is ready, the
+same code goes by SMS, so a citizen without WhatsApp is never locked out of the loop.
 
 Codes are 6 digits, valid 5 minutes, 3 tries, one new code per 30 seconds and at most 5 per
 number per day. Only a keyed hash of the code is stored. A correct code proves the citizen
@@ -18,7 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import CitizenContact, Grievance, OtpChallenge
-from app.services import contact_vault, messaging
+from app.services import contact_vault, messaging, sms
 
 CODE_TTL = timedelta(minutes=5)
 MAX_ATTEMPTS = 3
@@ -90,20 +95,53 @@ def issue_code(db: Session, grievance: Grievance, phone: str) -> tuple[str, OtpC
     return code, challenge
 
 
-def request_code(db: Session, grievance: Grievance, raw_phone: str, consent: bool) -> OtpSent:
+VIA_CHOICES = ("auto", "whatsapp", "sms")
+
+
+def _senders(via: str) -> list[str]:
+    """Channels to try, in order, for this request."""
+    wa_live = messaging.whatsapp_configured()
+    sms_live = sms.sms_otp_ready()
+    if via == "sms":
+        return ["sms"]
+    if via == "whatsapp":
+        return ["whatsapp", "sms"] if sms_live else ["whatsapp"]
+    if wa_live:
+        return ["whatsapp", "sms"] if sms_live else ["whatsapp"]
+    if sms_live:
+        return ["sms"]
+    return ["whatsapp"]  # nothing live: the demo outbox (WhatsApp simulator) shows the code
+
+
+def available_channels() -> dict[str, bool]:
+    return {"whatsapp": messaging.whatsapp_configured(), "sms": sms.sms_otp_ready()}
+
+
+def request_code(
+    db: Session, grievance: Grievance, raw_phone: str, consent: bool, via: str = "auto"
+) -> OtpSent:
     if not consent:
-        raise OtpError("Please agree to receive messages about this complaint on WhatsApp.", 422)
+        raise OtpError("Please agree to receive messages about this complaint on WhatsApp or SMS.", 422)
+    if via not in VIA_CHOICES:
+        raise OtpError("via must be auto, whatsapp or sms.", 422)
     try:
         phone = contact_vault.normalise_indian_mobile(raw_phone)
     except contact_vault.InvalidPhoneError as exc:
         raise OtpError(str(exc), 422) from exc
     code, _ = issue_code(db, grievance, phone)
+    senders = _senders(via)
     # Record the consent now; the number counts as verified only after the code matches.
-    contact_vault.link_contact(db, grievance, phone, channel="whatsapp", verified=False, opt_in=False)
-    result = messaging.send_otp(phone, code, grievance.ticket_id)
-    if not result.ok:
-        raise OtpError(result.error or "The code could not be sent.", 502)
-    return OtpSent(contact_vault.mask(phone), result.transport, int(CODE_TTL.total_seconds()))
+    contact_vault.link_contact(db, grievance, phone, channel=senders[0], verified=False, opt_in=False)
+    errors: list[str] = []
+    for sender in senders:
+        if sender == "sms":
+            result = sms.send_otp(phone, grievance.ticket_id, code)
+        else:
+            result = messaging.send_otp(phone, code, grievance.ticket_id)
+        if result.ok:
+            return OtpSent(contact_vault.mask(phone), result.transport, int(CODE_TTL.total_seconds()))
+        errors.append(result.error or f"{sender} failed")
+    raise OtpError("The code could not be sent: " + "; ".join(errors), 502)
 
 
 def verify_code(db: Session, grievance: Grievance, raw_phone: str, code: str) -> tuple[str, CitizenContact]:

@@ -8,6 +8,8 @@ registered on DLT, and fills in their variables:
 - ``receipt``   right after a complaint is filed by phone call or at a CSC/web form
 - ``status``    escalated / resolved (please confirm) / reopened / closed
 - ``reminder``  the department says it is fixed and the citizen has not answered
+- ``otp``       the one-time code that unlocks confirm/reopen on /track (when WhatsApp is not
+                available, or the citizen asks for SMS)
 
 Provider: MSG91 (``POST /api/v5/flow/`` with an ``authkey`` header and the template ID);
 any other DLT-compliant gateway can replace ``_send_msg91``. With ``SMS_PROVIDER=off`` the
@@ -35,6 +37,7 @@ TEMPLATES: dict[str, str] = {
         "SANKET: विभाग के अनुसार शिकायत {#var#} हल हो गई है। क्या यह सच है? {#var#} पर कॉल करें, "
         "1 = हाँ, 2 = नहीं। आपके जवाब तक शिकायत खुली रहेगी।"
     ),
+    "otp": "SANKET: शिकायत {#var#} के लिए आपका सत्यापन कोड {#var#} है। 5 मिनट तक मान्य। यह कोड किसी को न बताएँ।",
 }
 # Short Hindi phrases for the ``status`` template's second variable.
 STATUS_PHRASES = {
@@ -48,6 +51,7 @@ _TEMPLATE_SETTING = {
     "receipt": "sms_template_receipt",
     "status": "sms_template_status",
     "reminder": "sms_template_reminder",
+    "otp": "sms_template_otp",
 }
 
 
@@ -65,6 +69,11 @@ def sms_configured() -> bool:
         and is_configured_key(s.msg91_auth_key)
         and bool(s.sms_sender_id.strip())
     )
+
+
+def sms_otp_ready() -> bool:
+    """A real SMS can carry the one-time code (gateway and the OTP template are set)."""
+    return sms_configured() and bool(get_settings().sms_template_otp.strip())
 
 
 def _send_msg91(phone: str, template_id: str, values: list[str]) -> SendResult:
@@ -123,6 +132,10 @@ def send_status(phone: str, ticket_id: str, event: str) -> Optional[SendResult]:
 
 def send_reminder(phone: str, ticket_id: str) -> SendResult:
     return send_sms(phone, "reminder", [ticket_id, get_settings().helpline_number])
+
+
+def send_otp(phone: str, ticket_id: str, code: str) -> SendResult:
+    return send_sms(phone, "otp", [ticket_id, code])
 
 
 def wants_sms(channel: str) -> bool:

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 
 from app.core.config import get_settings
 from app.core.db import check_db_health
+from app.core.deploy_check import app_env
 from app.core.redis_client import check_redis_health
 
 router = APIRouter(tags=["health"])
@@ -26,6 +27,8 @@ def get_health() -> dict:
         "status": overall_status,
         "service": settings.app_name,
         "version": settings.app_version,
+        # "demo" makes the web app show its synthetic-data banner.
+        "app_env": app_env(settings),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "components": {
             "api": {"status": "healthy", "detail": "FastAPI process running"},

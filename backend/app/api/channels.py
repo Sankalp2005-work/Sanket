@@ -13,7 +13,7 @@ import hashlib
 import hmac
 import json
 import logging
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from app.api.resolution import _get_by_ticket
 from app.core.config import get_settings
 from app.core.db import get_db, get_session_factory
-from app.services import contact_vault, messaging, otp, whatsapp_bot
+from app.services import contact_vault, messaging, otp, sms, whatsapp_bot
 from app.services.phone_code import phone_code
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ class ChannelsResponse(BaseModel):
     phone_code: Optional[str]
     otp_required: bool
     whatsapp_live: bool
+    sms_live: bool
     whatsapp_number: Optional[str]
     whatsapp_link: Optional[str]
     demo_outbox: bool
@@ -44,6 +45,7 @@ class ChannelsResponse(BaseModel):
 class OtpRequest(BaseModel):
     phone: str = Field(..., min_length=10, max_length=20)
     consent: bool = False
+    via: Literal["auto", "whatsapp", "sms"] = "auto"
 
 
 class OtpSentResponse(BaseModel):
@@ -80,6 +82,7 @@ def channels(ticket_id: str, db: Session = Depends(get_db)) -> ChannelsResponse:
         phone_code=phone_code(grievance.ticket_id),
         otp_required=s.citizen_otp_required,
         whatsapp_live=messaging.whatsapp_configured(),
+        sms_live=sms.sms_otp_ready(),
         whatsapp_number=s.whatsapp_display_number.strip() or None,
         whatsapp_link=(f"https://wa.me/{digits}?text=START%20{grievance.ticket_id}" if digits else None),
         demo_outbox=s.demo_outbox,
@@ -91,7 +94,7 @@ def channels(ticket_id: str, db: Session = Depends(get_db)) -> ChannelsResponse:
 def send_otp(ticket_id: str, payload: OtpRequest, db: Session = Depends(get_db)) -> OtpSentResponse:
     grievance = _get_by_ticket(db, ticket_id)
     try:
-        sent = otp.request_code(db, grievance, payload.phone, payload.consent)
+        sent = otp.request_code(db, grievance, payload.phone, payload.consent, payload.via)
     except otp.OtpError as exc:
         raise _otp_http(exc) from exc
     return OtpSentResponse(sent_to=sent.phone_masked, transport=sent.transport, expires_in=sent.expires_in)

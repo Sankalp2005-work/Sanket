@@ -388,3 +388,10 @@ a {
     animation: none !important;
   }
 }
+
+/* Header extras that do not fit next to the menu button on a phone (they are in the drawer). */
+@media (max-width: 640px) {
+  .sanket-hide-narrow {
+    display: none !important;
+  }
+}

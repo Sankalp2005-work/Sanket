@@ -13,3 +13,13 @@ createRoot(rootEl).render(
     <App />
   </StrictMode>
 );
+
+// Installable app + offline page. Production builds only: in development a cached bundle
+// would hide code changes.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // No service worker (private mode, old browser): the site works the same without it.
+    });
+  });
+}

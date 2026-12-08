@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { fetchDomainConfigs } from "@/lib/api";
+import { fetchDomainConfigs, fetchHealth } from "@/lib/api";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import { Button } from "./Button";
 import { OfficerKeyDialog } from "./OfficerKeyDialog";
@@ -13,20 +13,43 @@ interface NavItem {
   label: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: "/intake", label: "Intake" },
-  { href: "/track", label: "Track" },
-  { href: "/dashboard", label: "Dashboard" },
+// Citizens see only what they came to do, in Hindi first. Officers (and demo judges) get
+// their own menu once they are on an officer page; the two are linked from each other.
+const CITIZEN_NAV: NavItem[] = [
+  { href: "/", label: "होम · Home" },
+  { href: "/intake", label: "शिकायत करें · File" },
+  { href: "/track", label: "स्थिति · Track" },
+  { href: "/sahayak", label: "सहायक · Sahayak" },
+  { href: "/privacy", label: "गोपनीयता · Privacy" },
+];
+
+const OFFICER_NAV: NavItem[] = [
+  { href: "/about", label: "Overview" },
+  { href: "/dashboard", label: "Queue" },
   { href: "/loops", label: "Loops" },
   { href: "/heatmap", label: "Heatmap" },
   { href: "/briefing", label: "Briefing" },
   { href: "/eval", label: "Eval" },
-  { href: "/sahayak", label: "Sahayak 24×7" },
-  { href: "/demo/whatsapp", label: "WhatsApp" },
-  { href: "/demo/phone", label: "Phone" },
-  { href: "/privacy", label: "Privacy" },
+  { href: "/poster", label: "QR posters" },
+  { href: "/demo/whatsapp", label: "WhatsApp demo" },
+  { href: "/demo/phone", label: "Phone demo" },
   { href: "/admin/domain", label: "Domain" },
 ];
+
+const OFFICER_PREFIXES = ["/about", "/dashboard", "/loops", "/heatmap", "/briefing", "/eval", "/poster", "/demo", "/admin"];
+export const isOfficerPath = (path: string) =>
+  OFFICER_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+
+const isActivePath = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+const footerHeading = {
+  fontWeight: 700,
+  fontSize: "0.75rem",
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: "var(--text-muted)",
+} as const;
 
 export interface AppShellProps {
   children: ReactNode;
@@ -38,8 +61,29 @@ export function AppShell({ children }: AppShellProps) {
   const [scrolled, setScrolled] = useState(false);
   const [activeDomainLabel, setActiveDomainLabel] =
     useState<string>("jansunwai_1076");
+  const [demoServer, setDemoServer] = useState(false);
+  const officerMode = isOfficerPath(pathname);
+  const navItems = officerMode ? OFFICER_NAV : CITIZEN_NAV;
+
+  // Screen readers and translators: citizen pages are Hindi-first, officer pages English.
+  useEffect(() => {
+    document.documentElement.lang = officerMode ? "en" : "hi";
+  }, [officerMode]);
 
   useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    void fetchHealth()
+      .then((h) => setDemoServer(h.app_env === "demo"))
+      .catch(() => {
+        // No banner when the API is unreachable.
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!officerMode) return;
     const syncActiveDomain = () => {
       void fetchDomainConfigs()
         .then((list) => {
@@ -55,7 +99,7 @@ export function AppShell({ children }: AppShellProps) {
     return () => {
       window.removeEventListener("sanket:domain-switched", syncActiveDomain);
     };
-  }, []);
+  }, [officerMode]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -71,16 +115,39 @@ export function AppShell({ children }: AppShellProps) {
       <SplashScreen />
       <AmbientBackdrop />
 
+      {demoServer && (
+        <div
+          role="note"
+          data-testid="demo-banner"
+          style={{
+            position: "relative",
+            zIndex: 31,
+            padding: "6px 16px",
+            textAlign: "center",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
+            backgroundColor: "var(--accent-primary)",
+            color: "var(--accent-primary-contrast)",
+          }}
+        >
+          डेमो सर्वर: यहाँ का सारा डेटा काल्पनिक है, असली शिकायत के लिए 1076 पर कॉल करें। · Demo server with
+          synthetic data. For a real complaint call 1076.
+        </div>
+      )}
+
       {/* Clean Stone Editorial Navbar (matching mockup) */}
       <header className="sanket-header" data-scrolled={scrolled}>
         <div className="sanket-header-inner">
-          <Link to="/" aria-label="SANKET Home">
+          <Link to={officerMode ? "/about" : "/"} aria-label="SANKET Home">
             <SanketLogo size="sm" />
           </Link>
 
-          <nav className="sanket-desktop-nav" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = pathname.startsWith(item.href);
+          <nav
+            className="sanket-desktop-nav"
+            aria-label={officerMode ? "Officer navigation" : "Citizen navigation"}
+          >
+            {navItems.map((item) => {
+              const isActive = isActivePath(pathname, item.href);
 
               return (
                 <Link
@@ -128,29 +195,38 @@ export function AppShell({ children }: AppShellProps) {
           </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Link
-              to="/admin/domain"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "7px 14px",
-                borderRadius: "var(--radius-pill)",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
-                fontSize: "0.8125rem",
-                fontWeight: 500,
-                color: "var(--text-secondary)",
-                fontFamily: "var(--font-mono)",
-              }}
-              title="Active routing domain configuration"
-            >
-              {activeDomainLabel}
-            </Link>
+            {officerMode && (
+              <Link
+                to="/admin/domain"
+                className="sanket-hide-narrow"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "7px 14px",
+                  borderRadius: "var(--radius-pill)",
+                  border: "1px solid var(--border-subtle)",
+                  backgroundColor: "var(--bg-elevated)",
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
+                  color: "var(--text-secondary)",
+                  fontFamily: "var(--font-mono)",
+                }}
+                title="Active routing domain configuration"
+              >
+                {activeDomainLabel}
+              </Link>
+            )}
 
-            <Link to="/intake" style={{ display: "inline-flex" }}>
-              <Button size="sm">Submit Grievance</Button>
-            </Link>
+            {officerMode ? (
+              <Link to="/" className="sanket-hide-narrow" style={{ display: "inline-flex" }}>
+                <Button size="sm" variant="secondary">Citizen site</Button>
+              </Link>
+            ) : (
+              <Link to="/intake" style={{ display: "inline-flex" }} data-testid="header-file">
+                <Button size="sm">शिकायत करें</Button>
+              </Link>
+            )}
 
             <Button
               variant="secondary"
@@ -160,7 +236,7 @@ export function AppShell({ children }: AppShellProps) {
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen((prev) => !prev)}
             >
-              {drawerOpen ? "Close" : "Menu"}
+              {drawerOpen ? "बंद · Close" : "मेनू · Menu"}
             </Button>
           </div>
         </div>
@@ -170,11 +246,13 @@ export function AppShell({ children }: AppShellProps) {
           data-open={drawerOpen}
           aria-label="Mobile navigation"
         >
-          {[{ href: "/", label: "Overview" }, ...NAV_ITEMS].map((item) => {
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+          {[
+            ...navItems,
+            officerMode
+              ? { href: "/", label: "← नागरिक साइट · Citizen site" }
+              : { href: "/dashboard", label: "अधिकारी · Officer console →" },
+          ].map((item) => {
+            const isActive = isActivePath(pathname, item.href);
 
             return (
               <Link
@@ -233,50 +311,52 @@ export function AppShell({ children }: AppShellProps) {
                   maxWidth: 320,
                 }}
               >
-                Smart Automated Navigation of Knowledge, Escalation &amp;
-                Triage — built for Uttar Pradesh public grievance operations.
+                {officerMode
+                  ? "Smart Automated Navigation of Knowledge, Escalation & Triage — built for Uttar Pradesh public grievance operations."
+                  : "उत्तर प्रदेश जनसुनवाई: आपकी शिकायत सही विभाग तक, और आपकी पुष्टि तक खुली। · Your complaint reaches the right office and stays open until you confirm."}
               </div>
             </div>
 
-            <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "0.75rem",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "var(--text-muted)",
-                }}
-              >
-                Workspaces
-              </div>
-              <Link to="/intake">Multimodal Citizen Intake</Link>
-              <Link to="/dashboard">Officer Triage Queue</Link>
-              <Link to="/heatmap">75-District UP Heatmap</Link>
-              <Link to="/briefing">Hindi Daily Briefing</Link>
-            </div>
-
-            <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "0.75rem",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "var(--text-muted)",
-                }}
-              >
-                Governance
-              </div>
-              <Link to="/eval">Evaluation Scorecard</Link>
-              <Link to="/admin/domain">Zero-Code Domain Adapter</Link>
-              <span style={{ color: "var(--text-muted)" }}>
-                Pre-LLM PII Redaction • Append-Only Audit
-              </span>
-              <span style={{ color: "var(--text-muted)" }}>
-                No Auto-Closure • Officer Override Always Active
-              </span>
-            </div>
+            {officerMode ? (
+              <>
+                <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
+                  <div style={footerHeading}>Workspaces</div>
+                  <Link to="/dashboard">Officer Triage Queue</Link>
+                  <Link to="/heatmap">75-District UP Heatmap</Link>
+                  <Link to="/briefing">Hindi Daily Briefing</Link>
+                  <Link to="/poster">QR posters for offices and CSCs</Link>
+                </div>
+                <div style={{ display: "grid", gap: 8, fontSize: "0.8125rem" }}>
+                  <div style={footerHeading}>Governance</div>
+                  <Link to="/eval">Evaluation Scorecard</Link>
+                  <Link to="/admin/domain">Zero-Code Domain Adapter</Link>
+                  <span style={{ color: "var(--text-muted)" }}>
+                    Pre-LLM PII Redaction • Append-Only Audit
+                  </span>
+                  <span style={{ color: "var(--text-muted)" }}>
+                    No Auto-Closure • Officer Override Always Active
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ display: "grid", gap: 8, fontSize: "0.875rem" }}>
+                  <div style={footerHeading}>मदद · Help</div>
+                  <a href="tel:1076">📞 जनसुनवाई हेल्पलाइन 1076</a>
+                  <a href="tel:112">🚨 आपात स्थिति · Emergency 112</a>
+                  <Link to="/sahayak">🗣️ सहायक से पूछें · Ask Sahayak</Link>
+                </div>
+                <div style={{ display: "grid", gap: 8, fontSize: "0.875rem" }}>
+                  <div style={footerHeading}>नागरिक · Citizens</div>
+                  <Link to="/intake">शिकायत दर्ज करें · File a complaint</Link>
+                  <Link to="/track">स्थिति देखें · Track</Link>
+                  <Link to="/privacy">गोपनीयता सूचना · Privacy notice</Link>
+                  <Link to="/dashboard" style={{ color: "var(--text-muted)" }}>
+                    अधिकारी लॉगिन · Officer console
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </footer>
       </div>

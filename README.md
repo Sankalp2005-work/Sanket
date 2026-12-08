@@ -111,15 +111,17 @@ copy backend\.env.example backend\.env      # optional: paste a Groq key into LL
 npm start                                    # venv, deps, Postgres, migrations, demo seed, API :8001, web :3000
 ```
 
-Open <http://localhost:3000>. Other commands:
+Open <http://localhost:3000>. The home page is the citizen's front door (Hindi first: file,
+track, ask Sahayak, call 1076); **अधिकारी · Officer console** in the menu or footer leads to
+the officer workspace, and `/about` explains how SANKET works. Other commands:
 
 | Command | What it does |
 |---|---|
 | `npm start -- --seed` | Reset and re-seed the demo dataset (1,500 complaints, honest offline eval run) |
-| `npm test` | Bootstrap everything, then run the backend test suite (186 tests) |
+| `npm test` | Bootstrap everything, then run the backend test suite (245 tests) |
 | `cd backend; python -m scripts.stress_eval` | Adversarial stress report (no DB needed) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/api_check.py` | 102-check end-to-end run against the live API, including OTP, WhatsApp, the phone line, filing by phone/WhatsApp/CSC and the loop watchdog (re-seed afterwards) |
-| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 32-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
+| `cd backend; .venv/Scripts/python ../scripts/e2e/ui_check.py` | 38-check UI run in headless Edge, with screenshots in a temp folder (re-seed afterwards) |
 | `cd backend; .venv/Scripts/python ../scripts/e2e/provider_check.py` | Live check of the real providers in `backend/.env`: LLM, Whisper on real speech, vision, then the full pipeline |
 | `$env:SANKET_WEB_PORT=3100; npm start` | Serve the UI on another port when 3000 is taken |
 | `$env:SANKET_API_RELOAD=1; npm start` | Development: restart the API automatically when backend code changes |
@@ -145,7 +147,8 @@ outbox, so the full flow works with no account: codes and messages appear on the
 page (`/demo/whatsapp`). To use a real phone, add Meta's free WhatsApp test number, an optional
 Twilio trial number and a free `cloudflared` tunnel, as described in
 [`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md). No registration with
-DLT or a telecom operator is needed for the demo.
+DLT or a telecom operator is needed for the demo. Citizens without WhatsApp can ask for the
+code by SMS; in production that needs a DLT-registered OTP template (`SMS_TEMPLATE_OTP`).
 
 > [!WARNING]
 > Never commit `.env` files, and never put provider API keys in `frontend/`.
@@ -162,7 +165,10 @@ SANKET_DOMAIN=sanket.example.in docker compose -f docker-compose.prod.yml --prof
 
 With `APP_ENV=production` the API refuses to start with demo settings, a missing encryption
 key or open officer routes. Officers enter a shared access key once; citizens never need one.
-CI builds both images and smoke-tests the production stack on every push. Full guide:
+CI builds both images and smoke-tests the production stack on every push. For a public
+demo with synthetic data use `APP_ENV=demo SEED_DEMO=true` (same hardening, simulators on,
+a "demo data" banner on every page). The site installs as an app on Android (PWA) and
+officers can print QR posters (`/poster`) that open the complaint form for a district. Full guide:
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Documentation

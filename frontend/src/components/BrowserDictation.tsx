@@ -137,7 +137,7 @@ export function BrowserDictation({
         aria-label="Dictated complaint"
         value={value.text}
         disabled={disabled}
-        placeholder="Your words will appear here as you speak."
+        placeholder="आप जो बोलेंगे, वह यहाँ लिखा दिखेगा · Your words appear here as you speak"
         onChange={(e) =>
           onChange({ text: e.target.value, confidence: value.confidence, edited: true })
         }
