@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { FilingContact } from "../lib/api";
 
 interface Props {
@@ -65,7 +66,10 @@ export default function FilingContactFields({ value, onChange, disabled }: Props
           <span>
             मैं सहमत हूँ कि इस नंबर पर शिकायत की रसीद और अपडेट भेजे जाएँ। नंबर एन्क्रिप्ट करके रखा जाता
             है, अधिकारियों को केवल आख़िरी 4 अंक दिखते हैं। · I agree to get the receipt and updates on
-            this number. It is stored encrypted; officers see only the last 4 digits.
+            this number. It is stored encrypted; officers see only the last 4 digits.{" "}
+            <Link to="/privacy" target="_blank" rel="noreferrer" data-testid="privacy-link">
+              पूरी सूचना · Full privacy notice
+            </Link>
           </span>
         </label>
       )}

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, CitizenChannels } from "@/components";
 import {
   ApiError,
+  eraseMyNumber,
   getCitizenToken,
   submitCitizenFeedback,
   trackTicket,
@@ -270,7 +271,86 @@ function TrackDetails({ data, onUpdated }: { data: TrackResponse; onUpdated: (d:
           </span>
         </section>
       ) : null}
+
+      <MyNumberSection ticketId={data.ticket_id} verified={verified} onErased={() => setVerified(false)} />
     </>
+  );
+}
+
+/** DPDP right to erasure: a verified citizen deletes their number from every complaint. */
+function MyNumberSection({
+  ticketId,
+  verified,
+  onErased,
+}: {
+  ticketId: string;
+  verified: boolean;
+  onErased: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const erase = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await eraseMyNumber(ticketId);
+      setDone(r.erased);
+      setConfirming(false);
+      onErased();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not delete the number");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section style={{ ...card, gap: 8 }} aria-label="Your mobile number" data-testid="my-number">
+      <span style={label}>आपका नंबर · Your number</span>
+      {done !== null ? (
+        <span style={{ fontSize: "0.875rem" }} data-testid="number-erased">
+          आपका नंबर मिटा दिया गया ({done})। अब इस नंबर पर कोई संदेश या कॉल नहीं आएगी। · Your number was deleted
+          ({done}). You will get no more messages or calls on it.
+        </span>
+      ) : verified ? (
+        confirming ? (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: "0.875rem" }}>
+              पक्का? इसके बाद अपडेट और पुष्टि की कॉल नहीं आएगी। · Sure? You will stop getting updates and the
+              confirmation call.
+            </span>
+            <Button variant="destructive" onClick={erase} disabled={busy} data-testid="erase-confirm">
+              हाँ, मिटाएँ · Yes, delete
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>
+              रहने दें · Keep it
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <Button variant="secondary" onClick={() => setConfirming(true)} data-testid="erase-number">
+              🗑 मेरा नंबर हटाएँ · Delete my number
+            </Button>
+          </div>
+        )
+      ) : (
+        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+          नंबर हटाने के लिए ऊपर OTP से पुष्टि करें, या WhatsApp पर DELETE भेजें। · To delete your number, verify
+          it with the one-time code above, or send DELETE on WhatsApp.
+        </span>
+      )}
+      {error && (
+        <span role="alert" style={{ fontSize: "0.8125rem", color: "var(--status-reopened)" }}>
+          {error}
+        </span>
+      )}
+      <Link to="/privacy" style={{ fontSize: "0.8125rem" }}>
+        गोपनीयता सूचना · Privacy notice
+      </Link>
+    </section>
   );
 }
 

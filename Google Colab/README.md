@@ -2,6 +2,12 @@
 
 This folder provides a **Google Drive–backed Google Colab deployment** for **SANKET**. All open-source AI models and dataset updates are downloaded **once into your Google Drive** (`MyDrive/SANKET_Models/` and `MyDrive/SANKET_Datasets/`), and every Colab session mounts Drive and loads the models directly from Drive—eliminating repeated 13+ GB downloads when Colab restarts.
 
+> **Tested with the SANKET backend on 8 Dec 2026 (CPU-only session, trycloudflare tunnel):**
+> - Embeddings (`/v1/embeddings`, BGE-M3) work and SANKET uses them for duplicate matching (`EMBEDDING_API_URL`).
+> - Chat returned text unrelated to the prompt. The notebook now keeps `lm_head` out of int8 quantization, the likely cause; re-run and test before pointing `LLM_BASE_URL` here.
+> - Speech-to-text and TTS returned HTTP 500. The server now returns the error type and message in the 500 body.
+> - The tunnel URL changes each time the notebook restarts; update `backend/.env`. See `docs/INDIA_STACK.md`.
+
 ---
 
 ## 1. Contents of This Folder

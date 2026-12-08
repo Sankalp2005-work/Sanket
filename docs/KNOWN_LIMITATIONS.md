@@ -70,9 +70,16 @@ Honest technical gaps, from Phases 0–19 and the enhancement rounds of 7 Dec 20
    - Phone registration relies on Twilio's hi-IN speech recognition. It is untested on real Awadhi/Bhojpuri calls; the read-back and keypad confirmation guard against bad transcripts, and a complaint with no keypad confirmation is filed but flagged for the officer.
    - A caller-ID match verifies a number typed in at filing. Caller ID can be spoofed; production should add an OTP or a callback for actions beyond confirming a fix.
    - Escalation levels (L2 district nodal officer, L3 DM's office, L4 state monitoring cell) are labels in the audit trail and messages. There is no officer hierarchy or real assignment behind them yet; IGRS integration would map them to its levels.
-   - The watchdog runs on demand unless `LOOP_SWEEP_INTERVAL_MINUTES` is set; with several API workers only one should run it. Reminder calls need Twilio; without it they appear in the developer outbox. There is no SMS fallback for numbers without WhatsApp, so such citizens get voice calls only.
+   - The watchdog runs on demand unless `LOOP_SWEEP_INTERVAL_MINUTES` is set; with several API workers only one should run it. Reminder calls need Twilio; without it they appear in the developer outbox. Phone, CSC and web filers also get SMS (DLT templates via MSG91); without MSG91 keys the SMS appear in the developer outbox only (see item 17).
    - `simulate_days` (demo mode only) pretends time has passed for the sweep and the loop-health view; audit entries still carry the real time.
    - In demo mode the browser phone simulator (`X-Sanket-Simulator: 1`) skips the Twilio signature check, like the WhatsApp simulator. Keep `DEMO_OUTBOX=false` in any shared deployment.
+
+17. **India stack and the Colab AI server (added 2026-12-08, see `docs/INDIA_STACK.md`):**
+   - Bhashini, Sarvam and MSG91 are tested only with mocked HTTP; no live keys were available. The Bhashini pipeline ID is MeitY's public one and may need changing. SMS will not be delivered until the sender header and the three templates are DLT-registered.
+   - Officer translation and Indian-language speech-to-text need a Bhashini or Sarvam key; without one the translate button says it is not set up, and speech uses Whisper.
+   - DPDP: notice, consent version, withdrawal, erasure and retention are implemented. Not done: a Data Protection Impact Assessment, processor agreements, a breach-notification runbook. Groq processes redacted text in the United States.
+   - The Colab AI server (CPU) serves BGE-M3 embeddings for duplicate matching (~7 s per call; tunnel URL changes on every restart; on failure SANKET uses its offline embedder and never mixes the two models' vectors). Its chat model returned unusable output and its speech-to-text and TTS returned HTTP 500 on 8 Dec 2026, so Groq stays the chat, speech and vision provider.
+   - With hosted BGE-M3, the 0.78 duplicate threshold was checked on a handful of examples only (same complaint across scripts 0.71–0.81). Some cross-script duplicates will not merge; re-tune on real data.
 
 13. **Running on a free LLM tier (added 2026-12-08, measured with Groq):**
    - Limits seen on the demo key: 8,000 tokens/minute and 1,000 requests/day for `openai/gpt-oss-120b` (the 20b model has its own 8,000 tokens/minute). One classification is about 1,500 tokens, one Sahayak turn about 1,000.

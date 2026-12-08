@@ -17,8 +17,15 @@ for _name in (
     "INDIC_ASR_API_URL",
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",
+    # India stack: Bhashini / Sarvam / MSG91 stay off unless a test stubs them.
+    "BHASHINI_USER_ID",
+    "BHASHINI_ULCA_API_KEY",
+    "SARVAM_API_KEY",
+    "MSG91_AUTH_KEY",
 ):
     os.environ[_name] = ""
+os.environ["SMS_PROVIDER"] = "off"
+os.environ["INDIC_PROVIDER"] = "auto"
 
 # Channels: no real WhatsApp/Twilio calls, notifications sent inline, OTP off unless a test
 # turns it on, developer outbox on so tests can read the messages SANKET "sent".

@@ -8,7 +8,7 @@ from PIL import Image
 from app.api.intake import get_asr_dependency, get_vision_dependency
 from app.core.db import get_session_factory
 from app.main import app
-from app.models import Department, DomainConfig, Grievance
+from app.models import Department, DomainConfig, DuplicateCluster, DuplicateClusterMember, Grievance
 from app.services.canonicaliser import canonicalise_grievance
 from app.services.domain_loader import activate_domain_config
 from scripts.seed_demo import reset_and_seed_demo
@@ -71,6 +71,17 @@ def test_full_e2e_demo_volume_and_failure_modes():
     assert summary["grievances"] == 1500
     assert summary["ward12_cluster_members"] == 47
     assert summary["gold_cases"] == 150
+    with session_factory() as session:
+        # The seeded master must be the earliest member, as the deduplicator elects it,
+        # so a live duplicate joins this cluster instead of starting a second one.
+        ward12 = session.query(DuplicateCluster).filter(DuplicateCluster.member_count == 47).one()
+        member_times = [
+            g.created_at
+            for g in session.query(Grievance)
+            .join(DuplicateClusterMember, DuplicateClusterMember.grievance_id == Grievance.id)
+            .filter(DuplicateClusterMember.cluster_id == ward12.id)
+        ]
+        assert session.get(Grievance, ward12.master_grievance_id).created_at == min(member_times)
 
     # 1. Text intake -> PII redaction -> canonicalise -> route -> override -> audit
     r_text = client.post(

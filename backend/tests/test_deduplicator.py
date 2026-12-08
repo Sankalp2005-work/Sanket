@@ -140,3 +140,49 @@ def test_seed_duplicate_demo_clusters_ward12_handpump_and_api_returns_it():
     member_tickets = {m["ticket_id"] for m in detail["members"]}
     assert "SANKET-DUP-LKO-001" in member_tickets
     assert "SANKET-DUP-VNS-001" not in member_tickets
+
+
+class _FixedEmbedder:
+    """Returns the same unit vector for every text, labelled as a given model."""
+
+    def __init__(self, model_name: str) -> None:
+        self.model_name = model_name
+
+    def embed(self, text: str) -> list[float]:
+        vec = [0.0] * 1024
+        vec[7] = 1.0
+        return vec
+
+
+def test_vectors_from_different_embedding_models_never_cluster_together():
+    """A hosted BGE-M3 vector and a local-fallback vector share no space: do not compare them."""
+    session_factory = get_session_factory()
+    with session_factory() as session:
+        dept = session.query(Department).filter(Department.code == "UPPCL_POWER").first()
+        dist = session.query(District).filter(District.name == "Chitrakoot").first()
+        ward = (uuid.uuid4().int % 8000) + 1000
+        a = _create_classified_grievance(
+            session, dept_id=dept.id, district_id=dist.id, category="Transformer Burnout",
+            text=f"Ward {ward} transformer burnt, no power.",
+        )
+        b = _create_classified_grievance(
+            session, dept_id=dept.id, district_id=dist.id, category="Transformer Burnout",
+            text=f"Ward {ward} transformer burnt, no power since yesterday.",
+        )
+        model_a = f"model-a-{uuid.uuid4().hex[:6]}"
+        model_b = f"model-b-{uuid.uuid4().hex[:6]}"
+        assert embed_and_deduplicate(a.id, session, embedder=_FixedEmbedder(model_a)) is None
+        # Identical vector, different model: must not merge.
+        assert embed_and_deduplicate(b.id, session, embedder=_FixedEmbedder(model_b)) is None
+        # Same model: identical vectors do merge.
+        assert embed_and_deduplicate(b.id, session, embedder=_FixedEmbedder(model_a)) is not None
+
+
+def test_hosted_embedder_labels_fallback_vectors_with_the_fallback_model():
+    from app.services.embedder import HostedBGEM3Embedder, LocalMultilingualCivicEmbedder, used_model_name
+
+    down = HostedBGEM3Embedder(api_url="http://127.0.0.1:9/v1/embeddings", api_key="", timeout_seconds=0.5)
+    vec = down.embed("Ward 12 handpump kharab")
+    assert len(vec) == 1024
+    assert used_model_name(down) == LocalMultilingualCivicEmbedder.model_name
+    assert used_model_name(LocalMultilingualCivicEmbedder()) == LocalMultilingualCivicEmbedder.model_name

@@ -26,6 +26,7 @@ import {
   type GrievanceDetail,
 } from "@/lib/api";
 import { displayDistrict } from "@/lib/districts";
+import TranslateComplaint from "@/components/TranslateComplaint";
 
 export default function GrievanceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -242,6 +243,7 @@ export default function GrievanceDetailPage() {
             >
               {detail.raw_text_redacted}
             </div>
+            <TranslateComplaint grievanceId={detail.id} />
 
             <div
               style={{

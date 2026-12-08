@@ -163,6 +163,7 @@ DLT or a telecom operator is needed for the demo.
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | What to build next, in order, with effort and dependencies |
 | [`docs/END_TO_END_LOOPS.md`](docs/END_TO_END_LOOPS.md) | Every citizen type and channel, the 16 loops and how each closes, competitors and USP, UP integration path, 6-minute pitch |
 | [`docs/DEMO_SETUP_WHATSAPP_PHONE.md`](docs/DEMO_SETUP_WHATSAPP_PHONE.md) | Free demo setup: Meta WhatsApp test number, Twilio trial line, tunnel; what is protected and how |
+| [`docs/INDIA_STACK.md`](docs/INDIA_STACK.md) | India set-up: Bhashini / Sarvam, SMS under TRAI's DLT rules, DPDP Act mapping, IST, Indian phone providers, where the AI runs, Colab AI server status |
 | [`docs/PLAN_PHONE_MESSAGING_INDIA.md`](docs/PLAN_PHONE_MESSAGING_INDIA.md) | Plan for the phone line, OTP, WhatsApp/SMS updates, AI queue and retraining, with Indian regulatory requirements |
 
 ### Submission package

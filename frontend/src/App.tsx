@@ -11,6 +11,7 @@ import EvalPage from "./app/eval/page";
 import HeatmapPage from "./app/heatmap/page";
 import IntakePage from "./app/intake/page";
 import LoopHealthPage from "./app/loops/page";
+import PrivacyNoticePage from "./app/privacy/page";
 import SahayakPage from "./app/sahayak/page";
 import HomePage from "./app/page";
 import TrackPage from "./app/track/page";
@@ -43,6 +44,7 @@ function AnimatedRoutes() {
           <Route path="/demo/whatsapp" element={<WhatsAppDemoPage />} />
           <Route path="/loops" element={<LoopHealthPage />} />
           <Route path="/demo/phone" element={<PhoneDemoPage />} />
+          <Route path="/privacy" element={<PrivacyNoticePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>

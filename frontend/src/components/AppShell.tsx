@@ -23,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/sahayak", label: "Sahayak 24×7" },
   { href: "/demo/whatsapp", label: "WhatsApp" },
   { href: "/demo/phone", label: "Phone" },
+  { href: "/privacy", label: "Privacy" },
   { href: "/admin/domain", label: "Domain" },
 ];
 

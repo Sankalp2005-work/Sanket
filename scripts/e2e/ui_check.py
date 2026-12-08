@@ -206,6 +206,9 @@ async def main():
             await p.goto(f"/dashboard/{gid}")
             ok = await p.wait_text("Close the loop", 12)
             check("ticket detail shows Close the loop panel", ok)
+            await p.click_text("Translate to English")
+            ok = await p.wait_text("Translation is not set up", 10) or await p.wait_text("machine translation", 5)
+            check("officer translate button: translation or a clear 'not set up' note", ok)
             ta = 'textarea[placeholder^="उदा."]'
             await p.type_into(ta, "Your complaint has been resolved")
             ok = await p.wait_text("Needs a better reply", 10)
@@ -257,6 +260,8 @@ async def main():
             ok = await p.wait_text("बंद", 10) and await p.wait_text("पुष्टि के बाद शिकायत बंद", 5)
             await asyncio.sleep(0.4); await p.shot("13_track_closed")
             check("citizen confirms → closed", ok)
+            ok = await p.wait_text("Your number", 5) and await p.wait_text("Privacy notice", 5)
+            check("track page: 'your number' section with delete option / privacy link", ok)
 
             await p.goto(f"/dashboard/{gid}")
             ok = await p.wait_text("Closed after the citizen confirmed the fix", 12)
@@ -330,6 +335,13 @@ async def main():
             ok = ok and await p.wait_text("Phone call (IVR)", 10)
             await asyncio.sleep(0.4); await p.shot("18_loop_health")
             check("loop health page: sweep runs, phone channel listed", ok)
+
+            # DPDP notice: itemised, bilingual, with the right to delete.
+            await p.goto("/privacy")
+            ok = await p.wait_text("Privacy notice", 10) and await p.wait_text("Digital Personal Data Protection Act", 10)
+            ok = ok and await p.wait_text("Delete your number", 5)
+            await asyncio.sleep(0.4); await p.shot("19_privacy_notice")
+            check("privacy notice page: DPDP Act, itemised, delete-your-number right", ok)
 
             await p.goto("/track/SANKET-2026-ZZZZZZ")
             check("unknown ticket message", await p.wait_text("कोई शिकायत नहीं मिली", 10))

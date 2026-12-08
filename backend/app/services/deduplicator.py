@@ -13,7 +13,7 @@ from app.models import (
     Grievance,
     GrievanceEmbedding,
 )
-from app.services.embedder import EmbedderClient, get_embedder
+from app.services.embedder import EmbedderClient, get_embedder, used_model_name
 
 
 def _cosine_similarity(vec_a: np.ndarray, vec_b: np.ndarray) -> float:
@@ -57,6 +57,7 @@ def embed_and_deduplicate(
     client = embedder or get_embedder()
     text_for_embedding = (summary_text or "").strip() or grievance.raw_text_redacted
     vec_list = np.asarray(client.embed(text_for_embedding), dtype=np.float32).tolist()
+    model_name = used_model_name(client)
 
     existing_emb = db.execute(
         select(GrievanceEmbedding).where(GrievanceEmbedding.grievance_id == grievance.id)
@@ -65,12 +66,12 @@ def embed_and_deduplicate(
         existing_emb = GrievanceEmbedding(
             grievance_id=grievance.id,
             embedding=vec_list,
-            model_name=client.model_name,
+            model_name=model_name,
         )
         db.add(existing_emb)
     else:
         existing_emb.embedding = vec_list
-        existing_emb.model_name = client.model_name
+        existing_emb.model_name = model_name
     db.flush()
 
     # Do not cluster cross-district or unassigned department/district grievances
@@ -86,6 +87,8 @@ def embed_and_deduplicate(
             Grievance.department_id == grievance.department_id,
             Grievance.district_id == grievance.district_id,
             Grievance.created_at >= cutoff,
+            # Vectors from different models live in unrelated spaces: compare like with like.
+            GrievanceEmbedding.model_name == model_name,
         )
         .order_by(Grievance.created_at.asc(), Grievance.id.asc())
     ).all()
@@ -191,7 +194,7 @@ def embed_and_deduplicate(
                 grievance_id=grievance.id,
                 action="cluster_merged",
                 actor="ai",
-                model_version=client.model_name,
+                model_version=model_name,
                 confidence_at_action=quality_score,
                 reason=(
                     f"Grouped into duplicate cluster #{cluster.id} "

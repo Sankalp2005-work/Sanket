@@ -1179,3 +1179,70 @@ export async function simulatePhoneStep(path: string, form: Record<string, strin
   }
   return response.text();
 }
+
+// ---------------------------------------------------------------- India stack: DPDP notice, erasure, translation
+
+export interface PrivacyNoticeItem {
+  data_hi: string;
+  data_en: string;
+  purpose_hi: string;
+  purpose_en: string;
+  kept_hi: string;
+  kept_en: string;
+  how_hi: string;
+  how_en: string;
+}
+
+export interface PrivacyNotice {
+  version: string;
+  data_fiduciary: string;
+  contact: string;
+  items: PrivacyNoticeItem[];
+  processors_en: string;
+  rights_hi: string[];
+  rights_en: string[];
+  law: string;
+}
+
+export interface IndiaStatus {
+  provider: string;
+  helpline_number: string;
+  timezone: string;
+  notice_version: string;
+  sms: { provider: string };
+  [key: string]: unknown;
+}
+
+/** The itemised, bilingual DPDP notice shown before a citizen gives a number. */
+export function fetchPrivacyNotice(): Promise<PrivacyNotice> {
+  return apiRequest<PrivacyNotice>("/privacy/notice");
+}
+
+export function fetchIndiaStatus(): Promise<IndiaStatus> {
+  return apiRequest<IndiaStatus>("/india/status");
+}
+
+/** Delete the citizen's verified number everywhere (needs the OTP token for this ticket). */
+export async function eraseMyNumber(ticketId: string): Promise<{ erased: number }> {
+  const result = await apiRequest<{ erased: number }>(
+    `/track/${encodeURIComponent(ticketId.trim())}/erase-number`,
+    { method: "POST", headers: citizenTokenHeader(ticketId) }
+  );
+  sessionStorage.removeItem(tokenKey(ticketId));
+  return result;
+}
+
+export interface TranslationResponse {
+  text: string;
+  provider: string;
+  source: string;
+  target: string;
+}
+
+/** Officer view: translate the redacted complaint text (Bhashini or Sarvam; 503 if neither is set up). */
+export function translateGrievance(grievanceId: number, target: "en" | "hi" = "en"): Promise<TranslationResponse> {
+  return apiRequest<TranslationResponse>(`/grievances/${grievanceId}/translate`, {
+    method: "POST",
+    body: JSON.stringify({ target }),
+  });
+}

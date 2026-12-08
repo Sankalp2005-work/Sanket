@@ -132,10 +132,21 @@ class HostedBGEM3Embedder:
         self.model_name = model_name
         self.timeout_seconds = timeout_seconds
         self._fallback = LocalMultilingualCivicEmbedder()
+        # Which model produced the last vector. On a failed call the vector comes from the
+        # local fallback, and must not be stored or compared as a BGE-M3 vector.
+        self.last_model_name = model_name
 
     def embed(self, text: str) -> list[float]:
-        if not self.api_url:
+        vec = self._embed_hosted(text)
+        if vec is None:
+            self.last_model_name = self._fallback.model_name
             return self._fallback.embed(text)
+        self.last_model_name = self.model_name
+        return vec
+
+    def _embed_hosted(self, text: str) -> Optional[list[float]]:
+        if not self.api_url:
+            return None
         headers = {"Content-Type": "application/json"}
         if is_configured_key(self.api_key):
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -150,10 +161,15 @@ class HostedBGEM3Embedder:
                 data = resp.json()
             raw_vec = data["data"][0]["embedding"]
             if len(raw_vec) != EMBEDDING_DIM:
-                return self._fallback.embed(text)
+                return None
             return _normalize([float(x) for x in raw_vec])
         except Exception:
-            return self._fallback.embed(text)
+            return None
+
+
+def used_model_name(client: EmbedderClient) -> str:
+    """The model that produced the client's most recent vector."""
+    return getattr(client, "last_model_name", None) or client.model_name
 
 
 def get_embedder() -> EmbedderClient:
@@ -164,5 +180,6 @@ def get_embedder() -> EmbedderClient:
             api_url=settings.embedding_api_url,
             api_key=first_configured_key(settings.embedding_api_key, settings.llm_api_key),
             model_name=settings.embedding_model,
+            timeout_seconds=settings.embedding_timeout_seconds,
         )
     return LocalMultilingualCivicEmbedder()

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     embedding_api_url: str = ""
     embedding_api_key: str = ""
     embedding_model: str = "BAAI/bge-m3"
+    # A CPU-only BGE-M3 (e.g. the Colab notebook without a GPU) takes ~7 s per call.
+    embedding_timeout_seconds: float = 20.0
     asr_api_key: str = ""
     asr_api_url: str = "https://api.openai.com/v1/audio/transcriptions"
     asr_model: str = "whisper-large-v3"

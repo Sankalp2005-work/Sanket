@@ -42,7 +42,7 @@ from app.services.domain_loader import (
     activate_domain_config,
     seed_default_domain_configs,
 )
-from app.services.embedder import LocalMultilingualCivicEmbedder
+from app.services.embedder import get_embedder, used_model_name
 from app.services.eval_harness import load_gold_cases_from_jsonl, run_evaluation_harness
 from app.services.llm_client import LLMCallError
 from app.services.resolution_integrity import assess_resolution
@@ -357,11 +357,13 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     # 3. Seed 47 Ward 12 broken handpump duplicates in Lucknow (last 24h) -> cluster + spike
     jal = dept_by_code["JAL_NIGAM"]
     lko = dist_by_name["Lucknow"]
-    embedder = LocalMultilingualCivicEmbedder()
+    # The configured embedder (hosted BGE-M3 when set), so live filings can join this cluster.
+    embedder = get_embedder()
     cluster_vec = np.asarray(
         embedder.embed("Ward 12 handpump broken and dirty water in Lucknow for 3 months."),
         dtype=np.float32,
     ).tolist()
+    cluster_model = used_model_name(embedder)
 
     cluster_grievances: list[Grievance] = []
     for idx in range(1, WARD12_CLUSTER_SIZE + 1):
@@ -477,7 +479,9 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
     session.flush()
 
     # 5. Create Master DuplicateCluster (47 members) + embeddings + confidences + audit_log
-    master_g = cluster_grievances[0]
+    # The deduplicator elects the earliest-filed member as master; match it, or the first live
+    # duplicate would start a second Ward 12 cluster and leave this one without members.
+    master_g = min(cluster_grievances, key=lambda c: (c.created_at, c.id))
     master_cluster = DuplicateCluster(
         master_grievance_id=master_g.id,
         department_id=jal.id,
@@ -494,7 +498,7 @@ def reset_and_seed_demo(session: Session) -> dict[str, int]:
             GrievanceEmbedding(
                 grievance_id=cg.id,
                 embedding=cluster_vec,
-                model_name=embedder.model_name,
+                model_name=cluster_model,
             )
         )
         session.add(

@@ -196,6 +196,7 @@ browser checks pass.
 | 6 | **Loop health** page: overdue, escalated by level, awaiting the citizen, callback list, by channel | `GET /ops/loop-health`, `/loops` | Screenshot: `docs/screenshots/14_loop_health.jpg` |
 | + | **Phone simulator** in the browser for the demo, through the real IVR webhooks | `/demo/phone` | Screenshot: `docs/screenshots/13_phone_line_simulator.jpg` |
 | + | **Helpline lookup** by ticket or phone code in the officer queue; escalation level on the citizen's track page | `GET /grievances?ticket=`, dashboard, `/track` | |
+| + | **India stack:** Bhashini / Sarvam speech and translation (officer "Translate to English"), Hindi SMS from DLT templates for phone/CSC/web filers, DPDP notice at `/privacy`, "Delete my number", 90-day erasure, IST everywhere | `services/indic_stack.py`, `services/sms.py`, `api/india.py` | Set-up and what is verified: `docs/INDIA_STACK.md`. Screenshot: `docs/screenshots/15_privacy_notice.jpg` |
 
 **Still open:** L14 (ask every member of a duplicate cluster), L15 (officer asks the citizen a
 question), automatic retraining from overrides, SMS for numbers with neither WhatsApp nor a

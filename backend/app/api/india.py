@@ -69,7 +69,8 @@ def privacy_notice() -> dict:
             },
         ],
         "processors_en": (
-            "Text AI (Groq or an Indian provider) and translation (Bhashini / Sarvam) receive only the redacted text; "
+            "Text AI (Groq or an Indian provider), the duplicate-matching model (BGE-M3, self-hosted) and "
+            "translation (Bhashini / Sarvam) receive only the redacted text; "
             "speech-to-text receives the audio to transcribe it. Messages go through WhatsApp (Meta), a DLT-registered "
             "SMS gateway and a voice-call provider. Nothing is sold or used for advertising."
         ),
