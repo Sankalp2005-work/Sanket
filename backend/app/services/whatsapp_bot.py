@@ -45,6 +45,8 @@ _lock = threading.Lock()
 # The channel of the message being answered: "whatsapp" or "sms".
 _channel: contextvars.ContextVar[str] = contextvars.ContextVar("bot_channel", default="whatsapp")
 CHANNEL_NAMES = {"whatsapp": "WhatsApp", "sms": "SMS"}
+# Set while handling a transcribed voice note: the ASR confidence (None for typed text).
+_voice: contextvars.ContextVar[Optional[float]] = contextvars.ContextVar("bot_voice", default=None)
 
 STOP_WORDS = {"stop", "unsubscribe", "बंद", "बंद करें", "रोकें"}
 # DPDP Act: the citizen can have their number deleted, not just muted.
@@ -172,10 +174,12 @@ def _start_draft(db: Session, sess: dict, text: str) -> str:
     lead = ""
     if safety_signals(text):
         lead = f"⚠️ {SAFETY_ADVICE_HI}\n{SAFETY_ADVICE_EN}\n\n"
+    spoken = _voice.get()
+    voice = {"spoken": True, "confidence": spoken} if spoken is not None else {}
     if not registration.mentions_place(db, text):
-        sess["draft"] = {"text": text[:2000], "stage": "place"}
+        sess["draft"] = {"text": text[:2000], "stage": "place", **voice}
         return lead + ASK_PLACE
-    sess["draft"] = {"text": text[:2000], "stage": "confirm"}
+    sess["draft"] = {"text": text[:2000], "stage": "confirm", **voice}
     return lead + _confirm_text(text)
 
 
@@ -191,7 +195,8 @@ def _draft_reply(db: Session, phone: str, sess: dict, text: str, low: str) -> st
     if low in YES_WORDS:
         sess.pop("draft", None)
         reg = registration.register_complaint(
-            db, text=draft["text"], channel=_channel.get(), phone=phone, phone_verified=True, opt_in=True
+            db, text=draft["text"], channel=_channel.get(), phone=phone, phone_verified=True, opt_in=True,
+            spoken=bool(draft.get("spoken")), transcription_confidence=draft.get("confidence"),
         )
         sess.update(ticket=reg.grievance.ticket_id, awaiting_reason=False, history=[])
         return registration.receipt_text(reg.grievance.ticket_id, reg.phone_code, reg.safety, verified=True)
@@ -305,26 +310,70 @@ def _reply_text(db: Session, phone: str, text: str) -> str:
     return turn.reply
 
 
+VOICE_NOT_HEARD = (
+    "🎙️ आपका वॉइस संदेश साफ़ सुनाई नहीं दिया। कृपया शांत जगह से फिर बोलकर भेजें, या लिखकर भेजें।\n"
+    "We could not hear your voice note clearly. Please send it again from a quiet place, or type it."
+)
+
+
+def _heard(text: str) -> str:
+    return (f"🎙️ आपने कहा: \"{text[:300]}\"\n"
+            "(गलत सुना हो तो दोबारा बोलें या लिखें · Wrong? say it again or type it)\n\n")
+
+
+def _voice_yes_no(db: Session, phone: str, text: str) -> Optional[str]:
+    """A short spoken "हाँ जी, हो गया" / "नहीं" counts as 1 / 2 where a yes or no is expected:
+    confirming a drafted complaint, or confirming a reported fix."""
+    from app.services.resolution_call import understand
+
+    if len(text.split()) > 6:
+        return None
+    sess = _session(phone)
+    draft = sess.get("draft")
+    expects = bool(draft and draft.get("stage") == "confirm")
+    if not expects and not draft and not sess.get("awaiting_reason"):
+        grievance = _verified_ticket(db, phone, sess)
+        expects = grievance is not None and grievance.status == GrievanceStatusEnum.resolved
+    verdict = understand("", text) if expects else None
+    return {"yes": "1", "no": "2"}.get(verdict or "")
+
+
 def handle_message(
-    db: Session, raw_phone: str, text: Optional[str], kind: str = "text", channel: str = "whatsapp"
+    db: Session, raw_phone: str, text: Optional[str], kind: str = "text", channel: str = "whatsapp",
+    voice_confidence: Optional[float] = None,
 ) -> Optional[str]:
-    """Answer one inbound WhatsApp message (or SMS) and send the reply. Returns the reply text."""
+    """Answer one inbound WhatsApp message (or SMS) and send the reply. Returns the reply text.
+
+    ``kind="voice"``: ``text`` is the transcript of a voice note (``voice_confidence`` from ASR);
+    ``kind="audio"``: a voice note that could not be transcribed.
+    """
     try:
         phone = contact_vault.normalise_indian_mobile(raw_phone)
     except contact_vault.InvalidPhoneError:
         logger.info("Ignoring a %s message from a non-Indian number", channel)
         return None
     marker = _channel.set(channel)
+    spoken = kind == "voice" and bool((text or "").strip())
+    voice_marker = _voice.set((voice_confidence if voice_confidence is not None else 0.0) if spoken else None)
     try:
         thread = contact_vault.phone_hash(phone)[:16]
-        label = "[SMS] " if channel == "sms" else ""
+        label = "[SMS] " if channel == "sms" else "🎙️ " if spoken else ""
         messaging.record("in", thread, contact_vault.mask(phone), label + (text or f"[{kind}]"), channel, "received")
-        if kind != "text" or not (text or "").strip():
-            reply = ("कृपया अपना सवाल लिखकर भेजें। बोलकर बात करने के लिए SANKET सहायक हेल्पलाइन पर कॉल करें।\n"
-                     "Please type your message; to talk, call the SANKET Sahayak line.")
+        if kind == "audio" or (kind == "voice" and not spoken):
+            reply = VOICE_NOT_HEARD
+        elif spoken and voice_confidence is not None and voice_confidence < voice_min_confidence():
+            reply = _heard(text.strip()) + VOICE_NOT_HEARD
+        elif kind not in {"text", "voice"} or not (text or "").strip():
+            reply = ("कृपया अपना सवाल लिखकर या बोलकर (वॉइस संदेश) भेजें, या SANKET सहायक हेल्पलाइन पर कॉल करें।\n"
+                     "Please type your message or send a voice note, or call the SANKET Sahayak line.")
         else:
             try:
-                reply = _reply_text(db, phone, text.strip()[:1000])
+                said = text.strip()[:1000]
+                if spoken:
+                    said = _voice_yes_no(db, phone, said) or said
+                reply = _reply_text(db, phone, said)
+                if spoken and text.strip()[:200] not in reply:
+                    reply = _heard(text.strip()) + reply
             except Exception:  # noqa: BLE001 — always answer the citizen
                 logger.exception("%s handler failed", channel)
                 db.rollback()
@@ -337,7 +386,14 @@ def handle_message(
             messaging.send_text(phone, reply)
         return reply
     finally:
+        _voice.reset(voice_marker)
         _channel.reset(marker)
+
+
+def voice_min_confidence() -> float:
+    from app.services.voice_note import MIN_CONFIDENCE
+
+    return MIN_CONFIDENCE
 
 
 def reset_sessions() -> None:

@@ -358,3 +358,37 @@ def test_prompt_injection_is_fenced_and_forces_human_review():
     # The complaint could not close its own fence: tag characters were neutralised.
     sent = stub.calls[0][-1]["content"]
     assert sent.count("</complaint>") == 1 and "‹/complaint›" in sent
+
+
+class _OfficerActsDuringCall(StubLLMClient):
+    """The LLM is slow; meanwhile an officer resolves the ticket from another session."""
+
+    def __init__(self, grievance_id: int, responses: list[str]) -> None:
+        super().__init__(responses, model_version="slow-llm-v1")
+        self.grievance_id = grievance_id
+
+    def complete(self, messages: list[dict[str, str]]) -> str:
+        with get_session_factory()() as other:
+            g = other.get(Grievance, self.grievance_id)
+            g.status = GrievanceStatusEnum.resolved
+            other.commit()
+        return super().complete(messages)
+
+
+def test_late_ai_result_never_overwrites_an_officers_action():
+    """Background triage must back off if an officer acted while the LLM was thinking."""
+    answer = json.dumps({
+        "department": "JAL_NIGAM", "category": "Water Supply", "subcategory": "Handpump Repair",
+        "district": "Lucknow", "block": "Chinhat", "summary": "Handpump in Chinhat broken.",
+        "field_confidence": {"department": 0.95, "category": 0.95, "district": 0.95, "block": 0.9},
+    })
+    with get_session_factory()() as session:
+        grievance = _insert_redacted_grievance(session, "Chinhat Lucknow mein handpump kharab hai")
+        stub = _OfficerActsDuringCall(grievance.id, [answer])
+        assert canonicalise_grievance(grievance.id, session, llm_client=stub) is False
+        session.expire_all()
+        g = session.get(Grievance, grievance.id)
+        assert g.status == GrievanceStatusEnum.resolved
+        assert g.department_id is None  # the AI's late department was not written either
+        actions = [a.action for a in session.query(AuditLog).filter(AuditLog.grievance_id == g.id)]
+        assert "triage_superseded" in actions and "routed" not in actions

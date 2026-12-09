@@ -529,10 +529,54 @@ export function setOfficerKey(key: string | null): void {
   }
 }
 
+// ----------------------------------------------------------------------------- cold starts
+// A free cloud server (Render) sleeps when idle and needs up to a minute to wake. Reads are
+// retried through that window and the page shows "server is waking up"; writes are never
+// retried (they might have gone through), so the site wakes the server as soon as it opens.
+export const SERVER_WAKING_EVENT = "sanket:server-waking";
+export const SERVER_AWAKE_EVENT = "sanket:server-awake";
+const WAKE_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 15000, 15000];
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+let waking = false;
+
+function setWaking(next: boolean) {
+  if (waking === next || typeof window === "undefined") return;
+  waking = next;
+  window.dispatchEvent(new CustomEvent(next ? SERVER_WAKING_EVENT : SERVER_AWAKE_EVENT));
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Fire-and-forget ping so a sleeping server starts waking while the visitor reads the page. */
+export function wakeServer(): void {
+  void fetch(`${API_BASE_URL}/health/live`, { cache: "no-store" }).catch(() => {});
+}
+
+async function fetchWithWake(url: string, init: RequestInit): Promise<Response> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const retryable = method === "GET" || method === "HEAD";
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const response = await fetch(url, init);
+      if (!retryable || !RETRYABLE_STATUS.has(response.status) || attempt >= WAKE_RETRY_DELAYS_MS.length) {
+        setWaking(false);
+        return response;
+      }
+    } catch (error) {
+      if (!retryable || attempt >= WAKE_RETRY_DELAYS_MS.length) {
+        setWaking(false);
+        throw error;
+      }
+    }
+    setWaking(true);
+    await sleep(WAKE_RETRY_DELAYS_MS[attempt]);
+  }
+}
+
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const officerKey = getOfficerKey();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchWithWake(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
@@ -1187,6 +1231,27 @@ export function fetchOutbox(phone?: string): Promise<{ whatsapp_live: boolean; i
   return apiRequest(`/dev/outbox${q}`);
 }
 
+/** Demo mode: send a WhatsApp voice note recorded in the browser (transcribed by the server's ASR). */
+export async function simulateVoiceNote(
+  phone: string,
+  audio: Blob,
+): Promise<{ reply: string | null; transcript: string | null; confidence: number | null; items: OutboxItem[] }> {
+  const form = new FormData();
+  form.append("phone", phone);
+  form.append("audio", audio, audio.type.includes("ogg") ? "voice-note.ogg" : "voice-note.webm");
+  const response = await fetch(`${API_BASE_URL}/dev/whatsapp/voice`, { method: "POST", body: form, cache: "no-store" });
+  if (!response.ok) {
+    let detail = `Voice note failed (HTTP ${response.status})`;
+    try {
+      detail = (await response.json()).detail ?? detail;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return response.json();
+}
+
 export function simulateWhatsApp(phone: string, text: string): Promise<{ reply: string | null; items: OutboxItem[] }> {
   return apiRequest(`/dev/whatsapp/simulate`, { method: "POST", body: JSON.stringify({ phone, text }) });
 }
@@ -1215,6 +1280,19 @@ export function fetchLinkedPhone(): Promise<LinkedPhoneStatus> {
 
 export function clearOutbox(): Promise<{ cleared: boolean }> {
   return apiRequest(`/dev/outbox`, { method: "DELETE" });
+}
+
+/** Demo mode: is SANKET's verification call (placed when an officer resolves) ringing this number? */
+export function fetchRingingCall(phone: string): Promise<{ ringing: boolean; ticket_id?: string; path?: string }> {
+  return apiRequest(`/dev/verification-call?phone=${encodeURIComponent(phone)}`);
+}
+
+/** Demo mode: pick up (or decline) the ringing verification call; returns the IVR path to run. */
+export function answerRingingCall(
+  phone: string,
+  decline = false,
+): Promise<{ ticket_id: string; path: string; declined: boolean }> {
+  return apiRequest(`/dev/verification-call/answer`, { method: "POST", body: JSON.stringify({ phone, decline }) });
 }
 
 /** Demo mode: ask Twilio (trial) to ring this number and run the Sahayak phone line. */
@@ -1386,4 +1464,52 @@ export function translateGrievance(grievanceId: number, target: "en" | "hi" = "e
 /** Officer lookup by public ticket number (case-insensitive). */
 export function fetchGrievanceByTicketId(ticketId: string): Promise<GrievanceDetail> {
   return apiRequest<GrievanceDetail>(`/grievances/by-ticket/${encodeURIComponent(ticketId.trim())}`);
+}
+
+// ----------------------------------------------------------------------------- officer sign-in
+export interface SignInOptions {
+  password_login: boolean;
+  key_login: boolean;
+  sign_in_required: boolean;
+  /** Demo servers only: the built-in demo officer, shown on the sign-in screen. */
+  demo_account: { email: string; password: string; name: string } | null;
+}
+
+export interface OfficerSession {
+  token: string;
+  expires_at: number;
+  officer: string;
+  email: string;
+  demo: boolean;
+}
+
+export function fetchSignInOptions(): Promise<SignInOptions> {
+  return apiRequest<SignInOptions>("/auth/options");
+}
+
+/** Email + password sign-in; the session token is then sent like the officer key. */
+export async function officerLogin(email: string, password: string): Promise<OfficerSession> {
+  const session = await apiRequest<OfficerSession>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim(), password }),
+  });
+  setOfficerKey(session.token);
+  return session;
+}
+
+// ----------------------------------------------------------------------------- public numbers
+export interface PublicStats {
+  total: number;
+  last_30_days: number;
+  closed_with_citizen_confirmation: number;
+  awaiting_citizen_confirmation: number;
+  reopened_by_citizen: number;
+  routed_share: number;
+  districts: number;
+  departments: number;
+  as_of: string;
+}
+
+export function fetchPublicStats(): Promise<PublicStats> {
+  return apiRequest<PublicStats>("/public/stats");
 }

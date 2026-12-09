@@ -1,0 +1,143 @@
+/* Officer sign-in dialog (OfficerKeyDialog.tsx). */
+.officer-signin {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(23, 62, 52, 0.55), rgba(10, 18, 15, 0.78) 70%);
+  backdrop-filter: blur(6px);
+  animation: officer-signin-fade 220ms ease-out;
+}
+
+.officer-signin__card {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 28px 24px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.55);
+  animation: officer-signin-rise 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.officer-signin__brand {
+  position: relative;
+  justify-self: center;
+  width: 44px;
+  height: 44px;
+}
+.officer-signin__brand img { position: relative; z-index: 1; border-radius: 12px; }
+.officer-signin__rings,
+.officer-signin__rings::after {
+  position: absolute;
+  inset: -6px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 177, 107, 0.7);
+  animation: officer-signin-ring 2.4s ease-out infinite;
+  content: "";
+}
+.officer-signin__rings::after { inset: -1.5px; animation-delay: 1.2s; }
+
+.officer-signin h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.25rem;
+}
+.officer-signin__lead {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.officer-signin__field { display: grid; gap: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.officer-signin__field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+.officer-signin__field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.officer-signin__password { position: relative; display: block; }
+.officer-signin__password input { padding-right: 72px; }
+.officer-signin__password button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.officer-signin__error { min-height: 1.1em; margin: 0; color: var(--error-text); font-size: 0.8125rem; }
+
+.officer-signin__demo {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  font-size: 0.8125rem;
+}
+.officer-signin__demo strong { grid-column: 1 / -1; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-primary); }
+.officer-signin__demo code { grid-column: 1; font-family: var(--font-mono, monospace); word-break: break-all; }
+.officer-signin__demo button {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.officer-signin__footer { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.officer-signin__link {
+  min-height: 36px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.officer-signin__note { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+
+@keyframes officer-signin-fade { from { opacity: 0; } }
+@keyframes officer-signin-rise { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+@keyframes officer-signin-ring {
+  from { transform: scale(0.9); opacity: 0.9; }
+  to { transform: scale(1.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .officer-signin, .officer-signin__card, .officer-signin__rings, .officer-signin__rings::after { animation: none; }
+}

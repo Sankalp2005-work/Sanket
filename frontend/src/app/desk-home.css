@@ -23,14 +23,6 @@
   font-size: clamp(.875rem, 1.32vw, 1.19rem);
 }
 
-.approved-desk .desk-home .hero-art {
-  min-height: clamp(16rem, 27vw, 25rem);
-}
-
-.approved-desk .desk-home .hero-art > img {
-  border-top-left-radius: clamp(4rem, 10vw, 9rem);
-}
-
 .approved-desk .desk-home .hero-actions {
   gap: clamp(.85rem, 2.3vw, 1.7rem);
   margin-top: 1.2rem;
@@ -484,7 +476,6 @@
 
 @media (max-width: 760px) {
   .approved-desk .desk-home .hero-grid { width: 91%; }
-  .approved-desk .desk-home .hero-art { min-height: 0; }
   .approved-desk .desk-home .intro-copy { font-size: 1rem; }
   .approved-desk .desk-postcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .approved-desk .desk-postcard-art { aspect-ratio: 1.5; }

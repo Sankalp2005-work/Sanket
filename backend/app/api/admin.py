@@ -69,7 +69,7 @@ def create_domain_config(
         parsed = parse_and_validate_domain_yaml(payload.yaml_content)
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Invalid domain YAML configuration: {exc}",
         ) from exc
 
@@ -109,7 +109,7 @@ def activate_domain_endpoint(
         ) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Domain activation aborted — invalid YAML: {exc}",
         ) from exc
     return _to_summary(activated)

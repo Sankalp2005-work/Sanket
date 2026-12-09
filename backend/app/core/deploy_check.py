@@ -64,8 +64,21 @@ def check(s: Settings) -> DeployReport:
             err("CONTACT_ENCRYPTION_KEY is not a valid Fernet key (32 url-safe base64 bytes).")
     officer_key = s.officer_access_key.strip()
     named = [item.strip().partition(":") for item in s.officer_access_keys.split(",") if item.strip()]
-    if not officer_key and not named:
-        demo_ok("OFFICER_ACCESS_KEY is empty: anyone could override, resolve and read complaints.")
+    from app.core.officer_auth import parse_accounts
+
+    officer_accounts, account_problems = parse_accounts(s.officer_accounts)
+    if not officer_key and not named and not officer_accounts:
+        demo_ok("OFFICER_ACCESS_KEY is empty (and no OFFICER_ACCOUNTS): anyone could override, "
+                "resolve and read complaints.")
+    for problem in account_problems:
+        err(problem)
+    plain = [a.email for a in officer_accounts if not a.hashed]
+    if plain:
+        demo_ok("OFFICER_ACCOUNTS has plain-text passwords for " + ", ".join(plain)
+                + ": store hashes made with python -m scripts.hash_officer_password.")
+    if demo and not officer_accounts and s.demo_officer_email.strip() and s.demo_officer_password:
+        warn(f"Demo officer sign-in is on ({s.demo_officer_email.strip()}); "
+             "set OFFICER_ACCOUNTS to replace it.")
     elif officer_key and len(officer_key) < 24:
         err("OFFICER_ACCESS_KEY is shorter than 24 characters.")
     for name, sep, value in named:
@@ -95,6 +108,12 @@ def check(s: Settings) -> DeployReport:
             err("Twilio is configured but TWILIO_VALIDATE_SIGNATURE=false: forged calls would be accepted.")
         if not s.public_base_url.startswith("https://"):
             err("PUBLIC_BASE_URL must be the public https URL of the API (needed for Twilio signatures).")
+    if s.intake_callback_enabled:
+        from app.services.intake_callback import ready
+
+        if not ready(s):
+            err("INTAKE_CALLBACK_ENABLED needs signed Twilio credentials, a non-Indian Voice caller ID, "
+                "a public HTTPS API base and valid pilot recipients for a non-production deployment.")
     if is_configured_key(s.whatsapp_token):
         if not is_configured_key(s.whatsapp_app_secret):
             err("WhatsApp is configured but WHATSAPP_APP_SECRET is empty: forged webhook calls would be accepted.")

@@ -28,6 +28,7 @@ os.environ["SMS_PROVIDER"] = "off"
 # Officer routes open and no production start-up check, unless a test sets them.
 os.environ["OFFICER_ACCESS_KEY"] = ""
 os.environ["OFFICER_ACCESS_KEYS"] = ""
+os.environ["OFFICER_ACCOUNTS"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["APP_ENV"] = "development"
 os.environ["EVAL_RUN_COOLDOWN_SECONDS"] = "0"
@@ -45,6 +46,9 @@ os.environ["CITIZEN_OTP_REQUIRED"] = "false"
 os.environ["TWILIO_VALIDATE_SIGNATURE"] = "false"
 os.environ["INTAKE_CALLBACK_ENABLED"] = "false"
 os.environ["INTAKE_CALLBACK_ALLOWED_NUMBERS"] = ""
+# Verification call after "resolved": off so other tests see their own last message;
+# tests/test_resolution_call.py turns it on.
+os.environ["RESOLUTION_CALL_ENABLED"] = "false"
 
 from app.core.config import get_settings  # noqa: E402
 

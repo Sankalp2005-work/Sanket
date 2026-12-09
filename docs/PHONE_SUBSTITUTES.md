@@ -116,7 +116,10 @@ the laptop during a demo. It has no API, so it cannot replace httpSMS.
 
 - **Consent:** the citizen starts every conversation (an SMS or a missed call), so replies and
   call-backs answer the citizen. SANKET never cold-calls. Twilio's India guidelines treat
-  calls without consent as unsolicited commercial communication.
+  calls without consent as unsolicited commercial communication. The one call SANKET starts
+  itself, the **verification call** after an officer marks a complaint resolved, goes only to
+  the number that asked for updates on that complaint, once per resolution, with fixed words
+  (`RESOLUTION_CALL_ENABLED`, `app/services/resolution_call.py`).
 - **No voice OTP to India:** Twilio does not allow voice OTP/2FA to India. SANKET sends codes by
   WhatsApp or SMS only.
 - **Person-to-person SMS is for pilots:** SMS from a personal SIM is fine for a demo or a small

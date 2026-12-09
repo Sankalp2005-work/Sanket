@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -12,7 +13,7 @@ from fastapi import (
     UploadFile,
     status,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -34,6 +35,7 @@ from app.services.vision_tagger import (
 )
 
 router = APIRouter(prefix="/grievances", tags=["intake"])
+logger = logging.getLogger(__name__)
 
 MAX_MEDIA_BYTES = 10 * 1024 * 1024  # 10 MB hackathon limit
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".ogg", ".webm", ".m4a"}
@@ -132,15 +134,15 @@ def _filing_contact(
     """Validate the optional mobile number sent with a multipart (photo/audio) filing."""
     if raw_phone is None or not raw_phone.strip():
         if callback_consent:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter a mobile number to request a filing call.")
+            raise HTTPException(422, "Enter a mobile number to request a filing call.")
         return None
     try:
         phone = normalise_indian_mobile(raw_phone)
     except InvalidPhoneError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     if not consent:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             "Tick the consent box to get the receipt and updates on this number.",
         )
     return phone
@@ -170,16 +172,22 @@ def _attach_contact(
         return response
     channel = "csc" if assisted else "intake"
     contact = contact_vault.link_contact(db, grievance, phone, channel=channel, verified=False, opt_in=True)
+    masked = contact.phone_masked
     if callback_consent:
-        response.callback_status = intake_callback.enqueue(db, contact, phone)
+        try:
+            response.callback_status = intake_callback.enqueue(db, contact, phone)
+        except SQLAlchemyError:
+            db.rollback()
+            response.callback_status = "unavailable"
+            logger.warning("Could not queue filing callback for grievance %s", response.grievance_id)
     reg = registration.Registered(
         grievance=grievance,
         phone_code=response.phone_code,
         safety=bool(response.safety_alert),
-        linked_masked=contact.phone_masked,
+        linked_masked=masked,
     )
     registration.send_receipt(phone, reg, verified=False, channel=channel)
-    response.contact_linked = contact.phone_masked
+    response.contact_linked = masked
     return response
 
 
@@ -232,14 +240,14 @@ async def _submit_voice_grievance_impl(
     ext = Path(audio.filename or "").suffix.lower()
     if ext not in ALLOWED_AUDIO_EXTENSIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Unsupported audio format '{ext}'. Allowed: {sorted(ALLOWED_AUDIO_EXTENSIONS)}",
         )
 
     audio_bytes = await audio.read()
     if not audio_bytes:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Uploaded audio file is empty.",
         )
     if len(audio_bytes) > MAX_MEDIA_BYTES:
@@ -379,14 +387,14 @@ async def _submit_photo_grievance_impl(
     ext = Path(photo.filename or "").suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Unsupported image format '{ext}'. Allowed: {sorted(ALLOWED_IMAGE_EXTENSIONS)}",
         )
 
     image_bytes = await photo.read()
     if not image_bytes:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Uploaded image file is empty.",
         )
     if len(image_bytes) > MAX_MEDIA_BYTES:
@@ -398,7 +406,7 @@ async def _submit_photo_grievance_impl(
     trimmed_caption = caption.strip()
     if len(trimmed_caption) > 1000:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Optional caption must not exceed 1000 characters.",
         )
 
@@ -411,7 +419,7 @@ async def _submit_photo_grievance_impl(
         )
     except InvalidImageError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=str(exc),
         ) from exc
     except VisionCallError as exc:

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon, type IconName } from "@/components/Icon";
 import { useLocale } from "@/lib/locale";
 import { ComplaintJourney } from "./ComplaintJourney";
+import { HeroJourney } from "./HeroJourney";
 import { HomeWalkthroughs } from "./HomeWalkthroughs";
 import "./desk-home.css";
 
@@ -86,12 +87,7 @@ export default function HomePage() {
               <Link className="guide-link" to="#journey"><Icon name="book" />{t("कैसे काम करता है", "How it works")}</Link>
             </div>
           </div>
-          <figure className="hero-art">
-            <img src="/desk/lucknow.jpg" srcSet="/desk/lucknow-768.webp 768w, /desk/lucknow-1280.webp 1280w"
-              sizes="(max-width: 640px) 91vw, (max-width: 1440px) 45vw, 650px" width={1536} height={1024} fetchPriority="high"
-              alt={t("लखनऊ के रूमी दरवाज़े का चित्र", "Illustration of Lucknow’s Rumi Darwaza beside the river")} />
-            <figcaption><Icon name="pin" />{t("लखनऊ, उत्तर प्रदेश", "Lucknow, Uttar Pradesh")}</figcaption>
-          </figure>
+          <HeroJourney />
         </div>
       </section>
 

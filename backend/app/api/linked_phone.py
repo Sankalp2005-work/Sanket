@@ -89,7 +89,7 @@ def _thread(phone: str) -> str:
     try:
         return contact_vault.phone_hash(contact_vault.normalise_indian_mobile(phone))[:16]
     except contact_vault.InvalidPhoneError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/dev/sms/simulate")

@@ -45,18 +45,18 @@ function lerpHex(hexA: string, hexB: string, t: number): string {
 
 /**
  * Continuous choropleth ramp from warm neutral grey (0 / low complaints)
- * to deep dark cherry red (high complaints).
+ * through saffron to deep terracotta (high complaints), the site palette.
  */
 export function getGreyToCherryColor(count: number, maxCount: number): string {
   if (count <= 0 || maxCount <= 0) {
-    return "#DFDBD2";
+    return "#E3E7DA";
   }
   const ratio = Math.max(0, Math.min(1, count / maxCount));
   const stops: Array<[number, string]> = [
-    [0.0, "#D6CBC8"],
-    [0.35, "#BC7D87"],
-    [0.68, "#932D44"],
-    [1.0, "#6E0D25"],
+    [0.0, "#EADFC4"],
+    [0.35, "#F0B477"],
+    [0.68, "#C9602D"],
+    [1.0, "#7A2E12"],
   ];
   for (let i = 0; i < stops.length - 1; i++) {
     const [t0, c0] = stops[i];
@@ -66,7 +66,7 @@ export function getGreyToCherryColor(count: number, maxCount: number): string {
       return lerpHex(c0, c1, localT);
     }
   }
-  return "#6E0D25";
+  return "#7A2E12";
 }
 
 export function DistrictMap({
@@ -126,7 +126,7 @@ export function DistrictMap({
 
     const maxCount = Math.max(1, ...data.districts.map((d) => d.total_count));
     const borderColor = readToken("--border-strong", "#9c9488");
-    const activeBorder = readToken("--accent-primary", "#6e0d25");
+    const activeBorder = readToken("--accent-primary", "#ad461f");
     const hoverBorder = readToken("--text-primary", "#171415");
 
     const byName = new Map<string, DistrictHeatmapItem>(
@@ -255,7 +255,7 @@ export function DistrictMap({
               borderRadius: "var(--radius-pill)",
               border: "1px solid var(--border-subtle)",
               background:
-                "linear-gradient(90deg, #DFDBD2 0%, #BC7D87 40%, #932D44 72%, #6E0D25 100%)",
+                "linear-gradient(90deg, #E3E7DA 0%, #F0B477 40%, #C9602D 72%, #7A2E12 100%)",
             }}
           />
           <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}>

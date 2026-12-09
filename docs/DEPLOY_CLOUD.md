@@ -179,7 +179,11 @@ backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py check   # tests ever
 backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py all     # check → db → render → vercel → wire → verify
 ```
 
-The script creates `officer_access_key.txt` (the officer sign-in key) and
+Officers sign in with **sanket.officer.demo@gmail.com / Sanket@1076** (the built-in demo officer,
+shown on the sign-in screen). For your own accounts put an `env_OFFICER_ACCOUNTS.txt` with lines
+from `python -m scripts.hash_officer_password`; that replaces the demo officer.
+
+The script creates `officer_access_key.txt` (the fallback access key) and
 `contact_encryption_key.txt` (back it up: it decrypts stored phone numbers) in the same folder,
 and remembers the service and URLs in `state.json`. Use this folder again for future deploys.
 This route links a standalone Vercel project named `sanket` from inside `frontend`, with its

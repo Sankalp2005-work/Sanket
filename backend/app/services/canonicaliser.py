@@ -27,7 +27,7 @@ from app.services.geo_gazetteer import DistrictMatch, detect_district
 from app.services.injection_guard import GUARD_VERSION, cap_confidences, scan_for_injection
 from app.services.json_reply import parse_json_reply
 from app.services.llm_client import LLMCallError, LLMClient, get_llm_client
-from app.services.router import route_grievance
+from app.services.router import TRIAGE_STARTED, discard_superseded, route_grievance, superseded
 from app.services.sentinel import (
     SENTINEL_VERSION,
     VETO_MIN_CONFIDENCE,
@@ -305,6 +305,9 @@ def _canonicalise_with_sentinel(
     )
     if injection.suspected:
         db.add(_injection_audit(grievance.id, injection, gated))
+    if superseded(db, grievance):
+        discard_superseded(db, grievance.id, SENTINEL_VERSION)
+        return False
     db.commit()
     route_grievance(grievance_id=grievance.id, db=db)
     embed_and_deduplicate(grievance_id=grievance.id, db=db)
@@ -435,6 +438,20 @@ def canonicalise_grievance(
     domain: Optional[str] = None,
     sentinel_fallback: bool = True,
 ) -> bool:
+    started = db.info.setdefault(TRIAGE_STARTED, {})
+    try:
+        return _canonicalise_grievance(grievance_id, db, llm_client, domain, sentinel_fallback)
+    finally:
+        started.pop(grievance_id, None)
+
+
+def _canonicalise_grievance(
+    grievance_id: int,
+    db: Session,
+    llm_client: Optional[LLMClient] = None,
+    domain: Optional[str] = None,
+    sentinel_fallback: bool = True,
+) -> bool:
     """Canonicalise a redacted grievance via LLM with 1 retry and honest abstention.
 
     - LLM answers: its decision is dual-key verified by the offline Sentinel (if the
@@ -448,6 +465,8 @@ def canonicalise_grievance(
     grievance = db.get(Grievance, grievance_id)
     if grievance is None:
         return False
+    # Remember the status triage started from: if an officer acts meanwhile, the AI backs off.
+    db.info.setdefault(TRIAGE_STARTED, {})[grievance.id] = grievance.status
 
     # A citizen is waiting for the ticket: on a provider rate limit, wait once briefly and then let
     # the offline Sentinel decide behind the same gate, instead of leaving the ticket pending.
@@ -536,6 +555,9 @@ def canonicalise_grievance(
             if hand_over:
                 db.commit()
                 return _canonicalise_with_sentinel(grievance, db, taxonomy)
+            if superseded(db, grievance):
+                discard_superseded(db, grievance.id, getattr(client, "model_version", "unknown"))
+                return False
             grievance.status = GrievanceStatusEnum.abstained
             db.commit()
             return False
@@ -636,6 +658,9 @@ def canonicalise_grievance(
             )
         if injection.suspected:
             db.add(_injection_audit(grievance.id, injection, adjusted))
+        if superseded(db, grievance):
+            discard_superseded(db, grievance.id, getattr(client, "model_version", "unknown"))
+            return False
         db.commit()
         route_grievance(grievance_id=grievance.id, db=db)
         embed_and_deduplicate(
@@ -645,6 +670,9 @@ def canonicalise_grievance(
         )
         return True
 
+    if superseded(db, grievance):
+        discard_superseded(db, grievance.id, getattr(client, "model_version", "unknown"))
+        return False
     grievance.status = GrievanceStatusEnum.abstained
     db.add(
         AuditLog(

@@ -167,8 +167,8 @@ Scan the QR code on a SANKET poster at a panchayat building, ward office or scho
 
 ## 13. अधिकारियों के लिए · For officers
 
-अधिकारी कार्यक्षेत्र में प्रवेश के लिए विभाग से मिली अधिकारी कुंजी चाहिए। हर कार्रवाई आपके नाम से ऑडिट में दर्ज होती है।
-The officer workspace needs the officer key issued by your department. Every action is recorded in the audit log under your name.
+अधिकारी कार्यक्षेत्र में विभाग से मिले ईमेल और पासवर्ड से साइन इन करें (प्रदर्शन सर्वर पर: sanket.officer.demo@gmail.com / Sanket@1076)। हर कार्रवाई आपके नाम से ऑडिट में दर्ज होती है।
+Sign in to the officer workspace with the email and password your department gave you (on the demo server: sanket.officer.demo@gmail.com / Sanket@1076). Every action is recorded in the audit log under your name.
 
 1. **शिकायत सूची / Queue:** "अधिकारी समीक्षा वाली शिकायतें पहले दिखाएँ" चालू रखें। विभाग, ज़िला, स्थिति या तात्कालिकता से फ़िल्टर करें। · Keep "Show review cases first" on. Filter by department, district, status or urgency.
 2. **शिकायत खोलें / Open a complaint:** देखें कि AI ने कौन-सा विभाग सुझाया, क्यों, कितने भरोसे से, और दूसरी कुंजी (Sentinel) क्या कहती है। · See the suggested department, the reason, the confidence, and what the second key (Sentinel) says.

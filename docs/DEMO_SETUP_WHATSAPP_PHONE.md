@@ -100,12 +100,12 @@ The WhatsApp page shows each message's delivery status and Meta's error in plain
 
 ---
 
-## 3. Phone line: Twilio trial (about 10 minutes)
+## 3. Phone line and automatic filing call
 
-1. Sign up at <https://www.twilio.com/try-twilio>. Verify your own mobile number when asked: a trial account can only call verified numbers.
-2. In the console, get a trial phone number. Indian numbers need regulatory documents; the free US number is fine.
-3. Copy **Account SID** and **Auth Token** from the console home page.
-4. Under **Phone Numbers → Active numbers → your number → Voice Configuration**, set *A call comes in* to **Webhook**: `https://<your tunnel>/voice/twilio/incoming` (HTTP POST).
+1. Use the owner's existing Twilio account and verify the demo recipient in the Console. Confirm that the account's current trial or credit permits outbound calls to that recipient and supports your own TwiML webhook. Some trials restrict Voice API calls to Twilio's sample URLs or the account's sign-up country. [Twilio Voice trials](https://www.twilio.com/docs/usage/trials/try-out-voice)
+2. Use a Voice-enabled non-Indian Twilio number for calls to Indian mobiles. Confirm that India is enabled under Voice Geographic Permissions. [Twilio India voice guidelines](https://static1.twilio.com/en-us/guidelines/in/voice)
+3. Save the **Account SID** and **Auth Token** in the private environment settings. Run `python -m alembic upgrade head` to apply migration `0010_intake_callback`.
+4. Use the API's public HTTPS base, including any `/api` prefix. Under **Phone Numbers → Active numbers → Voice Configuration**, set *A call comes in* to `<PUBLIC_BASE_URL>/voice/twilio/incoming` as an HTTP POST. Outbound filing calls set their own webhook and status URLs.
 
 `backend/.env`:
 
@@ -115,18 +115,26 @@ TWILIO_AUTH_TOKEN=<auth token>
 TWILIO_FROM_NUMBER=+1...        # the trial number
 TWILIO_VALIDATE_SIGNATURE=true  # reject calls to the webhook that are not from Twilio
 PUBLIC_BASE_URL=https://<your tunnel>
+INTAKE_CALLBACK_ENABLED=true
+INTAKE_CALLBACK_ALLOWED_NUMBERS=<one verified pilot recipient, in E.164 format>
 ```
 
-**Try it without paying for an international call.** On the WhatsApp page, enter your verified number and click **Call me**. Twilio rings you on trial credit. Press any key after the trial notice, and Sahayak greets you in Hindi.
+**Demo from the citizen form.** Enter the pilot mobile number in `/intake` and select the receipt and one-call consent boxes. Submit one synthetic complaint. The receipt shows the call state as soon as the service starts dialing. On the handset, dismiss any trial notice, answer the SANKET prompt, and press **1** to confirm. The app updates the receipt to **Verified**, the call reads the keypad ticket code, and the citizen can ask a spoken question. An unanswered call or a carrier's `completed` event alone leaves the number unverified.
+
+Run the pilot with just the approved recipient in `INTAKE_CALLBACK_ALLOWED_NUMBERS`. The worker makes one dispatch per ticket and allows one request per number every 15 minutes. The officer-only **Call me** button remains a separate demo path. If the provider cannot confirm that the request was accepted, keep the ticket and use its tracking page. The worker waits for a signed status event without retrying the outgoing call.
 
 - If that number is linked to a complaint (via WhatsApp `START` or the web code), Sahayak knows it from caller ID.
 - Otherwise it asks for the **phone code**: the ticket number as digits only. It is shown on the receipt and the track page.
 
 Then ask by voice, e.g. "मेरी शिकायत कब तक ठीक होगी?". Say "धन्यवाद" to end. Speech recognition and the Hindi voice (Amazon Polly *Aditi*) come from Twilio; the answers come from SANKET Sahayak.
 
-Dialling the US trial number directly from an Indian mobile also works, but your operator charges it as an international call.
+The owner's carrier may charge for dialing an international number. For basic phones with an Indian SIM, the separate linked-phone channel receives SMS and missed calls through httpSMS. [Linked-phone setup](PHONE_SUBSTITUTES.md)
 
 Optional: `HANDOFF_NUMBER=+91...` transfers the caller when they ask for an officer.
+
+### WhatsApp receipts and updates outside an active chat
+
+Configure `WHATSAPP_RECEIPT_TEMPLATE` and `WHATSAPP_STATUS_TEMPLATE` with approved utility templates. Set `WHATSAPP_UTILITY_TEMPLATE_LANG` to the approved language (default `hi`). The receipt template takes three body parameters in order: ticket number, keypad code, and the tracking link. The status template takes ticket number, status phrase, and tracking link. Use the existing authentication template settings for OTP. Confirm delivery through Meta's signed webhook. [Meta template API](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
 
 ---
 

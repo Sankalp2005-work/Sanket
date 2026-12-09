@@ -3,6 +3,7 @@ from typing import Optional
 import yaml
 from pydantic import BaseModel, Field
 
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -26,6 +27,34 @@ class RoutingConfig(BaseModel):
     abstention_threshold: float = Field(..., ge=0.0, le=1.0)
     urgency_model_mode: str = "rule_based"
     department_sla_days: dict[str, int] = Field(default_factory=dict)
+
+
+TRIAGE_STARTED = "triage_started_status"  # db.info key: {grievance_id: status when triage began}
+
+
+def superseded(db: Session, grievance: Grievance) -> bool:
+    """True if someone else (an officer) changed the ticket's status while the AI was working.
+
+    Background triage of a new complaint can take seconds (LLM call). If an officer overrides,
+    resolves or closes it meanwhile, the AI's late answer must not overwrite that action.
+    """
+    loaded = db.info.get(TRIAGE_STARTED, {}).get(grievance.id)
+    if loaded is None:
+        history = inspect(grievance).attrs.status.history
+        loaded = (list(history.unchanged) or list(history.deleted) or [None])[0]
+    with db.no_autoflush:
+        current = db.execute(select(Grievance.status).where(Grievance.id == grievance.id)).scalar_one_or_none()
+    return loaded is not None and current is not None and current != loaded
+
+
+def discard_superseded(db: Session, grievance_id: int, model_version: str) -> None:
+    db.rollback()
+    db.add(AuditLog(
+        grievance_id=grievance_id, action="triage_superseded", actor="ai", model_version=model_version,
+        reason="An officer acted on this complaint while the AI was still triaging it; "
+               "the AI's late result was discarded and the officer's action stands.",
+    ))
+    db.commit()
 
 
 class RoutingResult(BaseModel):
@@ -137,6 +166,15 @@ def route_grievance(
         transcription_confidence=grievance.transcription_confidence,
         tag_confidence=grievance.tag_confidence,
     )
+
+    if superseded(db, grievance):
+        discard_superseded(db, grievance.id, model_version)
+        db.refresh(grievance)
+        return RoutingResult(
+            grievance_id=grievance.id, status=grievance.status.value, overall_confidence=overall_conf,
+            weakest_field=weakest_field, urgency_score=grievance.urgency_score or urgency_pred.urgency_score,
+            sla_days=grievance.sla_days or urgency_pred.sla_days, reason="Officer acted first; AI result discarded.",
+        )
 
     if urgency_pred.safety_signals:
         # A threat to someone's safety is never routed by the AI alone, however confident.

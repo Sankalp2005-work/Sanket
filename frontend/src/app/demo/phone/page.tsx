@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components";
-import { ApiError, simulatePhoneStep } from "@/lib/api";
+import { answerRingingCall, ApiError, fetchRingingCall, simulatePhoneStep } from "@/lib/api";
+import { getRecognizerCtor, pickVoice, type Recognizer } from "@/lib/speech";
 
 const DEMO_PHONE = "9000012345";
 
@@ -53,8 +54,34 @@ export default function PhoneDemoPage() {
   const [inCall, setInCall] = useState(false);
   const [speak, setSpeak] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ringing, setRinging] = useState<{ ticket: string } | null>(null);
+  const [listening, setListening] = useState(false);
   const call = useRef<{ sid: string; outbound: boolean }>({ sid: "", outbound: false });
   const endRef = useRef<HTMLDivElement>(null);
+  const recRef = useRef<Recognizer | null>(null);
+  const micSupported = getRecognizerCtor() !== null;
+
+  // SANKET rings this number when an officer marks its complaint resolved (verification call).
+  useEffect(() => {
+    const digitsOnly = phone.replace(/\D/g, "");
+    if (inCall || digitsOnly.length < 10) {
+      setRinging(null);
+      return;
+    }
+    let stop = false;
+    const check = () =>
+      fetchRingingCall(digitsOnly)
+        .then((r) => !stop && setRinging(r.ringing ? { ticket: r.ticket_id ?? "" } : null))
+        .catch(() => !stop && setRinging(null));
+    check();
+    const timer = window.setInterval(check, 3000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [phone, inCall]);
+
+  useEffect(() => () => recRef.current?.abort(), []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -67,6 +94,8 @@ export default function PhoneDemoPage() {
     if (speak && typeof window !== "undefined" && "speechSynthesis" in window) {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "hi-IN";
+      const voice = pickVoice("hi");
+      if (voice) u.voice = voice;
       u.rate = 1.05;
       window.speechSynthesis.speak(u);
     }
@@ -149,6 +178,51 @@ export default function PhoneDemoPage() {
     await post("/voice/twilio/incoming", {});
   };
 
+  /** Pick up SANKET's verification call (or decline it: reminders follow on day 2 and 4). */
+  const pickUp = async (decline: boolean) => {
+    const num = phone.replace(/\D/g, "");
+    setRinging(null);
+    try {
+      const r = await answerRingingCall(num, decline);
+      if (decline) {
+        setLines([{ who: "note", text: `📵 Declined the call about ${r.ticket_id}. SANKET will remind on day 2 and day 4.` }]);
+        return;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      call.current = { sid: newSid(), outbound: true };
+      setLines([{ who: "note", text: `📲 SANKET is calling about ${r.ticket_id}: is it really fixed? Answer by voice or keypad.` }]);
+      setInCall(true);
+      await post(r.path, {});
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not reach the SANKET API.");
+    }
+  };
+
+  /** Speak instead of typing (Web Speech API, hi-IN); the words fill the box, then "Say it". */
+  const listen = () => {
+    const Ctor = getRecognizerCtor();
+    if (!Ctor) return;
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = "hi-IN";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.onresult = (ev) => {
+      let text = "";
+      for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+      setSpeech(text.trim());
+    };
+    rec.onerror = (ev) => setError(`Microphone: ${ev.error}`);
+    rec.onend = () => setListening(false);
+    recRef.current = rec;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setListening(true);
+    rec.start();
+  };
+
   const press = async (key: string) => {
     if (!pending || !pending.kind.includes("dtmf")) return;
     if (pending.numDigits === 1) {
@@ -190,8 +264,9 @@ export default function PhoneDemoPage() {
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
           A citizen with only a keypad phone and no internet. Every step goes to the real IVR webhooks
           that Twilio calls; receipts land in the <Link to="/demo/whatsapp">developer outbox</Link>, never on a
-          real phone. Try: call → stay silent → describe the problem → press 1 → note the phone code. After
-          an officer resolves it, use “SANKET calls me” and press 1 or 2.
+          real phone. Try: call → stay silent → describe the problem → press 1 → note the phone code. When an
+          officer marks it resolved, SANKET rings this phone by itself: answer and say “हाँ, ठीक हो गया” or
+          “नहीं, अभी भी खराब है” (or press 1 / 2).
         </p>
       </header>
 
@@ -223,6 +298,37 @@ export default function PhoneDemoPage() {
               data-testid="sim-phone"
             />
           </label>
+          {ringing && !inCall && (
+            <div
+              role="alertdialog"
+              aria-label="Incoming call from SANKET"
+              data-testid="sim-incoming"
+              style={{
+                display: "grid",
+                gap: 10,
+                padding: 14,
+                borderRadius: 18,
+                background: "var(--ink, #173e34)",
+                color: "#fffef9",
+                textAlign: "center",
+                animation: "sim-ring 1s ease-in-out infinite alternate",
+              }}
+            >
+              <style>{"@keyframes sim-ring{from{box-shadow:0 0 0 0 rgba(255,177,107,.7)}to{box-shadow:0 0 0 12px rgba(255,177,107,0)}}@media (prefers-reduced-motion: reduce){[data-testid=sim-incoming]{animation:none!important}}"}</style>
+              <strong style={{ fontSize: "1.0625rem" }}>📞 संकेत कॉल कर रहा है · SANKET calling</strong>
+              <span style={{ fontSize: "0.8125rem", opacity: 0.85 }}>
+                {ringing.ticket} · क्या समस्या सच में हल हुई? / Is it really fixed?
+              </span>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                <Button variant="primary" onClick={() => pickUp(false)} data-testid="sim-answer">
+                  ✅ उठाएँ · Answer
+                </Button>
+                <Button variant="secondary" onClick={() => pickUp(true)} data-testid="sim-decline">
+                  ❌ काटें · Decline
+                </Button>
+              </div>
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {!inCall ? (
               <>
@@ -284,6 +390,16 @@ export default function PhoneDemoPage() {
               >
                 🗣️ Say it
               </Button>
+              {micSupported && (
+                <Button
+                  variant="secondary"
+                  onClick={listen}
+                  disabled={!pending?.kind.includes("speech")}
+                  data-testid="sim-mic"
+                >
+                  {listening ? "⏹️ Stop" : "🎙️ Speak"}
+                </Button>
+              )}
               <Button variant="secondary" onClick={silent} disabled={!pending} data-testid="sim-silent">
                 🤐 Stay silent
               </Button>

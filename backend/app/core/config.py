@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     officer_access_key: str = ""
     # One key per named officer, "name:key, name:key": verified identity in the audit trail.
     officer_access_keys: str = ""
+    # Officer sign-in with email + password: "email|Display name|hash; email|Name|hash".
+    # Make a hash with: python -m scripts.hash_officer_password (see app/core/officer_auth.py).
+    officer_accounts: str = ""
+    officer_session_hours: float = 12.0
+    # Built-in demo officer for APP_ENV=demo/development when OFFICER_ACCOUNTS is empty
+    # (never active in production). Shown on the sign-in screen when the hint is on.
+    demo_officer_email: str = "sanket.officer.demo@gmail.com"
+    demo_officer_password: str = "Sanket@1076"
+    demo_officer_name: str = "Demo officer (Lucknow)"
+    demo_officer_hint: bool = True
     # Public-route rate limits: None = on for APP_ENV=production/demo, off in development.
     rate_limit_enabled: Optional[bool] = None
 
@@ -159,6 +169,10 @@ class Settings(BaseSettings):
     # number, otherwise reply by SMS. At most one answer per number per cooldown.
     missed_call_callback: bool = True
     missed_call_cooldown_minutes: int = 10
+    # Verification call: when an officer marks a complaint resolved, SANKET rings the citizen
+    # (Twilio, or the browser phone at /demo/phone in demo mode) and asks "is it really fixed?"
+    # by keypad or voice. Yes closes it, no reopens it. One call per resolution.
+    resolution_call_enabled: bool = True
     # Protect the linked SIM's daily SMS allowance (many Indian plans: 100 SMS a day).
     sms_daily_cap_per_number: int = 20
     sms_reply_max_chars: int = 480

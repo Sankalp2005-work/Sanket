@@ -1289,7 +1289,7 @@ export function ComplaintJourneyTracker({
                         alignItems: "center",
                         justifyContent: "center",
                         boxShadow: isActive
-                          ? "0 0 0 4px rgba(110, 13, 37, 0.16)"
+                          ? "0 0 0 4px rgba(173, 70, 31, 0.18)"
                           : undefined,
                       }}
                     >

@@ -21,8 +21,8 @@ router = APIRouter(prefix="/ops", tags=["ops"])
 
 @router.get("/whoami")
 def whoami(request: Request) -> dict:
-    """Which officer the sent key belongs to (named keys only); the console shows the name."""
-    name = officer_identity(request) if officer_key_configured() else None
+    """Which officer the sent key or sign-in belongs to; the console shows the name."""
+    name = officer_identity(request)
     return {"officer": name or None, "verified": bool(name), "keys_required": officer_key_configured()}
 
 

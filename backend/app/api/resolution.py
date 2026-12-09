@@ -26,7 +26,7 @@ from app.core.access import officer_actor
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Department, Grievance, GrievanceResolution, GrievanceStatusEnum
-from app.services import loop_watchdog, messaging, otp
+from app.services import loop_watchdog, messaging, otp, resolution_call
 from app.services.domain_loader import get_domain_runtime_by_name
 from app.services.geo_gazetteer import display_name
 from app.services.phone_code import phone_code
@@ -264,7 +264,7 @@ def resolve_grievance(
     report = _assess(db, grievance, red.redacted_text)
     if report.verdict != "specific" and not payload.acknowledge_flags:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             {
                 "message": "The reply was flagged. Improve it, or resubmit with acknowledge_flags=true.",
                 "report": report.as_dict(),
@@ -304,6 +304,8 @@ def resolve_grievance(
     db.commit()
     db.refresh(resolution)
     messaging.notify_status(grievance.id, "resolved")
+    # Ring the citizen right away and ask, by keypad or voice, whether it is really fixed.
+    resolution_call.start(grievance.id)
     return ResolveResponse(
         grievance_id=grievance.id, status=grievance.status.value, resolution=_resolution_out(resolution)
     )
@@ -465,7 +467,7 @@ def apply_citizen_feedback(
             status.HTTP_409_CONFLICT, "Feedback opens once the department reports the problem resolved."
         )
     if not satisfied and reason is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tell us why it is not resolved.")
+        raise HTTPException(422, "Tell us why it is not resolved.")
 
     comment = redact(comment).redacted_text if comment else None
     latest.citizen_satisfied = satisfied

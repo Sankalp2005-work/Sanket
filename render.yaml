@@ -46,6 +46,11 @@ services:
       # python -c "import secrets; print(secrets.token_urlsafe(32))"
       - key: OFFICER_ACCESS_KEY
         sync: false
+      # Officer sign-in with email + password: "email|Name|hash; ..." (backend:
+      # python -m scripts.hash_officer_password). Empty on a demo server: the built-in demo
+      # officer (sanket.officer.demo@gmail.com / Sanket@1076) can sign in instead.
+      - key: OFFICER_ACCOUNTS
+        sync: false
       # --- public addresses -----------------------------------------------------------
       - key: FRONTEND_ORIGIN       # https://<your-project>.vercel.app
         sync: false

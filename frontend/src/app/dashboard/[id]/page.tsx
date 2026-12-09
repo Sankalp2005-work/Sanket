@@ -121,7 +121,7 @@ export default function GrievanceDetailPage() {
             fontWeight: 600,
           }}
         >
-          ← Back to Officer Queue
+          ← {t("शिकायत सूची पर वापस", "Back to the complaint queue")}
         </Link>
       </div>
 

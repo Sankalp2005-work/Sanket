@@ -155,7 +155,7 @@ def list_grievances(
     """List grievances with multi-criteria filters and offset pagination."""
     if min_urgency is not None and max_urgency is not None and min_urgency > max_urgency:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="min_urgency cannot be greater than max_urgency",
         )
 
@@ -284,7 +284,7 @@ def get_grievance_by_ticket(
     cleaned = ticket_id.strip()
     if not cleaned:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Ticket ID cannot be empty.",
         )
     grievance = db.execute(

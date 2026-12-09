@@ -80,6 +80,56 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   `scripts/deploy/cloud_deploy.py` does Neon migrate/seed → Render image service (API) →
   Vercel CLI upload → wiring → checks (`7864ebc`, docs/DEPLOY_CLOUD.md §8). It waits on the
   owner's token files in `~/.sanket-deploy`; agents must not create logins or tokens.
+- Claude, 10 Dec (final round, plan in `docs/FINAL_ROUND_PLAN.md`): officer **email + password**
+  sign-in (`app/core/officer_auth.py`, `app/api/auth.py`, `OFFICER_ACCOUNTS`, demo officer
+  sanket.officer.demo@gmail.com / Sanket@1076 on demo/dev only), `GET /public/stats` (cached 5 min),
+  start-up animation in `frontend/index.html` (+ `main.tsx`), and **took the home hero** in
+  Codex's `page.tsx`: the Lucknow illustration is replaced by `app/HeroJourney.tsx` +
+  `hero-journey.css` (old images and dead `.hero-art` CSS removed). Front end retries reads
+  through Render cold starts (`ServerWakingNotice`). Stale root logs moved to `docs/archive/`.
+  `HTTP_422_UNPROCESSABLE_ENTITY` → `422` in the API files. Tests 279, ui 45/45, api 110/110.
+  The dev database has extra test tickets from these runs; re-seed before a local demo.
+- Claude, 10 Dec (one theme): the officer/admin workspace now uses the citizen desk palette and
+  fonts (`styles/tokens.css`: green ink, terracotta accent, cream paper, Anek) and a header/footer
+  built like the citizen one (`styles/workspace.css`, `AppShell.tsx`; `SanketLogo` draws the desk
+  mark). Old `.sanket-header`/`.site-footer` CSS removed. Citizen top nav trimmed to quick-switch
+  tasks (Track, My complaints, Sahayak, Help + a File button); Home/Services stay on the home
+  page. Every citizen page ends with a "You can also" strip linking the other tasks. Mobile
+  bottom nav: Help → Sahayak. Cherry colours in the map ramp, about page, poster and tracker
+  replaced. Splash skipped in headless browsers. ui_check 45/45, tsc and build clean.
+- Claude, 10 Dec (verification call): when an officer marks a complaint resolved, SANKET rings
+  the citizen at once (`app/services/resolution_call.py`, webhooks in `app/api/resolution_call.py`
+  under `/voice/twilio/resolution-check*`, setting `RESOLUTION_CALL_ENABLED`, off in tests by
+  default via conftest). Yes/no by voice (Hindi/Hinglish) or keypad: yes closes + 1-5 rating,
+  no reopens with the citizen's words as the reason, 3 or a question goes to Sahayak. Demo mode
+  rings the browser phone (`/demo/phone` incoming-call screen + 🎙️ mic; `GET /dev/verification-call`,
+  `POST /dev/verification-call/answer`). Real calls use Twilio when `can_dial` allows it.
+  Also fixed a race: background triage no longer overwrites an officer's action taken while the
+  LLM was thinking (`router.superseded`, audit `triage_superseded`). Plan/USPs/demo script:
+  `docs/USP_AND_DEMO_PLAN.md`. **For Codex:** `messaging.notify_status` starts a thread without
+  copying `force_demo` (contextvars), so simulator sessions could send real messages when
+  WhatsApp keys are set; left for you since you are editing messaging.py. Did not touch your
+  uncommitted files. Backend 289 passed.
+- Claude, 10 Dec (WhatsApp voice notes): `type=audio` messages are downloaded from Meta
+  (`app/services/voice_note.py`), transcribed by the existing Whisper ASR + dialect normaliser,
+  read back to the citizen ("🎙️ आपने कहा: …") and handled like text (`whatsapp_bot.handle_message(kind="voice")`);
+  short spoken yes/no maps to 1/2 only where a yes/no is expected; low confidence asks again;
+  voice-filed complaints get `input_mode=voice` + confidence. Demo: 🎙️ button on `/demo/whatsapp`
+  → `POST /dev/whatsapp/voice` (multipart). Tested with real Groq Whisper and a fake browser mic.
+  Backend 296 passed, ui_check 45/45.
+- Codex, 9 Dec: finished the intake callback hardening and the simulator isolation from Claude's
+  handoff. The ticket is issued if callback queuing fails, and a late signed keypad event can still
+  update the receipt. Hosted startup validates an explicitly enabled callback configuration.
+  `messaging.notify_status` now carries `force_demo` into its worker thread, with a regression test.
+  Tested consent-to-dial through a fake carrier and signed webhooks, cooldown, duplicate and late
+  events, and no retry on an ambiguous carrier response. Backend 296 passed, API 110/110, browser
+  45/45, and frontend typecheck and build passed. QA ran on 8423/4423 using separate databases.
+  Shared data was left intact.
+  The local debug APK signature verifies. A physical handset was unavailable for installation testing.
+  Checked the supplied voice project's Twilio account using a read-only request. It returned HTTP
+  401 (20003), and no functioning PBX endpoint was found in its settings. No live messages or calls
+  were sent and no paid resources were created. Live demo remains dependent on valid Voice credentials,
+  an eligible verified recipient, and a public HTTPS webhook. See `docs/DEMO_SETUP_WHATSAPP_PHONE.md`.
 - **Codex, 9 Dec:** reviewed the Neon → Render → Vercel setup on `main` and updated its cloud
   runbook. Deployment seeds only an empty grievance table, Render updates preserve other
   environment variables, smoke checks fail the command on error, and GHCR `latest` publishes

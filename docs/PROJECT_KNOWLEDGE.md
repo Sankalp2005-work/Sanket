@@ -30,8 +30,8 @@ citizen (on the public `/track` page) can close the ticket or reopen it. A deter
 ```
 Sanket/
 ├── 01_one_pager.md … 07_team.md   Hackathon submission package (pitch-level; see §8 for drift)
-├── SANKET_MASTER_IMPLEMENTATION_PLAYBOOK.md   The 20-phase build plan the code followed
-├── log.md                         Phase-by-phase build log
+├── AGENTS.md                      Working agreement + log for the coding agents
+├── docs/archive/                  The original 20-phase playbook, Phase 0 report and Dec 5 build log
 ├── docs/                          Knowledge base, strategy, judge Q&A, run sheet, limitations, ops docs
 ├── config/domains/*.yaml          Zero-code domain adapters (taxonomy, SLAs, threshold, Sentinel examples)
 ├── eval/gold_set.jsonl            150 synthetic, stratified gold cases (+ build_gold_set.py)

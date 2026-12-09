@@ -151,7 +151,7 @@ and NIC SSO for officer authentication.
 ### Hard ones
 
 **Q: Which parts did you build in 24 hours, and which existed before?**
-Answer truthfully from `log.md` and the git history; the phases and commits are dated.
+Answer truthfully from `docs/archive/BUILD_LOG_DEC5.md`, `AGENTS.md` and the git history; the phases and commits are dated.
 
 **Q: What doesn't work yet?**
 Point to `docs/KNOWN_LIMITATIONS.md`. Naming limitations first earns more trust than any feature.

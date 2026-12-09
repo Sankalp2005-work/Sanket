@@ -6,6 +6,7 @@ import json
 import random
 import re
 import uuid
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,28 @@ from app.services import contact_vault, messaging, otp, sms, whatsapp_bot
 from app.services.phone_code import find_by_phone_code, phone_code
 
 client = TestClient(app)
+
+
+def test_simulated_status_notification_stays_in_demo_context(monkeypatch):
+    monkeypatch.setenv("MESSAGING_SYNC", "false")
+    get_settings.cache_clear()
+    ran = Event()
+    demo_values = []
+
+    def capture(*args):
+        demo_values.append(messaging.force_demo.get())
+        ran.set()
+
+    monkeypatch.setattr(messaging, "_notify", capture)
+    token = messaging.force_demo.set(True)
+    try:
+        messaging.notify_status(17, "resolved")
+        assert ran.wait(2)
+        assert demo_values == [True]
+    finally:
+        messaging.force_demo.reset(token)
+        monkeypatch.undo()
+        get_settings.cache_clear()
 
 
 def _phone() -> str:
