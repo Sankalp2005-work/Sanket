@@ -1231,6 +1231,27 @@ export function fetchOutbox(phone?: string): Promise<{ whatsapp_live: boolean; i
   return apiRequest(`/dev/outbox${q}`);
 }
 
+/** Demo mode: send a WhatsApp voice note recorded in the browser (transcribed by the server's ASR). */
+export async function simulateVoiceNote(
+  phone: string,
+  audio: Blob,
+): Promise<{ reply: string | null; transcript: string | null; confidence: number | null; items: OutboxItem[] }> {
+  const form = new FormData();
+  form.append("phone", phone);
+  form.append("audio", audio, audio.type.includes("ogg") ? "voice-note.ogg" : "voice-note.webm");
+  const response = await fetch(`${API_BASE_URL}/dev/whatsapp/voice`, { method: "POST", body: form, cache: "no-store" });
+  if (!response.ok) {
+    let detail = `Voice note failed (HTTP ${response.status})`;
+    try {
+      detail = (await response.json()).detail ?? detail;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return response.json();
+}
+
 export function simulateWhatsApp(phone: string, text: string): Promise<{ reply: string | null; items: OutboxItem[] }> {
   return apiRequest(`/dev/whatsapp/simulate`, { method: "POST", body: JSON.stringify({ phone, text }) });
 }

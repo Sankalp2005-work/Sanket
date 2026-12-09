@@ -16,7 +16,9 @@ import logging
 from datetime import datetime
 from typing import Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
@@ -198,6 +200,16 @@ def whatsapp_verify(
 def _process_inbound(messages: list[tuple[str, Optional[str], str]]) -> None:
     with get_session_factory()() as db:
         for sender, text, kind in messages:
+            if kind == "audio":
+                # A voice note: ``text`` carries the media id until it is transcribed.
+                from app.services import voice_note
+
+                heard = voice_note.from_whatsapp(text or "")
+                if heard is not None and heard.normalized_transcript.strip():
+                    whatsapp_bot.handle_message(db, sender, heard.normalized_transcript, "voice",
+                                                voice_confidence=heard.confidence)
+                    continue
+                text = None
             whatsapp_bot.handle_message(db, sender, text, kind)
 
 
@@ -229,6 +241,8 @@ def _extract(payload: dict) -> tuple[list[tuple[str, Optional[str], str]], int]:
                     inter = msg.get("interactive") or {}
                     reply = inter.get("button_reply") or inter.get("list_reply") or {}
                     text, kind = reply.get("title"), "text"
+                elif kind == "audio":
+                    text = (msg.get("audio") or {}).get("id")  # transcribed after the 200 to Meta
                 messages.append((msg.get("from", ""), text, kind))
     return messages, statuses
 
@@ -308,3 +322,40 @@ def dev_simulate(payload: SimulateRequest, db: Session = Depends(get_db)) -> dic
     finally:
         messaging.force_demo.reset(marker)
     return {"reply": reply, "items": messaging.outbox(thread, 50)}
+
+
+@router.post("/dev/whatsapp/voice")
+async def dev_voice_note(
+    phone: str = Form(..., min_length=10, max_length=20),
+    audio: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Pretend a citizen sent a WhatsApp voice note (recorded in the browser). The audio goes
+    through the same ASR as the real webhook; the reply goes to the outbox only."""
+    _require_demo()
+    from app.services import voice_note
+
+    data = await audio.read(voice_note.MAX_BYTES + 1)
+    if len(data) > voice_note.MAX_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Voice note too long (max ~5 minutes).")
+    heard = None
+    try:
+        heard = voice_note.transcribe(data, audio.content_type or "audio/webm")
+    except Exception:  # noqa: BLE001 - shown to the citizen as "could not hear", like the webhook
+        logger.warning("Demo voice note could not be transcribed", exc_info=True)
+    thread = _thread_for(phone)
+    marker = messaging.force_demo.set(True)
+    try:
+        if heard is not None and heard.normalized_transcript.strip():
+            reply = whatsapp_bot.handle_message(db, phone, heard.normalized_transcript, "voice",
+                                                voice_confidence=heard.confidence)
+        else:
+            reply = whatsapp_bot.handle_message(db, phone, None, "audio")
+    finally:
+        messaging.force_demo.reset(marker)
+    return {
+        "reply": reply,
+        "transcript": heard.normalized_transcript if heard else None,
+        "confidence": heard.confidence if heard else None,
+        "items": messaging.outbox(thread, 50),
+    }

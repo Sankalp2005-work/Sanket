@@ -54,7 +54,7 @@ More combinations for later:
 | Problem fixed? | **SANKET calls them** and they answer by voice or keypad | **Built today** |
 | Prefers WhatsApp/SMS | Same commands on both; `STATUS`, `1`/`2`, `STOP` | Built |
 | Cannot read or type at all | CSC operator or panchayat helper files for them (`csc` channel; QR posters with the place pre-filled) | Built (`/poster`, `/intake?district=…`) |
-| Sends a WhatsApp **voice note** | Today: help text asking for text or a call | **Gap**: transcribe voice notes with the existing ASR endpoint (½ day) |
+| Sends a WhatsApp **voice note** | Transcribed (Whisper + Awadhi/Bhojpuri normaliser), read back ("🎙️ आपने कहा: …"), then handled like typed text; a spoken "हाँ"/"नहीं" counts as 1/2 where a yes/no is expected; complaints filed this way are stored as voice complaints | **Built** (`voice_note.py`; demo: 🎙️ on `/demo/whatsapp`) |
 
 ## 4. Low-cost real phones
 
@@ -107,7 +107,6 @@ Tricks that keep it safe on stage:
 |---|---|---|
 | **Cloud deployment**: waiting on the owner's token files in `~/.sanket-deploy` | Judges need a URL | 20 min once tokens exist |
 | Real calls need Twilio trial credentials + an https `PUBLIC_BASE_URL` | The verification call rings the browser phone until then | 30 min setup |
-| WhatsApp voice notes are not transcribed | Many low-literacy users send voice notes | ½ day |
 | Integrity × verification-call follow-up question (combination 3) | Shows reply vs. reality on the dashboard | ½ day |
 | Ratings from the call are only in the audit trail | Should appear on department scorecards | ½ day |
 | Status-update threads drop the simulator's "demo" flag (`messaging.notify_status` starts a thread without copying the context) | With real WhatsApp keys set, a simulator session could send a real message | 15 min (`contextvars.copy_context().run`), in a file Codex is editing now |

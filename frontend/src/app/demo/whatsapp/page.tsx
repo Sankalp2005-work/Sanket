@@ -11,6 +11,7 @@ import {
   fetchOutbox,
   simulateMissedCall,
   simulateSms,
+  simulateVoiceNote,
   simulateWhatsApp,
   type LinkedPhoneStatus,
   type OutboxItem,
@@ -62,6 +63,50 @@ export default function WhatsAppDemoPage() {
   const [channel, setChannel] = useState<"whatsapp" | "sms">(search.get("channel") === "sms" ? "sms" : "whatsapp");
   const [linked, setLinked] = useState<LinkedPhoneStatus | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const [recording, setRecording] = useState(false);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const canRecord = typeof window !== "undefined" && "MediaRecorder" in window && !!navigator.mediaDevices;
+
+  /** Record a WhatsApp-style voice note: tap to start, tap again to send. */
+  const voiceNote = async () => {
+    if (recording) {
+      recorder.current?.stop();
+      return;
+    }
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        if (blob.size < 1000) {
+          setError("The voice note was too short. Hold on and speak for a second or two.");
+          return;
+        }
+        setBusy(true);
+        try {
+          const r = await simulateVoiceNote(phone, blob);
+          setItems(r.items);
+        } catch (err) {
+          setError(err instanceof ApiError ? err.message : "Could not send the voice note.");
+        } finally {
+          setBusy(false);
+        }
+      };
+      recorder.current = rec;
+      rec.start();
+      setRecording(true);
+      // WhatsApp-like cap so a forgotten recording does not run on.
+      window.setTimeout(() => rec.state === "recording" && rec.stop(), 60000);
+    } catch {
+      setError("Microphone not available. Allow the microphone for this site and try again.");
+    }
+  };
 
   useEffect(() => {
     fetchLinkedPhone().then(setLinked).catch(() => setLinked(null));
@@ -151,7 +196,9 @@ export default function WhatsAppDemoPage() {
       <header style={{ display: "grid", gap: 4 }}>
         <h1 style={{ margin: 0, fontSize: "1.375rem" }}>💬 WhatsApp demo · SANKET on WhatsApp</h1>
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)" }}>
-          Chat as a citizen, free and without any account. The same code answers Meta&apos;s real webhook.
+          Chat as a citizen, free and without any account. The same code answers Meta&apos;s real webhook. Can&apos;t
+          type? Press 🎙️ and speak: the voice note is transcribed (Hindi, Awadhi, Bhojpuri) and read back before
+          anything is filed.
           {live
             ? " The Meta test number is configured: real messages to and from it also appear in this outbox."
             : " No WhatsApp credentials are set, so every message SANKET sends lands here (demo mode)."}{" "}
@@ -250,10 +297,26 @@ export default function WhatsAppDemoPage() {
           placeholder="Type a message…"
           style={{ ...input, flex: 1 }}
         />
-        <Button type="submit" loading={busy}>
+        <Button type="submit" loading={busy && !recording}>
           Send
         </Button>
+        {channel === "whatsapp" && canRecord && (
+          <Button
+            variant={recording ? "primary" : "secondary"}
+            onClick={() => void voiceNote()}
+            disabled={busy && !recording}
+            aria-label={recording ? "Stop and send the voice note" : "Record a voice note"}
+            data-testid="wa-voice"
+          >
+            {recording ? "⏹️ भेजें · Send" : "🎙️ वॉइस"}
+          </Button>
+        )}
       </form>
+      {recording && (
+        <p role="status" style={{ margin: 0, fontSize: "0.8125rem", color: "var(--accent-primary)" }}>
+          🔴 रिकॉर्ड हो रहा है… बोलिए, फिर “भेजें” दबाइए · Recording: speak, then press Send (max 60 s)
+        </p>
+      )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {quick.map((q) => (
           <Button key={q} variant="secondary" onClick={() => void send(undefined, q)} disabled={busy}>

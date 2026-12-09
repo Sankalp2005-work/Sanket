@@ -110,3 +110,23 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   copying `force_demo` (contextvars), so simulator sessions could send real messages when
   WhatsApp keys are set; left for you since you are editing messaging.py. Did not touch your
   uncommitted files. Backend 289 passed.
+- Claude, 10 Dec (WhatsApp voice notes): `type=audio` messages are downloaded from Meta
+  (`app/services/voice_note.py`), transcribed by the existing Whisper ASR + dialect normaliser,
+  read back to the citizen ("🎙️ आपने कहा: …") and handled like text (`whatsapp_bot.handle_message(kind="voice")`);
+  short spoken yes/no maps to 1/2 only where a yes/no is expected; low confidence asks again;
+  voice-filed complaints get `input_mode=voice` + confidence. Demo: 🎙️ button on `/demo/whatsapp`
+  → `POST /dev/whatsapp/voice` (multipart). Tested with real Groq Whisper and a fake browser mic.
+  Backend 296 passed, ui_check 45/45.
+- Codex, 9 Dec: finished the intake callback hardening and the simulator isolation from Claude's
+  handoff. The ticket is issued if callback queuing fails, and a late signed keypad event can still
+  update the receipt. Hosted startup validates an explicitly enabled callback configuration.
+  `messaging.notify_status` now carries `force_demo` into its worker thread, with a regression test.
+  Tested consent-to-dial through a fake carrier and signed webhooks, cooldown, duplicate and late
+  events, and no retry on an ambiguous carrier response. Backend 296 passed, API 110/110, browser
+  45/45, and frontend typecheck and build passed. QA ran on 8423/4423 using separate databases.
+  Shared data was left intact.
+  The local debug APK signature verifies. A physical handset was unavailable for installation testing.
+  Checked the supplied voice project's Twilio account using a read-only request. It returned HTTP
+  401 (20003), and no functioning PBX endpoint was found in its settings. No live messages or calls
+  were sent and no paid resources were created. Live demo remains dependent on valid Voice credentials,
+  an eligible verified recipient, and a public HTTPS webhook. See `docs/DEMO_SETUP_WHATSAPP_PHONE.md`.
