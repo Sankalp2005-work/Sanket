@@ -148,6 +148,7 @@ export function AppShell({ children }: AppShellProps) {
           <span className="ws-footer-note">{t("आपकी पुष्टि के बिना कोई शिकायत बंद नहीं होती।", "No complaint closes without the citizen's confirmation.")}</span>
           <Link to="/">{t("नागरिक साइट", "Citizen site")}</Link>
           <Link to="/about">{t("SANKET के बारे में", "About SANKET")}</Link>
+          <Link to="/future">{t("आगे की योजना", "Future plans")}</Link>
           <Link to="/privacy">{t("गोपनीयता", "Privacy")}</Link>
           <a href="tel:1076"><Icon name="phone" size={16} />1076</a>
         </div>
@@ -163,6 +164,7 @@ const CITIZEN_NAV = [
   ["/my-complaints", "ticket", "मेरी शिकायतें", "My complaints"],
   ["/sahayak", "message", "सहायक", "Sahayak"],
   ["/help", "help", "मदद", "Help"],
+  ["/future", "sparkle", "आगे की योजना", "Future plans"],
 ] as const;
 
 function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathname: string; demoServer: boolean }) {
@@ -223,6 +225,7 @@ function CitizenDesk({ pathname, demoServer, children }: AppShellProps & { pathn
           <span>{t("उत्तर प्रदेश शिकायत सहायता", "Uttar Pradesh grievance assistance")}</span>
           <Link to="/privacy">{t("आपका डेटा", "Your data")}</Link>
           <Link to="/my-complaints">{t("मेरी शिकायतें", "My complaints")}</Link>
+          <Link to="/future">{t("आज और आगे", "Today and next")}</Link>
           <a href="tel:1076"><Icon name="phone" />{t("हेल्पलाइन 1076", "Helpline 1076")}</a>
           <Link to="/dashboard">{t("अधिकारी प्रवेश", "Officer access")}</Link>
         </div>

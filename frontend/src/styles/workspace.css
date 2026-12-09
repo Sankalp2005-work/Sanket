@@ -144,6 +144,14 @@
 .approved-desk .main-nav a { display: inline-flex; gap: .4rem; align-items: center; }
 .approved-desk .main-nav a svg { width: 1.05rem; height: 1.05rem; opacity: .75; }
 .approved-desk .main-nav a.current svg { opacity: 1; color: var(--accent); }
+/* Labels never wrap onto two lines; on narrower desktops the icons go first, then the gaps. */
+.approved-desk .main-nav a,
+.approved-desk .mast-actions .language,
+.approved-desk .mast-actions .ask { white-space: nowrap; }
+@media (max-width: 1180px) {
+  .approved-desk .main-nav { gap: .95rem; }
+  .approved-desk .main-nav a svg { display: none; }
+}
 .approved-desk .mast-actions .mast-file {
   border-color: var(--accent);
   background: var(--accent);

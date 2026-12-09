@@ -151,3 +151,20 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
 - **Codex, 9 Dec:** verified that `https://sanket-api-3rlp.onrender.com/health` reports a healthy
   API and database after the owner's Render deploy. Updated the local Vercel `/api` rewrite to
   use that Render hostname. The Vercel deployment is pending.
+- **Codex, 9 Dec:** checked remaining ways to run a no-new-spend live call. The saved Twilio
+  settings still return 401 (20003), Vapi rejected the saved token with 403, and the MicroSIP
+  profile's private PBX did not accept connections on the configured SIP TCP or event socket
+  ports. Render `/health` is healthy and `/india/status` reports the intake callback disabled.
+  Verified the loopback relay rejects non-webhook routes and requests without a signature header.
+  Automatic review rejected starting the temporary public Cloudflare endpoint pending explicit
+  authorization for transit of call data. The relay was stopped. No calls or charges occurred.
+  The owner selected the existing Render service for the webhook. Verified the Vercel homepage,
+  intake route, and proxied health endpoints return 200, and GitHub reports PR #6 merged to main.
+  The owner's new Twilio settings and Render environment access are pending.
+- Claude, 10 Dec (showcase + roadmap page): new citizen page `/future` ("आगे की योजना · Future
+  plans", `frontend/src/app/future/page.tsx` + `future.css`) in the citizen top nav, both footers
+  and the demo tools page. Part 1 shows every feature available today, grouped (no-internet
+  phones, WhatsApp/web, officers, trust), each with a status badge and a "try it" link. Part 2 is
+  the closed-loop journey. Part 3 is a 3-phase roadmap with cross-feature "combines" tags. Part 4
+  lists the rules we keep. Nav labels no longer wrap at 1024 px (icons hide below 1180 px).
+  tsc, build, ui_check 45/45.
