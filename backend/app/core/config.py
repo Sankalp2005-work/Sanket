@@ -167,6 +167,10 @@ class Settings(BaseSettings):
     # number, otherwise reply by SMS. At most one answer per number per cooldown.
     missed_call_callback: bool = True
     missed_call_cooldown_minutes: int = 10
+    # Verification call: when an officer marks a complaint resolved, SANKET rings the citizen
+    # (Twilio, or the browser phone at /demo/phone in demo mode) and asks "is it really fixed?"
+    # by keypad or voice. Yes closes it, no reopens it. One call per resolution.
+    resolution_call_enabled: bool = True
     # Protect the linked SIM's daily SMS allowance (many Indian plans: 100 SMS a day).
     sms_daily_cap_per_number: int = 20
     sms_reply_max_chars: int = 480

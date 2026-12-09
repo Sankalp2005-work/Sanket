@@ -1261,6 +1261,19 @@ export function clearOutbox(): Promise<{ cleared: boolean }> {
   return apiRequest(`/dev/outbox`, { method: "DELETE" });
 }
 
+/** Demo mode: is SANKET's verification call (placed when an officer resolves) ringing this number? */
+export function fetchRingingCall(phone: string): Promise<{ ringing: boolean; ticket_id?: string; path?: string }> {
+  return apiRequest(`/dev/verification-call?phone=${encodeURIComponent(phone)}`);
+}
+
+/** Demo mode: pick up (or decline) the ringing verification call; returns the IVR path to run. */
+export function answerRingingCall(
+  phone: string,
+  decline = false,
+): Promise<{ ticket_id: string; path: string; declined: boolean }> {
+  return apiRequest(`/dev/verification-call/answer`, { method: "POST", body: JSON.stringify({ phone, decline }) });
+}
+
 /** Demo mode: ask Twilio (trial) to ring this number and run the Sahayak phone line. */
 export function callMe(phone: string): Promise<{ calling: string; call_sid: string | null }> {
   return apiRequest(`/voice/twilio/call-me`, { method: "POST", body: JSON.stringify({ phone }) });

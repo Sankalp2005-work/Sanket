@@ -291,6 +291,9 @@ def dev_outbox_clear() -> dict:
 
     linked_phone.reset_state()
     sms.reset_daily_caps()
+    from app.services import resolution_call
+
+    resolution_call.reset_state()
     return {"cleared": True}
 
 

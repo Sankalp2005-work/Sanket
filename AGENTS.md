@@ -97,3 +97,16 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   page. Every citizen page ends with a "You can also" strip linking the other tasks. Mobile
   bottom nav: Help → Sahayak. Cherry colours in the map ramp, about page, poster and tracker
   replaced. Splash skipped in headless browsers. ui_check 45/45, tsc and build clean.
+- Claude, 10 Dec (verification call): when an officer marks a complaint resolved, SANKET rings
+  the citizen at once (`app/services/resolution_call.py`, webhooks in `app/api/resolution_call.py`
+  under `/voice/twilio/resolution-check*`, setting `RESOLUTION_CALL_ENABLED`, off in tests by
+  default via conftest). Yes/no by voice (Hindi/Hinglish) or keypad: yes closes + 1-5 rating,
+  no reopens with the citizen's words as the reason, 3 or a question goes to Sahayak. Demo mode
+  rings the browser phone (`/demo/phone` incoming-call screen + 🎙️ mic; `GET /dev/verification-call`,
+  `POST /dev/verification-call/answer`). Real calls use Twilio when `can_dial` allows it.
+  Also fixed a race: background triage no longer overwrites an officer's action taken while the
+  LLM was thinking (`router.superseded`, audit `triage_superseded`). Plan/USPs/demo script:
+  `docs/USP_AND_DEMO_PLAN.md`. **For Codex:** `messaging.notify_status` starts a thread without
+  copying `force_demo` (contextvars), so simulator sessions could send real messages when
+  WhatsApp keys are set; left for you since you are editing messaging.py. Did not touch your
+  uncommitted files. Backend 289 passed.

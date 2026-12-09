@@ -26,7 +26,7 @@ from app.core.access import officer_actor
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models import AuditLog, Department, Grievance, GrievanceResolution, GrievanceStatusEnum
-from app.services import loop_watchdog, messaging, otp
+from app.services import loop_watchdog, messaging, otp, resolution_call
 from app.services.domain_loader import get_domain_runtime_by_name
 from app.services.geo_gazetteer import display_name
 from app.services.phone_code import phone_code
@@ -304,6 +304,8 @@ def resolve_grievance(
     db.commit()
     db.refresh(resolution)
     messaging.notify_status(grievance.id, "resolved")
+    # Ring the citizen right away and ask, by keypad or voice, whether it is really fixed.
+    resolution_call.start(grievance.id)
     return ResolveResponse(
         grievance_id=grievance.id, status=grievance.status.value, resolution=_resolution_out(resolution)
     )

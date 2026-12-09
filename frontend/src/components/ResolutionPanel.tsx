@@ -244,7 +244,14 @@ export function ResolutionPanel({
           </div>
         </div>
       ) : status === "resolved" ? (
-        <p style={muted}>{t("नागरिक की पुष्टि या शिकायत फिर खोलने की प्रतीक्षा है।", "Waiting for the citizen to confirm or reopen this ticket.")}</p>
+        <div style={{ display: "grid", gap: 6 }}>
+          <p style={muted}>{t("नागरिक की पुष्टि या शिकायत फिर खोलने की प्रतीक्षा है।", "Waiting for the citizen to confirm or reopen this ticket.")}</p>
+          <p style={muted} data-testid="verification-call-note">
+            {t("📞 संकेत नागरिक को अभी कॉल कर रहा है और पूछ रहा है कि समस्या सच में हल हुई या नहीं (बटन या आवाज़ से)। हाँ पर शिकायत बंद, नहीं पर फिर खुलेगी।",
+              "📞 SANKET is calling the citizen now to ask, by keypad or voice, whether it is really fixed. Yes closes it; no reopens it.")}{" "}
+            <Link to="/demo/phone" style={{ color: "var(--accent-primary)" }}>{t("डेमो: ब्राउज़र फ़ोन पर उठाएँ", "Demo: answer on the browser phone")}</Link>
+          </p>
+        </div>
       ) : status === "closed" ? (
         <p style={muted}>{t("नागरिक की पुष्टि के बाद शिकायत बंद हुई।", "Closed after the citizen confirmed the fix.")}</p>
       ) : (
