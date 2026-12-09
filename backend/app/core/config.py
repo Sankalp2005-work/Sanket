@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Optional
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +10,7 @@ class Settings(BaseSettings):
     app_name: str = "SANKET API"
     app_version: str = "0.1.0"
     database_url: str = ""
+    database_url_unpooled: str = ""
     db_pool_size: int = 10
     db_max_overflow: int = 20
     db_connect_timeout: float = 3.0
@@ -180,6 +182,13 @@ class Settings(BaseSettings):
     data_fiduciary_name: str = "SANKET grievance service (prototype for UP Jansunwai / IGRS)"
     grievance_officer_contact: str = "privacy@sanket.example (Data Protection contact)"
     contact_retention_days: int = 90
+
+    @field_validator("database_url", "database_url_unpooled")
+    @classmethod
+    def use_psycopg_for_postgres_urls(cls, url: str) -> str:
+        if url.startswith(("postgresql://", "postgres://")):
+            return "postgresql+psycopg://" + url.split("://", 1)[1]
+        return url
 
     model_config = SettingsConfigDict(
         env_file=".env",

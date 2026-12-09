@@ -1,4 +1,4 @@
-# Deploying the public demo: Vercel + Render + Neon (free tiers)
+# Deploy the public demo on Vercel, Render and Neon
 
 ```
 Browser ──https──▶ Vercel (React app; /api/* proxied)  ──▶  Render (FastAPI, Docker, Singapore)
@@ -14,61 +14,84 @@ Browser ──https──▶ Vercel (React app; /api/* proxied)  ──▶  Rend
 - This is a **demo** deployment (`APP_ENV=demo`, synthetic data, red banner). For real citizens
   use `docs/DEPLOYMENT.md` on Indian hosting.
 
-Files: `render.yaml` (Render Blueprint), `frontend/vercel.json`,
-`.github/workflows/keepalive.yml`.
+The Git-connected setup below deploys from `main`. If Render or Vercel cannot access the
+private GitHub repository, use the GHCR and Vercel CLI setup in §8.
 
-## 1. Neon (database), 5 minutes
+## 1. Neon database
 
-1. <https://console.neon.tech> → **New project**: name `sanket`, Postgres 16 or 17, region
+1. <https://console.neon.tech> → **New project**: name `sanket`, PostgreSQL 16, region
    **AWS Asia Pacific (Singapore)**. The region cannot be changed later.
 2. **Connect** → turn **Connection pooling off** (direct connection) → copy the string and
    rewrite its start for SQLAlchemy + psycopg:
    ```
    postgresql+psycopg://USER:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
    ```
-   pgvector is available on every plan; the first migration creates it.
-3. Load the schema and the demo data **from your laptop**, which is much faster than
-   Render's 0.1 CPU (PowerShell, in `backend`):
+   Keep the TLS parameters supplied by Neon. Alembic enables `vector` in migration `0002`.
+   The same direct URL goes into Render because the container applies migrations at startup and
+   the API uses a small SQLAlchemy connection pool. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling) · [pgvector](https://neon.com/docs/extensions/pgvector)
+3. Load the schema and synthetic data from your laptop (PowerShell, in `backend`, with
+   `requirements.txt` installed in `.venv`).
    ```powershell
    $env:DATABASE_URL = "postgresql+psycopg://...?sslmode=require"
-   .venv\Scripts\python -m alembic upgrade head
-   .venv\Scripts\python -m scripts.seed_demo
-   Remove-Item Env:DATABASE_URL
+   try {
+       .\.venv\Scripts\python.exe -m alembic upgrade head
+       if ($LASTEXITCODE -ne 0) { throw 'Migration failed' }
+       .\.venv\Scripts\python.exe -m scripts.seed_demo --if-empty
+       if ($LASTEXITCODE -ne 0) { throw 'Demo initialization failed' }
+   } finally {
+       Remove-Item Env:DATABASE_URL
+   }
    ```
-   Without a laptop: set `SEED_DEMO=true` on Render for the first deploy (the container seeds
-   an empty database before it starts; the first deploy then takes several minutes).
+   You can also set `SEED_DEMO=true` in Render for the first deploy. The container migrates and
+   initializes the database before it starts. Remove the variable after the first successful deploy.
 
-## 2. Render (API), 10 minutes
+### Run a Neon CLI-linked checkout
+
+From the repository root, `neon deploy` writes the linked branch's database URLs to `.env.local`,
+or to `.env` when it already exists. `npm run build` type-checks and builds the Vite frontend.
+`npm start` reads the project database URLs, uses `DATABASE_URL_UNPOOLED` for Alembic, and uses
+`DATABASE_URL` for the FastAPI connection pool. Startup inserts missing department and location reference
+data to the configured database. With no database URL explicitly exported, `npm test` and
+`npm start -- --seed` use the local demo database.
+
+## 2. Render API
 
 1. <https://dashboard.render.com> → **New → Blueprint** → connect GitHub and pick this
-   repository and branch. Render reads `render.yaml` and creates `sanket-api` (free, Docker,
-   Singapore).
+   repository and choose `main`. Render reads `render.yaml` and creates the `sanket-api` Web
+   Service with the Docker runtime, Singapore region, Free instance, repository-root build context,
+   `backend/Dockerfile`, and `/health/live` health check. [Render Blueprint settings](https://render.com/docs/blueprint-spec)
 2. Fill in the values it asks for (`sync: false`):
 
    | Key | Value |
    |---|---|
    | `DATABASE_URL` | the Neon string from step 1 |
-   | `CONTACT_ENCRYPTION_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`, and keep a copy |
-   | `OFFICER_ACCESS_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(32))"`; give it to the people demoing the officer side. Empty means anyone can use the officer console. |
-   | `FRONTEND_ORIGIN`, `PUBLIC_WEB_URL` | the Vercel URL (step 3); put a placeholder first, then update |
-   | `PUBLIC_BASE_URL` | `https://sanket-api.onrender.com` (the URL Render shows) |
-   | `LLM_API_KEY` | your Groq key (use a fresh one, see §6) |
-   | others | leave empty until you set up that channel |
-3. Wait for the deploy, then open `https://sanket-api.onrender.com/health`. It should show
-   `"database": {"status": "healthy"}` and `"app_env": "demo"`. If the service refuses to start,
+   | `CONTACT_ENCRYPTION_KEY` | Generate with `.\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` from `backend`. Keep a copy for future deploys. |
+   | `OFFICER_ACCESS_KEY` | Generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Share it with the people using the officer console. |
+   | `FRONTEND_ORIGIN`, `PUBLIC_WEB_URL` | The stable Vercel production URL, for example `https://sanket.vercel.app`. Use the intended HTTPS URL first and update it after §3 if Vercel assigns a different one. |
+   | `PUBLIC_BASE_URL` | The actual `https://…onrender.com` service URL, with no trailing slash. Update it after creation if Render assigns a suffix. |
+   | `LLM_API_KEY` | Optional Groq key. The offline Sentinel handles text routing when it is empty. |
+   | SMS, WhatsApp and Twilio settings | Fill these in when connecting a channel in §5. |
+3. Wait for Render to finish deploying. `/health/live` should return `status: alive`.
+   `/health` should return `components.database.status: healthy` and `app_env: demo`.
+   If the service refuses to start,
    the log lists each setting to fix (`app/core/deploy_check.py`).
 
-## 3. Vercel (web app), 5 minutes
+## 3. Vercel web app
 
-1. <https://vercel.com/new> → import the repository → **Root Directory: `frontend`**.
-   `frontend/vercel.json` sets the build (`VITE_API_BASE_URL=/api`), the `/api` proxy, the SPA
-   fallback and the security headers. Deploy.
-2. If Render gave the API a different URL than `sanket-api.onrender.com`, change the
-   `destination` of the `/api/:path*` rewrite in `frontend/vercel.json` and push.
+1. <https://vercel.com/new> → import the repository. Set **Root Directory** to `frontend`,
+   **Framework Preset** to Vite, **Node.js Version** to `22.x`, and **Production Branch** to `main`.
+   `frontend/vercel.json` provides `npm ci`, the type-check and Vite build, output directory `dist`,
+   and `VITE_API_BASE_URL=/api`. Leave the Vercel environment-variable list empty for this setup.
+   [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite)
+2. Set the `destination` of the `/api/:path*` rewrite in `frontend/vercel.json` to
+   `https://<actual-render-host>/:path*`, keeping the `/:path*` suffix. Push and deploy.
+   [Vercel external rewrites](https://vercel.com/docs/routing/rewrites#rewrites-to-external-origins)
 3. Put the Vercel URL (e.g. `https://sanket.vercel.app`) into Render's `FRONTEND_ORIGIN` and
    `PUBLIC_WEB_URL`. Render redeploys.
-4. Open the site: the home page loads, `/track/<a seeded ticket>` shows a status, and
-   `/api/health` answers through the proxy.
+4. Open `/api/health` on the Vercel domain and confirm `components.database.status` is `healthy`.
+   Open `/track/SANKET-2026-W12-001` to check the SPA route and a seeded ticket. Confirm
+   `/api/grievances` returns HTTP 401 without the officer key. Try filing and tracking a synthetic
+   complaint from a phone.
 
 ## 4. Keep it awake
 
@@ -103,6 +126,10 @@ Settings and steps: [PHONE_SUBSTITUTES.md](PHONE_SUBSTITUTES.md) §3.
 | Vercel Hobby | 100 GB transfer a month | Plenty for a demo. Hobby is for personal, non-commercial projects: check Vercel's terms for anything beyond a demo. |
 | Groq free | ~8,000 tokens/min | Bursts fall back to the offline Sentinel (audited), as on the laptop. |
 
+See the current [Render free-tier limits](https://render.com/docs/free),
+[Neon free-tier limits](https://neon.com/blog/neon-free-plan-1-gb-per-project), and
+[Vercel Hobby plan](https://vercel.com/docs/plans/hobby).
+
 Security notes:
 - The Groq and Colab keys that were in the local `backend/.env` should be **rotated** before
   being pasted into Render. Never commit them.
@@ -114,7 +141,9 @@ Security notes:
 ## 7. Updating
 
 Push to the branch: Render rebuilds the API (migrations run on start) and Vercel rebuilds the
-web app. To reset the demo data, re-run the seed commands from §1 against Neon.
+web app. The initialization command in §1 can be run again safely. To deliberately reset a
+disposable demo database, run `python -m scripts.seed_demo` against that database. This clears
+its existing complaints, audit records and related demo tables before seeding.
 
 ## 8. Option B: deploy without installing the Render or Vercel GitHub apps
 
@@ -123,7 +152,8 @@ access but are not an admin). Nothing on the repository changes, and the API ima
 from GitHub's own registry:
 
 1. `.github/workflows/api-image.yml` builds the API and pushes
-   `ghcr.io/sankalp2005-work/sanket-api:latest` on every push that touches the backend.
+   `ghcr.io/sankalp2005-work/sanket-api:latest` from `main` when the backend changes. Run the
+   **API image** workflow on `main` manually if you need to publish the current image first.
 2. `scripts/deploy/cloud_deploy.py` (run on your laptop) migrates and seeds Neon, creates a
    Render **image** service through the Render API, uploads the web app with the Vercel CLI,
    connects the two, and checks everything.
@@ -135,6 +165,7 @@ these):
 |---|---|
 | `neon_database_url.txt` | Neon console → new project, region **AWS Asia Pacific (Singapore)** → Connect → turn **off** "Connection pooling" → copy the string |
 | `render_api_key.txt` | Render dashboard → Account settings → API keys → Create |
+| `render_owner_id.txt` | Render workspace ID from its Settings page if the API key can access multiple workspaces |
 | `vercel_token.txt` | vercel.com/account/tokens → Create (scope: your account) |
 | `ghcr_username.txt` | your GitHub username |
 | `ghcr_token.txt` | github.com/settings/tokens → **classic** token, only `read:packages` (Render pulls the private image with it) |
@@ -145,7 +176,7 @@ Then, from the repository root:
 
 ```
 backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py check   # tests every token, prints no secrets
-backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py all     # db → render → vercel → wire → verify
+backend/.venv/Scripts/python scripts/deploy/cloud_deploy.py all     # check → db → render → vercel → wire → verify
 ```
 
 Officers sign in with **sanket.officer.demo@gmail.com / Sanket@1076** (the built-in demo officer,
@@ -154,7 +185,9 @@ from `python -m scripts.hash_officer_password`; that replaces the demo officer.
 
 The script creates `officer_access_key.txt` (the fallback access key) and
 `contact_encryption_key.txt` (back it up: it decrypts stored phone numbers) in the same folder,
-and remembers the service and URLs in `state.json`. Re-run single steps when needed, e.g.
+and remembers the service and URLs in `state.json`. Use this folder again for future deploys.
+This route links a standalone Vercel project named `sanket` from inside `frontend`, with its
+Vercel Root Directory left at the project default. Re-run single steps when needed, e.g.
 `... cloud_deploy.py render` after a new image is built. If the rewrite target in
 `frontend/vercel.json` changes, the script edits it; commit that change.
 

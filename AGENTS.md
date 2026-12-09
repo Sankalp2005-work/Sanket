@@ -130,3 +130,24 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) �
   401 (20003), and no functioning PBX endpoint was found in its settings. No live messages or calls
   were sent and no paid resources were created. Live demo remains dependent on valid Voice credentials,
   an eligible verified recipient, and a public HTTPS webhook. See `docs/DEMO_SETUP_WHATSAPP_PHONE.md`.
+- **Codex, 9 Dec:** reviewed the Neon → Render → Vercel setup on `main` and updated its cloud
+  runbook. Deployment seeds only an empty grievance table, Render updates preserve other
+  environment variables, smoke checks fail the command on error, and GHCR `latest` publishes
+  from the default branch. The Vercel API rewrite opts out of CDN caching. Verified migrations
+  and repeat seeding on disposable PostgreSQL + pgvector containers, 270 backend tests, a clean
+  frontend type-check and Vite build, and mocked deployment smoke checks. Initial local checks
+  hit missing `cryptography` and `qrcode` packages. The checks above passed with temporary
+  dependencies. The shared development database was not re-seeded. Live cloud deployment is pending.
+- **Codex, 9 Dec:** linked this checkout to Neon project `crimson-violet-59003224`, branch
+  `production`. `neon deploy` confirmed Postgres and wrote the ignored `.env.local`. The root
+  launcher uses the pooled URL for FastAPI and the direct URL for Alembic. It initializes only
+  reference data on the configured database. Added the root build command and verified Vite,
+  Alembic revision `0010_intake_callback`, PostgreSQL + pgvector health, and filing and tracking
+  synthetic ticket `SANKET-2026-866542` against Neon. Verified the Codex Neon plugin and OAuth
+  MCP entries. Installed the missing Gemini CLI and Antigravity skills with temporary Node
+  22.23.5 after the initial browser sign-in and Node 22.17 skill-install failures.
+  Before committing, reran TypeScript and all 270 backend tests. The backend suite used a
+  disposable PostgreSQL + pgvector container with the demo seed.
+- **Codex, 9 Dec:** verified that `https://sanket-api-3rlp.onrender.com/health` reports a healthy
+  API and database after the owner's Render deploy. Updated the local Vercel `/api` rewrite to
+  use that Render hostname. The Vercel deployment is pending.

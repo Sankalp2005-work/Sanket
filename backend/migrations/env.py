@@ -19,9 +19,10 @@ def get_url() -> str:
     if url:
         return url
     settings = get_settings()
-    if not settings.database_url:
+    url = settings.database_url_unpooled or settings.database_url
+    if not url:
         raise RuntimeError("DATABASE_URL is not configured for Alembic")
-    return settings.database_url
+    return url
 
 
 def run_migrations_offline() -> None:

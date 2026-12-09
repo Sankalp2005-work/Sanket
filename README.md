@@ -155,6 +155,8 @@ code by SMS; in production that needs a DLT-registered OTP template (`SMS_TEMPLA
 
 ## Deploy
 
+For the public demo across Vercel, Render and Neon, see [Cloud deployment](docs/DEPLOY_CLOUD.md).
+
 Three containers (PostgreSQL + pgvector, the API, nginx serving the app and proxying `/api`):
 
 ```bash
