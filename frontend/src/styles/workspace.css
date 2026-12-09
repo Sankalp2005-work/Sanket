@@ -189,3 +189,18 @@
 @media (max-width: 640px) {
   .approved-desk .citizen-next { width: calc(100% - 1.5rem); }
 }
+
+/* Admin: demo data card (demo servers only). */
+.demo-data-card {
+  display: flex; gap: 1.25rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  margin: 1.5rem 0; padding: 1.1rem 1.25rem; border-radius: var(--radius-md);
+  border: 1px dashed var(--accent-primary-border); background: var(--accent-primary-soft);
+}
+.demo-data-card h2 { margin: 0 0 .25rem; font-size: var(--fs-lg); }
+.demo-data-card p { margin: .2rem 0; max-width: 62ch; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.55; }
+.demo-data-card .demo-data-note { color: var(--text-muted); }
+.demo-data-button {
+  padding: .7rem 1.2rem; border-radius: var(--radius-pill); border: 0; cursor: pointer;
+  background: var(--accent-primary); color: var(--accent-primary-contrast, #fff); font-weight: 700;
+}
+.demo-data-button:disabled { opacity: .5; cursor: not-allowed; }

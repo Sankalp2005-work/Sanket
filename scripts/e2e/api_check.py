@@ -184,7 +184,8 @@ s, t = call("POST", f"/track/{tid}/feedback", {"satisfied": True}, headers=H)
 check("citizen confirms → closed", s == 200 and t["status"] == "closed" and t["stage_hi"] == "बंद", t.get("status"))
 s, _ = call("POST", f"/track/{tid}/feedback", {"satisfied": False, "reason": "no_site_visit"}, headers=H)
 check("closed ticket cannot be reopened via feedback (409)", s == 409, s)
-acts = [e["action"] for e in call("GET", f"/grievances/{gid}/audit")[1] if not e["action"].startswith("citizen_contact")]
+acts = [e["action"] for e in call("GET", f"/grievances/{gid}/audit")[1]
+        if not e["action"].startswith(("citizen_contact", "verification_call"))]  # the AI call is logged too
 check("audit ends resolved → reopened → resolved → closed", acts[-4:] == ["resolved", "reopened", "resolved", "closed"], " → ".join(acts))
 closers = {e["actor"] for e in call("GET", f"/grievances/{gid}/audit")[1] if e["action"] == "closed"}
 check("closed only by the citizen", closers == {"citizen"}, closers)
@@ -346,7 +347,9 @@ s, r = call("POST", f"/grievances/{sid}/resolve",
             {"note": "Lanka gate ka transformer 08/12 ko badla gaya, 200 gharon ki bijli chalu, JE ne jaanch ki.", "acknowledge_flags": True})
 time.sleep(1.0)  # the status update is sent in the background
 outs = [i for i in call("GET", f"/dev/outbox?phone={wa}")[1]["items"] if i["direction"] == "out"]
-check("WhatsApp: resolved update asks 1 = yes / 2 = no", s == 200 and outs and "1 = हाँ" in outs[-1]["text"], outs[-1]["text"][:60] if outs else s)
+texts = [o["text"] for o in outs if not o["text"].startswith("[voice call]")]  # the AI verification call is logged here too
+check("WhatsApp: resolved update asks 1 = yes / 2 = no", s == 200 and texts and "1 = हाँ" in texts[-1], texts[-1][:60] if texts else s)
+check("AI verification call placed when resolved", any(o["text"].startswith("[voice call] Verification call") for o in outs))
 check("WhatsApp: reply 1 closes it (citizen's own yes)", "बंद" in sim("1") and call("GET", f"/track/{stid}")[1]["status"] == "closed")
 closed = [e for e in call("GET", f"/grievances/{sid}/audit")[1] if e["action"] == "closed"]
 check("audit: closed by citizen via WhatsApp, no number logged",

@@ -207,7 +207,10 @@ async def main():
             # Intake: voice tab, browser dictation path (the transcript is typed here because a
             # headless browser has no microphone; a spoken transcript lands in the same box)
             await p.goto("/intake")
-            await p.click_text("Voice note")
+            for _ in range(20):  # the intake page chunk can take a few seconds under Vite dev
+                if await p.click_text("Voice note"):
+                    break
+                await asyncio.sleep(0.4)
             ok = await p.wait_text("Speak your complaint", 8) or await p.wait_text("Browser dictation is not available", 2)
             check("voice tab offers browser dictation", ok)
             if await p.js("!!document.querySelector('textarea[aria-label=\"Dictated complaint\"]')"):

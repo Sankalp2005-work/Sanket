@@ -17,6 +17,7 @@ import {
   type OutboxItem,
 } from "@/lib/api";
 import { fmtTimeIN } from "@/lib/india";
+import { getRecognizerCtor, type Recognizer } from "@/lib/speech";
 
 const DEMO_PHONE = "9000012345";
 
@@ -65,6 +66,9 @@ export default function WhatsAppDemoPage() {
   const endRef = useRef<HTMLDivElement>(null);
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
+  // The browser's own speech recognition runs alongside, in case the server has no ASR key.
+  const recognizer = useRef<Recognizer | null>(null);
+  const heardInBrowser = useRef("");
   const canRecord = typeof window !== "undefined" && "MediaRecorder" in window && !!navigator.mediaDevices;
 
   /** Record a WhatsApp-style voice note: tap to start, tap again to send. */
@@ -82,6 +86,8 @@ export default function WhatsAppDemoPage() {
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        recognizer.current?.stop();
+        await new Promise((r) => window.setTimeout(r, 400)); // let the last phrase arrive
         setRecording(false);
         const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
         if (blob.size < 1000) {
@@ -90,7 +96,7 @@ export default function WhatsAppDemoPage() {
         }
         setBusy(true);
         try {
-          const r = await simulateVoiceNote(phone, blob);
+          const r = await simulateVoiceNote(phone, blob, heardInBrowser.current);
           setItems(r.items);
         } catch (err) {
           setError(err instanceof ApiError ? err.message : "Could not send the voice note.");
@@ -99,6 +105,27 @@ export default function WhatsAppDemoPage() {
         }
       };
       recorder.current = rec;
+      heardInBrowser.current = "";
+      const Ctor = getRecognizerCtor();
+      if (Ctor) {
+        try {
+          const sr = new Ctor();
+          sr.lang = "hi-IN";
+          sr.continuous = true;
+          sr.interimResults = false;
+          sr.onresult = (ev) => {
+            let text = "";
+            for (let i = 0; i < ev.results.length; i++) if (ev.results[i].isFinal) text += ev.results[i][0].transcript + " ";
+            heardInBrowser.current = text.trim();
+          };
+          sr.onerror = () => undefined;
+          sr.onend = null;
+          recognizer.current = sr;
+          sr.start();
+        } catch {
+          recognizer.current = null;
+        }
+      }
       rec.start();
       setRecording(true);
       // WhatsApp-like cap so a forgotten recording does not run on.

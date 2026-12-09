@@ -25,6 +25,7 @@ from app.api.triage import router as triage_router
 from app.api.triage import warm_up as warm_up_sentinel
 from app.api.voice import router as voice_router
 from app.api.resolution_call import router as resolution_call_router
+from app.api.demo_data import router as demo_data_router
 from app.core.access import officer_gate
 from app.core.config import get_settings
 from app.core.deploy_check import HOSTED_ENVS, app_env, enforce_or_raise
@@ -121,6 +122,7 @@ app.include_router(sahayak_router)
 app.include_router(channels_router)
 app.include_router(voice_router)
 app.include_router(resolution_call_router)
+app.include_router(demo_data_router)
 app.include_router(linked_phone_router)
 app.include_router(ops_router)
 app.include_router(india_router)

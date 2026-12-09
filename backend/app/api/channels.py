@@ -328,10 +328,12 @@ def dev_simulate(payload: SimulateRequest, db: Session = Depends(get_db)) -> dic
 async def dev_voice_note(
     phone: str = Form(..., min_length=10, max_length=20),
     audio: UploadFile = File(...),
+    browser_transcript: str = Form("", max_length=2000),
     db: Session = Depends(get_db),
 ) -> dict:
     """Pretend a citizen sent a WhatsApp voice note (recorded in the browser). The audio goes
-    through the same ASR as the real webhook; the reply goes to the outbox only."""
+    through the same ASR as the real webhook; the reply goes to the outbox only. If the server
+    has no ASR key, the browser's own speech recognition (sent alongside) stands in."""
     _require_demo()
     from app.services import voice_note
 
@@ -343,6 +345,15 @@ async def dev_voice_note(
         heard = voice_note.transcribe(data, audio.content_type or "audio/webm")
     except Exception:  # noqa: BLE001 - shown to the citizen as "could not hear", like the webhook
         logger.warning("Demo voice note could not be transcribed", exc_info=True)
+    via = "server" if heard is not None else None
+    if heard is None and browser_transcript.strip():
+        from app.services.asr import ASRResult
+        from app.services.dialect_normaliser import normalise_dialect
+
+        text = browser_transcript.strip()
+        heard = ASRResult(raw_transcript=text, normalized_transcript=normalise_dialect(text).normalized_text,
+                          confidence=0.8, provider="browser-speech", dialect_hint="hi")
+        via = "browser"
     thread = _thread_for(phone)
     marker = messaging.force_demo.set(True)
     try:
@@ -357,5 +368,6 @@ async def dev_voice_note(
         "reply": reply,
         "transcript": heard.normalized_transcript if heard else None,
         "confidence": heard.confidence if heard else None,
+        "transcribed_by": via,
         "items": messaging.outbox(thread, 50),
     }

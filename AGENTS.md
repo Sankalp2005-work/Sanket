@@ -168,3 +168,12 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) â
   the closed-loop journey. Part 3 is a 3-phase roadmap with cross-feature "combines" tags. Part 4
   lists the rules we keep. Nav labels no longer wrap at 1024 px (icons hide below 1180 px).
   tsc, build, ui_check 45/45.
+- Claude, 10 Dec (demo readiness pass): **one-click demo data** on `/admin` (`app/api/demo_data.py`,
+  `GET /admin/demo-data`, `POST /admin/demo-data/load`, officer only). It runs `scripts.seed_demo`
+  (1,500 complaints + eval run) only on demo servers (`APP_ENV` demo/development + `DEMO_OUTBOX`)
+  and only when the database holds fewer than 200 complaints, so the live site's thin Neon DB can
+  be filled without a Render shell. Demo voice notes now carry the browser's own speech
+  recognition (`browser_transcript`), used only when the server has no ASR key (live Render has
+  no `LLM_API_KEY`). Fixed a false "server is starting up" banner: aborted fetches were retried
+  as cold starts (`fetchWithWake`). `api_check` knows the verification call; `ui_check` waits
+  for the intake tabs under Vite dev. Backend 300 passed, ui_check 45/45, api_check 111/111, build OK.

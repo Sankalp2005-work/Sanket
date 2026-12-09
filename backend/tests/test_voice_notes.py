@@ -89,6 +89,11 @@ def test_demo_voice_note_endpoint_transcribes_and_replies(monkeypatch):
     r = client.post("/dev/whatsapp/voice", data={"phone": phone}, files={"audio": ("n.webm", b"x", "audio/webm")})
     assert r.status_code == 200 and r.json()["reply"] == whatsapp_bot.VOICE_NOT_HEARD
 
+    # No ASR key on the server: the browser's own recognition stands in (demo only).
+    r = client.post("/dev/whatsapp/voice", data={"phone": phone, "browser_transcript": "STATUS"},
+                    files={"audio": ("n.webm", b"x", "audio/webm")})
+    assert r.status_code == 200 and r.json()["transcribed_by"] == "browser" and "आपने कहा" in r.json()["reply"]
+
 
 def test_voice_note_size_limit_and_file_names():
     assert voice_note.filename_for("audio/ogg; codecs=opus") == "voice-note.ogg"
