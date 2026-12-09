@@ -98,3 +98,6 @@ SANKET working end to end on real phones, demoable, deployed on **Vercel (web) â
   22.23.5 after the initial browser sign-in and Node 22.17 skill-install failures.
   Before committing, reran TypeScript and all 270 backend tests. The backend suite used a
   disposable PostgreSQL + pgvector container with the demo seed.
+- **Codex, 9 Dec:** verified that `https://sanket-api-3rlp.onrender.com/health` reports a healthy
+  API and database after the owner's Render deploy. Updated the local Vercel `/api` rewrite to
+  use that Render hostname. The Vercel deployment is pending.
