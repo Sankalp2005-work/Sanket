@@ -563,7 +563,9 @@ async function fetchWithWake(url: string, init: RequestInit): Promise<Response> 
         return response;
       }
     } catch (error) {
-      if (!retryable || attempt >= WAKE_RETRY_DELAYS_MS.length) {
+      // An aborted request (page left, newer search typed) is not a sleeping server.
+      const aborted = (error as { name?: string })?.name === "AbortError" || init.signal?.aborted;
+      if (aborted || !retryable || attempt >= WAKE_RETRY_DELAYS_MS.length) {
         setWaking(false);
         throw error;
       }
@@ -1235,9 +1237,17 @@ export function fetchOutbox(phone?: string): Promise<{ whatsapp_live: boolean; i
 export async function simulateVoiceNote(
   phone: string,
   audio: Blob,
-): Promise<{ reply: string | null; transcript: string | null; confidence: number | null; items: OutboxItem[] }> {
+  browserTranscript = "",
+): Promise<{
+  reply: string | null;
+  transcript: string | null;
+  confidence: number | null;
+  transcribed_by: "server" | "browser" | null;
+  items: OutboxItem[];
+}> {
   const form = new FormData();
   form.append("phone", phone);
+  if (browserTranscript.trim()) form.append("browser_transcript", browserTranscript.trim());
   form.append("audio", audio, audio.type.includes("ogg") ? "voice-note.ogg" : "voice-note.webm");
   const response = await fetch(`${API_BASE_URL}/dev/whatsapp/voice`, { method: "POST", body: form, cache: "no-store" });
   if (!response.ok) {
@@ -1280,6 +1290,28 @@ export function fetchLinkedPhone(): Promise<LinkedPhoneStatus> {
 
 export function clearOutbox(): Promise<{ cleared: boolean }> {
   return apiRequest(`/dev/outbox`, { method: "DELETE" });
+}
+
+export interface DemoDataStatus {
+  available: boolean;
+  reason: string | null;
+  complaints: number;
+  can_load: boolean;
+  state: "idle" | "running" | "done" | "failed";
+  started_at: number | null;
+  finished_at: number | null;
+  summary: Record<string, number> | null;
+  error: string | null;
+}
+
+/** Demo servers: how many complaints exist and whether the synthetic dataset can be loaded. */
+export function fetchDemoDataStatus(): Promise<DemoDataStatus> {
+  return apiRequest(`/admin/demo-data`);
+}
+
+/** Demo servers: load the 1,500 synthetic complaints into a near-empty database (background). */
+export function loadDemoData(): Promise<DemoDataStatus> {
+  return apiRequest(`/admin/demo-data/load`, { method: "POST" });
 }
 
 /** Demo mode: is SANKET's verification call (placed when an officer resolves) ringing this number? */
