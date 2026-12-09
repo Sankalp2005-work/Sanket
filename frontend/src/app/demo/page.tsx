@@ -7,6 +7,7 @@ export default function DemoToolsPage() {
     ["/demo/whatsapp", t("व्हाट्सऐप अभ्यास", "WhatsApp simulator")],
     ["/demo/phone", t("फ़ोन अभ्यास", "Phone simulator")],
     ["/poster", t("शिकायत का क्यूआर पोस्टर", "Filing QR poster")],
+    ["/future", t("सारी सुविधाएँ और आगे की योजना", "All features and future plans")],
   ];
   return (
     <div className="sanket-journey">

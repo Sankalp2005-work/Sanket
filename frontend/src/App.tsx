@@ -17,6 +17,7 @@ const GrievanceDetailPage = lazy(() => import("./app/dashboard/[id]/page"));
 const EvalPage = lazy(() => import("./app/eval/page"));
 const HeatmapPage = lazy(() => import("./app/heatmap/page"));
 const HelpPage = lazy(() => import("./app/help/page"));
+const FuturePage = lazy(() => import("./app/future/page"));
 const IntakePage = lazy(() => import("./app/intake/page"));
 const LoopHealthPage = lazy(() => import("./app/loops/page"));
 const MyComplaintsPage = lazy(() => import("./app/my-complaints/page"));
@@ -63,6 +64,7 @@ function AppRoutes() {
           <Route path="/demo/phone" element={<PhoneDemoPage />} />
           <Route path="/privacy" element={<PrivacyNoticePage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/future" element={<FuturePage />} />
           <Route path="*" element={
             <section className="not-found">
               <span className="not-found-code" aria-hidden="true">404</span>
