@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -12,7 +13,7 @@ from fastapi import (
     UploadFile,
     status,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -34,6 +35,7 @@ from app.services.vision_tagger import (
 )
 
 router = APIRouter(prefix="/grievances", tags=["intake"])
+logger = logging.getLogger(__name__)
 
 MAX_MEDIA_BYTES = 10 * 1024 * 1024  # 10 MB hackathon limit
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".ogg", ".webm", ".m4a"}
@@ -170,16 +172,22 @@ def _attach_contact(
         return response
     channel = "csc" if assisted else "intake"
     contact = contact_vault.link_contact(db, grievance, phone, channel=channel, verified=False, opt_in=True)
+    masked = contact.phone_masked
     if callback_consent:
-        response.callback_status = intake_callback.enqueue(db, contact, phone)
+        try:
+            response.callback_status = intake_callback.enqueue(db, contact, phone)
+        except SQLAlchemyError:
+            db.rollback()
+            response.callback_status = "unavailable"
+            logger.warning("Could not queue filing callback for grievance %s", response.grievance_id)
     reg = registration.Registered(
         grievance=grievance,
         phone_code=response.phone_code,
         safety=bool(response.safety_alert),
-        linked_masked=contact.phone_masked,
+        linked_masked=masked,
     )
     registration.send_receipt(phone, reg, verified=False, channel=channel)
-    response.contact_linked = contact.phone_masked
+    response.contact_linked = masked
     return response
 
 

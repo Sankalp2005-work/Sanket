@@ -201,7 +201,7 @@ def send_utility(phone: str, text: str, template: str, parameters: list[str]) ->
         "type": "template",
         "template": {
             "name": template.strip(),
-            "language": {"code": get_settings().whatsapp_utility_template_lang},
+            "language": {"code": get_settings().whatsapp_utility_template_lang.strip() or "hi"},
             "components": [{"type": "body", "parameters": [{"type": "text", "text": value} for value in parameters]}],
         },
     })
@@ -322,7 +322,8 @@ def notify_status(grievance_id: int, event: str, extra: Optional[dict] = None) -
     if get_settings().messaging_sync:
         run()
     else:
-        threading.Thread(target=run, name="notify-status", daemon=True).start()
+        context = contextvars.copy_context()
+        threading.Thread(target=context.run, args=(run,), name="notify-status", daemon=True).start()
 
 
 # ----------------------------------------------------------------------------- voice calls

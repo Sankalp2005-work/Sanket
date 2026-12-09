@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings, is_configured_key
+from app.core.config import Settings, get_settings, is_configured_key
 from app.core.db import get_session_factory
 from app.models import AuditLog, CitizenContact, IntakeCallback
 from app.services import contact_vault, messaging
@@ -25,16 +25,16 @@ QUEUE_LIFETIME = timedelta(minutes=5)
 DISPATCH_DEADLINE = timedelta(minutes=5)
 
 
-def allowed_numbers() -> frozenset[str]:
-    numbers = get_settings().intake_callback_allowed_numbers
+def allowed_numbers(settings: Settings | None = None) -> frozenset[str]:
+    numbers = (settings or get_settings()).intake_callback_allowed_numbers
     try:
         return frozenset(contact_vault.normalise_indian_mobile(item) for item in numbers.split(",") if item.strip())
     except contact_vault.InvalidPhoneError:
         return frozenset()
 
 
-def ready() -> bool:
-    s = get_settings()
+def ready(settings: Settings | None = None) -> bool:
+    s = settings or get_settings()
     try:
         base = urlsplit(s.public_base_url.strip())
     except ValueError:
@@ -45,7 +45,7 @@ def ready() -> bool:
         and re.fullmatch(r"\+[1-9]\d{7,14}", s.twilio_from_number.strip()) and not s.twilio_from_number.strip().startswith("+91")
         and base.scheme == "https" and base.hostname and base.hostname != "localhost"
         and not (base.query or base.fragment or base.username or base.password)
-        and (allowed_numbers() if s.intake_callback_allowed_numbers.strip() else s.app_env.strip().lower() == "production")
+        and (allowed_numbers(s) if s.intake_callback_allowed_numbers.strip() else s.app_env.strip().lower() == "production")
     )
 
 

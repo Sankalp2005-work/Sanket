@@ -108,6 +108,12 @@ def check(s: Settings) -> DeployReport:
             err("Twilio is configured but TWILIO_VALIDATE_SIGNATURE=false: forged calls would be accepted.")
         if not s.public_base_url.startswith("https://"):
             err("PUBLIC_BASE_URL must be the public https URL of the API (needed for Twilio signatures).")
+    if s.intake_callback_enabled:
+        from app.services.intake_callback import ready
+
+        if not ready(s):
+            err("INTAKE_CALLBACK_ENABLED needs signed Twilio credentials, a non-Indian Voice caller ID, "
+                "a public HTTPS API base and valid pilot recipients for a non-production deployment.")
     if is_configured_key(s.whatsapp_token):
         if not is_configured_key(s.whatsapp_app_secret):
             err("WhatsApp is configured but WHATSAPP_APP_SECRET is empty: forged webhook calls would be accepted.")

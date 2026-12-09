@@ -24,6 +24,7 @@ export function IntakeCallbackNotice({ ticket, initialStatus }: { ticket: string
     if (!CONTACTING.has(initialStatus)) return;
     const request = new AbortController();
     const until = Date.now() + 330_000;
+    let completionSeenAt: number | undefined;
     let timer: number;
 
     const poll = async () => {
@@ -32,13 +33,16 @@ export function IntakeCallbackNotice({ ticket, initialStatus }: { ticket: string
         if (request.signal.aborted) return;
         if (status) {
           setState(status);
-          if (!CONTACTING.has(status)) return;
+          if (status === "completed") {
+            completionSeenAt ??= Date.now();
+            if (Date.now() - completionSeenAt >= 9_000) return;
+          } else if (!CONTACTING.has(status)) return;
         }
       } catch {
         if (request.signal.aborted) return;
       }
       if (Date.now() < until) timer = window.setTimeout(poll, 3_000);
-      else setState("unknown");
+      else if (completionSeenAt === undefined) setState("unknown");
     };
 
     timer = window.setTimeout(poll, 1_000);
