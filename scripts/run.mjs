@@ -467,7 +467,7 @@ async function startServices() {
       ? "cmd.exe"
       : "npm";
   const webArgs = fs.existsSync(viteCli)
-    ? [viteCli, "--port", String(WEB_PORT), "--strictPort"]
+    ? [viteCli, "--port", String(WEB_PORT), "--strictPort", "--bypass-lock"]
     : IS_WIN
       ? ["/d", "/s", "/c", "npm", "run", "dev"]
       : ["run", "dev"];
